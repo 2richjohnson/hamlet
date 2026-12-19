@@ -650,7 +650,7 @@ class Station:
             now = time.time()
             for ch in self.cfg.channels:
                 every = ch.status_every or ch.beacon_every
-                if every and now >= self._next_beacon.get(ch.key, now) and self.kiss_up:
+                if every and not self.cfg.listen_only and now >= self._next_beacon.get(ch.key, now) and self.kiss_up:
                     await self.beacon_now(ch.key)
                     self._next_beacon[ch.key] = now + every * 60
             await asyncio.sleep(1)
