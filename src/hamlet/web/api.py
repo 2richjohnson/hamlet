@@ -229,7 +229,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
 
     @app.post("/api/beacon", dependencies=A)
     async def beacon(key: str | None = None):
-        await h.station.beacon_now(key)
+        await h.station.beacon_now(key, manual=True)
         return {"ok": True}
 
     @app.post("/api/chat/{call}/accept", dependencies=A)

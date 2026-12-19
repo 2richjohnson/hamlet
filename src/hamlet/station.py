@@ -659,13 +659,14 @@ class Station:
                 self.bus.publish("chat", call=call, text="(chat ended: operator away)", dir="sys")
 
     # ---------------------------------------------------------------- beacons (quiet by default)
-    async def beacon_now(self, key: str | None = None) -> None:
+    async def beacon_now(self, key: str | None = None, manual: bool = False) -> None:
+        """Scheduled beacons need an interval; a manual 'send now' just needs beacon text."""
         for ch in self.cfg.channels:
             if key and ch.key != key:
                 continue
-            if ch.status_every and ch.status:
+            if ch.status and (ch.status_every or manual):
                 self._send_ui(ch, TOCALL, b">" + ch.status.encode("ascii", "replace"), kind="beacon")
-            if ch.beacon_every and ch.beacon:
+            if ch.beacon and (ch.beacon_every or manual):
                 self._send_ui(ch, "BEACON", ch.beacon.encode("ascii", "replace"), path=[], kind="beacon")
 
     async def _beacon_loop(self) -> None:
