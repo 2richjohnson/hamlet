@@ -16,6 +16,7 @@ from .ax25 import Frame, decode, encode
 from .bus import Bus
 from .config import Channel, Config
 from .engine import Engine, Reply
+from .guard import Guard
 from .kiss import KissDecoder, kiss_wrap
 from .store import Store, base_call
 
@@ -36,6 +37,7 @@ class OutMsg:
     next_at: float = 0.0
     on_ack: Callable[[], None] | None = None
     on_fail: Callable[[], None] | None = None
+    kind: str = "reply"
 
 
 @dataclass
@@ -59,9 +61,13 @@ def _txt(b: bytes) -> str:
 
 
 class Station:
-    def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus, heard=None):
+    def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus, heard=None, guard: Guard | None = None):
         self.cfg, self.engine, self.store, self.bus = cfg, engine, store, bus
         self.heard = heard
+        self.guard = guard or Guard(cfg.attend_minutes)
+        self.guard.on_audit = self._audit
+        self._attended = False
+        self._warned = False
         self.kiss_up = self.agw_up = self.js8_up = False
         self._js8w: dict[str, asyncio.StreamWriter] = {}
         self._kw: asyncio.StreamWriter | None = None
@@ -70,7 +76,7 @@ class Station:
         self.outbox: dict[str, collections.deque[OutMsg]] = {}
         self._seen: dict[tuple, float] = {}
         self._rate: dict[str, collections.deque] = {}
-        self._notified: dict[str, float] = {}
+        self._noticed: dict[str, tuple[int, float]] = {}
         self._live_inflight: set[int] = set()
         self.sessions: dict[str, PktSession] = {}
         self.terms: dict[str, TermSession] = {}
@@ -85,7 +91,7 @@ class Station:
         now = time.time()
         for ch in self.cfg.channels:  # first beacon after a minute, like Direwolf's delay=1
             self._next_beacon[ch.key] = now + 60
-        coros = [self._outbox_loop()]
+        coros = [self._outbox_loop(), self._guard_loop()]
         if any(c.kind in ("aprs", "packet") for c in self.cfg.channels):
             coros += [self._kiss_loop(), self._agw_loop(), self._beacon_loop()]
         coros += [self._js8_loop(c) for c in self.cfg.channels if c.kind == "js8"]
@@ -103,6 +109,7 @@ class Station:
 
     def status(self) -> dict:
         return {"kiss": self.kiss_up, "agw": self.agw_up, "js8": self.js8_up,
+                "control": self.guard.state(), "lapse_in": round(self.guard.lapse_in()),
                 "sessions": [{"call": c, "channel": s.channel, "mode": s.mode, "since": s.since}
                              for c, s in self.sessions.items()],
                 "terms": list(self.terms), "pages": list(self.pages),
@@ -127,14 +134,27 @@ class Station:
                 self.kiss_up, self._kw = False, None
             await asyncio.sleep(3)
 
-    def _send_ui(self, ch: Channel, dst: str, info: bytes, path: list[str] | None = None) -> bool:
+    def _allowed(self, ch: Channel, kind: str, payload: bytes) -> bool:
+        d = self.guard.check(ch, kind, payload)
+        if not d.allow:
+            self.bus.publish("guard", channel=ch.key, kind=kind, text=d.rule, state=d.state)
+        return d.allow
+
+    def _audit(self, e: dict) -> None:
+        if e["result"] != "sent" or e["kind"] != "reply":
+            self.store.log(e["channel"], "guard", f"{e['result']} {e['kind']} [{e['state']}] {e['rule']}")
+
+    def _send_ui(self, ch: Channel, dst: str, info: bytes, path: list[str] | None = None, kind: str = "reply") -> str:
+        """Returns 'sent', 'down' (TNC not connected, worth retrying) or 'refused' (compliance guard)."""
+        if not self._allowed(ch, kind, info):
+            return "refused"
         f = Frame(src=ch.call, dst=dst, path=ch.path if path is None else path, info=info)
         if not self._kw:
             self.bus.publish("error", text=f"TNC (KISS) not connected; dropped frame on {ch.key}")
-            return False
+            return "down"
         self._kw.write(kiss_wrap(encode(f), ch.port))
         self._monitor("tx", ch, f)
-        return True
+        return "sent"
 
     def _monitor(self, d: str, ch: Channel | None, f: Frame) -> None:
         self.bus.publish("monitor", dir=d, channel=ch.key if ch else "?", src=f.src, dst=f.dst,
@@ -203,8 +223,8 @@ class Station:
         self._msgid = self._msgid % 99999 + 1
         return str(self._msgid)
 
-    def queue_aprs(self, ch: Channel, dest: str, text: str, on_ack=None, on_fail=None) -> OutMsg:
-        m = OutMsg(ch, dest.upper(), text, self._new_msgid(), on_ack=on_ack, on_fail=on_fail)
+    def queue_aprs(self, ch: Channel, dest: str, text: str, on_ack=None, on_fail=None, kind: str = "reply") -> OutMsg:
+        m = OutMsg(ch, dest.upper(), text, self._new_msgid(), on_ack=on_ack, on_fail=on_fail, kind=kind)
         q = self.outbox.setdefault(m.dest, collections.deque())
         if not q:
             m.next_at = time.time()
@@ -244,7 +264,16 @@ class Station:
                     if q:
                         q[0].next_at = now
                     continue
-                if self._send_ui(m.channel, TOCALL, aprs.build_message(dest, m.text, m.msgid)):
+                res = self._send_ui(m.channel, TOCALL, aprs.build_message(dest, m.text, m.msgid), kind=m.kind)
+                if res == "refused":
+                    q.popleft()
+                    self.bus.publish("aprs_failed", call=dest, text=m.text, reason="refused by compliance guard")
+                    if m.on_fail:
+                        m.on_fail()
+                    if q:
+                        q[0].next_at = now
+                    continue
+                if res == "sent":
                     m.tries += 1
                 m.next_at = now + sched[min(max(m.tries, 1), len(sched)) - 1]
             await asyncio.sleep(0.1)
@@ -276,39 +305,34 @@ class Station:
         return (best[0], best[1]) if best else None
 
     def try_live(self, call: str) -> bool:
-        """Try live delivery of waiting mail over APRS; whatever isn't acked stays for pickup."""
+        """Mail never travels over APRS. If the addressee was heard on APRS recently, send a short
+        *notice* that mail is waiting (unless [mail] aprs = "off"); the mail itself waits for pickup."""
+        if self.cfg.mail_aprs == "off":
+            self.bus.publish("held", call=base_call(call))
+            return False
         contact = self._aprs_contact(call)
-        if not contact:
+        n = self.store.unread_count(call)
+        if not contact or not n:
             self.bus.publish("held", call=base_call(call))
             return False
         ch, dest = contact
-        for msg in reversed(self.store.inbox(call, unread_only=True)):
-            if msg["id"] in self._live_inflight:
-                continue
-            self._live_inflight.add(msg["id"])
-            parts = aprs.chunk(f"{msg['frm']}: {msg['text']}")
-
-            def done(mid=msg["id"]):
-                self.store.mark_read(mid, "live aprs")
-                self._live_inflight.discard(mid)
-                self.bus.publish("delivered", id=mid, call=dest)
-
-            def failed(mid=msg["id"]):
-                self._live_inflight.discard(mid)
-                self.bus.publish("held", call=base_call(call))
-
-            for i, p in enumerate(parts):
-                last = i == len(parts) - 1
-                self.queue_aprs(ch, dest, p, on_ack=done if last else None, on_fail=failed if last else None)
+        b = base_call(call)
+        last_n, last_t = self._noticed.get(b, (0, 0.0))
+        if n <= last_n and time.time() - last_t < NOTICE_EVERY_S:
+            return False
+        self._noticed[b] = (n, time.time())
+        pkt = next((c for c in self.cfg.channels if c.kind == "packet" and c.band != "hf"), None)
+        where = f" or C {pkt.call}{' ' + pkt.freq if pkt.freq else ''}" if pkt else ""
+        text = f"{n} msg{'s' if n > 1 else ''} for you at {ch.call}. R=read{where}"[:aprs.MAX_TEXT]
+        self.queue_aprs(ch, dest, text, kind="unprompted",
+                        on_ack=lambda: self.bus.publish("notified", call=dest, text=text))
+        self.bus.publish("held", call=b, text="notice sent over APRS")
         return True
 
     def _maybe_notify(self, ch: Channel, src: str) -> None:
         b = base_call(src)
         if b == base_call(self.cfg.call) or not self.store.unread_count(b):
             return
-        if time.time() - self._notified.get(b, 0) < NOTICE_EVERY_S:
-            return
-        self._notified[b] = time.time()
         self.try_live(b)
 
     async def send_message(self, to: str, text: str, route: str = "auto") -> str:
@@ -322,17 +346,18 @@ class Station:
                 route = "mail"
         if route == "js8":
             ch = next((c for c in self.cfg.channels if c.kind == "js8"), None)
-            if not ch or not self._js8_send(ch, f"{to} {text}"):
+            if not ch or not self._js8_send(ch, f"{to} {text}", kind="sysop"):
                 route = "mail"
                 self.store.add_message(self.cfg.call, to, text, "console")
         elif route == "pkt" and to in self.sessions:
             s = self.sessions[to]
-            self._agw_data(s.port, s.own, to, f"*** Msg from {self.cfg.call}: {text}")
+            self._agw_data(s.port, s.own, to, f"*** Msg from {self.cfg.call}: {text}", kind="sysop")
         elif route == "aprs":
             ch = next(c for c in self.cfg.channels if c.kind == "aprs")
             dest = (self._aprs_contact(to) or (ch, to))[1]
+            self.guard.activity()
             for p in aprs.chunk(text):
-                self.queue_aprs(ch, dest, p)
+                self.queue_aprs(ch, dest, p, kind="sysop")
         else:
             route = "mail"
             self.store.add_message(self.cfg.call, to, text, "console")
@@ -365,7 +390,9 @@ class Station:
                 self._js8w.pop(ch.key, None)
             await asyncio.sleep(5)
 
-    def _js8_send(self, ch: Channel, text: str) -> bool:
+    def _js8_send(self, ch: Channel, text: str, kind: str = "reply") -> bool:
+        if not self._allowed(ch, kind, text.encode("utf-8", "replace")):
+            return False
         w = self._js8w.get(ch.key)
         if not w:
             self.bus.publish("error", text="JS8Call not connected")
@@ -439,9 +466,13 @@ class Station:
         if self._aw:
             self._aw.write(pack(f))
 
-    def _agw_data(self, port: int, own: str, remote: str, text: str) -> None:
+    def _agw_data(self, port: int, own: str, remote: str, text: str, kind: str = "reply") -> bool:
         data = (text.replace("\r\n", "\r").replace("\n", "\r") + "\r").encode("utf-8", "replace")
+        ch = self.cfg.by_port(port)
+        if ch is not None and not self._allowed(ch, kind, data):
+            return False
         self._agw(AgwFrame("D", port, own, remote, data, pid=0xF0))
+        return True
 
     def _on_agw(self, f: AgwFrame) -> None:
         remote, own = f.call_from.upper(), f.call_to.upper()
@@ -523,12 +554,12 @@ class Station:
         s.mode = "chat"
         self.pages.pop(call.upper(), None)
         who = self.cfg.sysop or self.cfg.call
-        self._agw_data(s.port, s.own, call.upper(), f"*** {who} is on the keyboard. Go ahead. (/EXIT ends chat)")
+        self._agw_data(s.port, s.own, call.upper(), f"*** {who} is on the keyboard. Go ahead. (/EXIT ends chat)", kind="sysop")
         self.bus.publish("chat", call=call.upper(), text="(chat started)", dir="sys")
 
     async def chat_say(self, call: str, text: str) -> None:
         s = self.sessions[call.upper()]
-        self._agw_data(s.port, s.own, call.upper(), f"{self.cfg.call}> {text}" if s.mode != "chat" else text)
+        self._agw_data(s.port, s.own, call.upper(), f"{self.cfg.call}> {text}" if s.mode != "chat" else text, kind="sysop")
         self.bus.publish("chat", call=call.upper(), text=text, dir="out")
 
     async def term_connect(self, port: int, call: str) -> None:
@@ -536,13 +567,15 @@ class Station:
         if not ch:
             raise KeyError(f"no channel on port {port}")
         call = call.upper()
+        if not self._allowed(ch, "sysop", call.encode()):
+            return
         self._pending_out.add((port, call))
         self._agw(AgwFrame("C", port, ch.call, call))
         self.bus.publish("term", call=call, text=f"*** Connecting to {call} on {ch.name}...", state="connecting")
 
     async def term_send(self, call: str, text: str) -> None:
         t = self.terms[call.upper()]
-        self._agw_data(t.port, t.own, call.upper(), text)
+        self._agw_data(t.port, t.own, call.upper(), text, kind="sysop")
         self.bus.publish("term", call=call.upper(), text=text + "\n", dir="out")
 
     async def term_close(self, call: str) -> None:
@@ -551,15 +584,40 @@ class Station:
         if t:
             self._agw(AgwFrame("d", t.port, t.own, call))
 
+    # ---------------------------------------------------------------- control state
+    async def _guard_loop(self) -> None:
+        while True:
+            attended = self.guard.state() == "attended"
+            lapse = self.guard.lapse_in()
+            if attended and lapse < 60 and not self._warned:
+                self._warned = True
+                self.bus.publish("attend_warn", text=f"Attendance lapses in {int(lapse)} s", lapse_in=lapse)
+            if attended != self._attended:
+                self._attended, self._warned = attended, False
+                st = "attended" if attended else "unattended"
+                self.bus.publish("attend", state=st, text=f"station {st}")
+            if not attended:
+                self._stepped_away()  # idempotent: live chats need an operator
+            await asyncio.sleep(1)
+
+    def _stepped_away(self) -> None:
+        """Attendance lapsed: end live chats, which need an operator."""
+        who = self.cfg.sysop or self.cfg.call
+        for call, s in self.sessions.items():
+            if s.mode == "chat":
+                s.mode = "menu"
+                self._agw_data(s.port, s.own, call, f"*** {who} stepped away. Leave a message: MSG <text>", kind="unprompted")
+                self.bus.publish("chat", call=call, text="(chat ended: operator away)", dir="sys")
+
     # ---------------------------------------------------------------- beacons (quiet by default)
     async def beacon_now(self, key: str | None = None) -> None:
         for ch in self.cfg.channels:
             if key and ch.key != key:
                 continue
             if ch.status_every and ch.status:
-                self._send_ui(ch, TOCALL, b">" + ch.status.encode("ascii", "replace"))
+                self._send_ui(ch, TOCALL, b">" + ch.status.encode("ascii", "replace"), kind="beacon")
             if ch.beacon_every and ch.beacon:
-                self._send_ui(ch, "BEACON", ch.beacon.encode("ascii", "replace"), path=[])
+                self._send_ui(ch, "BEACON", ch.beacon.encode("ascii", "replace"), path=[], kind="beacon")
 
     async def _beacon_loop(self) -> None:
         while True:

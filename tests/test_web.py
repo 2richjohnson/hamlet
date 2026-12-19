@@ -89,3 +89,11 @@ def test_map_endpoint_and_manual_location(tmp_path):
     assert c.post("/api/map/location", json={"call": "K4ABC", "where": "EM93"}).status_code == 200
     assert c.get("/api/map").json()["stations"][0]["pos_source"] == "manual"
     assert c.post("/api/map/location", json={"call": "K4ABC", "where": "nowhere"}).status_code == 400
+
+
+def test_attendance_switch_and_heartbeat(tmp_path):
+    h, c = client(tmp_path)
+    assert c.post("/api/attend", json={"here": True}).json()["control"] == "attended"
+    assert c.post("/api/attend", json={"active": False}).json()["control"] == "attended"
+    assert c.post("/api/attend", json={"here": False}).json()["control"] == "unattended"
+    assert c.get("/api/state").json()["status"]["control"] == "unattended"

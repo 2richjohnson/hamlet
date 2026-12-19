@@ -66,6 +66,8 @@ class Config:
     channels: list[Channel] = field(default_factory=list)
     retry_schedule: list[float] = field(default_factory=lambda: [30, 60, 120, 240])
     live_window_min: float = 60
+    attend_minutes: float = 10  # console inactivity before the station counts as unattended
+    mail_aprs: str = "notice"  # "notice": APRS only says mail is waiting; "off": nothing on APRS
     path: Path | None = None
     sim: bool = False
 
@@ -101,7 +103,10 @@ def parse_config(text: str, path: Path | None = None) -> Config:
         tnc_host=tnc.get("host", "127.0.0.1"), kiss_port=int(tnc.get("kiss_port", 8001)),
         agw_port=int(tnc.get("agw_port", 8000)),
         web_host=web.get("host", "0.0.0.0"), web_port=int(web.get("port", 8090)),
-        web_password=web.get("password", ""), site_file=st.get("site", "site.txt"), path=path)
+        web_password=web.get("password", ""), site_file=st.get("site", "site.txt"), path=path,
+        attend_minutes=float(web.get("attend_minutes", 10)), mail_aprs=d.get("mail", {}).get("aprs", "notice"))
+    if cfg.mail_aprs not in ("notice", "off"):
+        raise ConfigError('[mail] aprs must be "notice" or "off" (mail itself never goes over APRS)')
     seen = set()
     for c in d.get("channel", []):
         ch = Channel(key=c["key"], name=c.get("name", c["key"]), kind=c.get("kind", "packet"),

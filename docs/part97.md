@@ -30,7 +30,10 @@ flowchart LR
 ```
 
 
-## Compliance guard: one gate every transmission passes through *(draft, 2026-12-19)*
+## Compliance guard: one gate every transmission passes through *(built 2026-12-19)*
+
+!!! success "Built"
+    `src/hamlet/guard.py`. Every APRS, packet and JS8 transmission goes through it. Console header shows **ATTENDED / UNATTENDED** (click to toggle); the browser heartbeats every 30 s. Refusals appear as toasts and in the station log (`/api/guard`).
 
 Rather than each mode remembering the rules, **every transmission request goes through one gate**, which says *send*, *hold* or *refuse*, and logs why.
 

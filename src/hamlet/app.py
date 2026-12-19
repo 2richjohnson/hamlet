@@ -28,6 +28,9 @@ class Hamlet:
         p = Path(self.cfg.site_file)
         return p if p.is_absolute() else self.data_dir / p
 
+    def guard_state(self) -> str:
+        return self.station.guard.state()
+
     def site_text(self) -> str:
         return self.site_path.read_text()
 

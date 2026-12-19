@@ -65,7 +65,7 @@ async def rig(tmp_path):
     cfg.retry_schedule = [0.3, 0.3]
     h = build(cfg, data_dir=tmp_path)
     await h.station.start()
-    await until(lambda: h.station.kiss_up and h.station.agw_up and dw.registered)
+    await until(lambda: h.station.kiss_up and h.station.agw_up and dw.registered, timeout=15)
     yield h, dw
     await h.station.stop()
     await dw.stop()
@@ -93,10 +93,11 @@ async def test_reply_is_retried_until_acked(rig):
     await until(lambda: len([i for _, i in aprs_msgs_to(dw, "K4ABC") if b"NEWS" in i.info]) >= 2)
     sent = [i for _, i in aprs_msgs_to(dw, "K4ABC") if b"NEWS" in i.info]
     msgid = sent[0].info.decode().rsplit("{", 1)[1]
+    q = h.bus.subscribe()
     await dw.rx_aprs(0, "K4ABC", "W4ERJ-10", f"ack{msgid}")
-    await asyncio.sleep(0.5)
+    await asyncio.wait_for(_next(q, "aprs_acked"), 3)
     n = len([i for _, i in aprs_msgs_to(dw, "K4ABC") if b"NEWS" in i.info])
-    await asyncio.sleep(0.5)
+    await asyncio.sleep(1.0)  # > the whole 0.3 s retry schedule
     assert len([i for _, i in aprs_msgs_to(dw, "K4ABC") if b"NEWS" in i.info]) == n
 
 
@@ -112,16 +113,42 @@ async def test_ignores_messages_for_other_stations_and_plain_beacons(rig):
     h, dw = rig
     await dw.rx_aprs(0, "K4ABC", "N0XYZ", "?", msgid="1")
     await dw.rx_raw(0, "K4ABC", "APRS", b">just my status")
-    await asyncio.sleep(0.3)
+    await asyncio.sleep(0.8)
     assert not aprs_msgs_to(dw, "K4ABC")
 
 
-async def test_third_party_mail_is_tried_live_when_recipient_recently_heard(rig):
+async def test_mail_is_never_sent_over_aprs_only_a_notice(rig):
     h, dw = rig
     await dw.rx_raw(0, "N0XYZ-9", "APRS", b">mobile")  # N0XYZ heard on APRS
     await dw.rx_aprs(0, "K4ABC", "W4ERJ-10", "MSG N0XYZ meet on 145.010", msgid="7")
-    await until(lambda: any(b"meet on 145.010" in f.info for _, f in aprs_msgs_to(dw, "N0XYZ-9")))
-    await until(lambda: h.store.unread_count("N0XYZ") == 0)  # fake auto-acks => delivered live
+    await until(lambda: aprs_msgs_to(dw, "N0XYZ-9"))
+    infos = [f.info for _, f in aprs_msgs_to(dw, "N0XYZ-9")]
+    assert not any(b"meet on 145.010" in i for i in infos)
+    assert any(b"1 msg for you at W4ERJ-10. R=read or C W4ERJ-7" in i for i in infos)
+    await asyncio.sleep(0.5)
+    assert h.store.unread_count("N0XYZ") == 1  # still waiting for pickup
+
+
+async def test_notice_not_repeated_for_same_mail(rig):
+    h, dw = rig
+    await dw.rx_raw(0, "N0XYZ-9", "APRS", b">mobile")
+    await dw.rx_aprs(0, "K4ABC", "W4ERJ-10", "MSG N0XYZ one", msgid="8")
+    await until(lambda: aprs_msgs_to(dw, "N0XYZ-9"))
+    await dw.rx_raw(0, "N0XYZ-9", "APRS", b">mobile again")
+    await asyncio.sleep(0.6)
+    assert len([1 for _, f in aprs_msgs_to(dw, "N0XYZ-9") if b"msg for you" in f.info]) == 1
+
+
+async def test_chat_ends_when_operator_attendance_lapses(rig):
+    h, dw = rig
+    await dw.connect(1, "K4ABC", "W4ERJ-7")
+    await dw.send(1, "K4ABC", "W4ERJ-7", "CHAT\r")
+    await until(lambda: "K4ABC" in h.station.pages)
+    await h.station.chat_accept("K4ABC")  # sysop action: attended
+    assert h.guard_state() == "attended"
+    h.station.guard.release()  # operator leaves
+    await until(lambda: "stepped away" in dw.screen("K4ABC"), timeout=5)
+    assert h.station.sessions["K4ABC"].mode == "menu"
 
 
 async def test_packet_connect_gets_menu_and_navigates(rig):

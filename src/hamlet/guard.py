@@ -1,0 +1,118 @@
+"""Compliance guard: the one gate every transmission passes through.
+
+Control state (Part 97 §97.109): *attended* while the sysop is at the console (activity within the idle
+timeout, and the browser's heartbeat alive), otherwise *unattended* (automatic control).
+Losing the console link drops attended-only transmissions well inside the 3 minutes of §97.213(b).
+
+Request kinds: reply (answering a station that queried us), unprompted (forwarding, notices, relays),
+beacon, sysop (typed by the operator at the console).
+"""
+from __future__ import annotations
+
+import collections
+import re
+import time
+from dataclasses import dataclass
+
+# §97.221(b): HF segments where automatically controlled digital stations may operate (MHz)
+AUTO_SEGMENTS = [(3.585, 3.600), (7.100, 7.105), (10.140, 10.150), (14.0950, 14.0995), (14.1005, 14.112),
+                 (18.105, 18.110), (21.090, 21.100), (24.925, 24.930), (28.120, 28.189)]
+HF_MAX_MHZ = 30.0
+HB_GRACE_S = 90  # control-link loss cutoff (must be < 180 s, §97.213(b))
+MAX_AUTO_BW_HZ = 500  # §97.221(c)
+KIND_BW = {"js8": 50, "aprs": 3000}
+
+
+def mhz(freq: str) -> float | None:
+    m = re.search(r"\d+(?:\.\d+)?", freq or "")
+    return float(m.group()) if m else None
+
+
+def in_auto_segment(f: float) -> bool:
+    return any(lo <= f <= hi for lo, hi in AUTO_SEGMENTS)
+
+
+def _bandwidth(ch) -> int:
+    if ch.kind in KIND_BW:
+        return KIND_BW[ch.kind]
+    return 500 if getattr(ch, "modem", 1200) == 300 else 3000
+
+
+def plain_text(payload: bytes) -> bool:
+    return all(b in (9, 10, 13) or 32 <= b < 127 or b >= 128 for b in payload)
+
+
+@dataclass
+class Decision:
+    allow: bool
+    rule: str
+    state: str
+
+
+class Guard:
+    def __init__(self, idle_minutes: float = 10, now=time.time):
+        self.idle_s = idle_minutes * 60
+        self.now = now
+        self._activity = 0.0
+        self._hb = 0.0
+        self.audit: collections.deque = collections.deque(maxlen=500)
+        self.on_audit = None  # optional callback(dict)
+
+    # --- control state
+    def activity(self) -> None:
+        self._activity = self._hb = self.now()
+
+    def heartbeat(self, active: bool = False) -> None:
+        self._hb = self.now()
+        if active:
+            self._activity = self._hb
+
+    def release(self) -> None:
+        """Sysop says 'I'm leaving'."""
+        self._activity = self._hb = 0.0
+
+    def state(self) -> str:
+        t = self.now()
+        if self._activity and t - self._activity <= self.idle_s and t - self._hb <= HB_GRACE_S:
+            return "attended"
+        return "unattended"
+
+    def lapse_in(self) -> float:
+        """Seconds until attendance lapses (0 if unattended)."""
+        if self.state() != "attended":
+            return 0.0
+        return max(0.0, self._activity + self.idle_s - self.now())  # heartbeats renew the link part automatically
+
+    # --- the gate
+    def _rule(self, ch, kind: str, state: str) -> tuple[bool, str]:
+        if kind == "sysop" or state == "attended":
+            return True, "attended (local/remote control, §97.109)"
+        f = mhz(ch.freq)
+        if f is None:
+            if ch.band == "hf":
+                return (kind == "reply" and _bandwidth(ch) <= MAX_AUTO_BW_HZ,
+                        "HF frequency unknown: treated as outside §97.221(b) segments")
+            return True, "assumed VHF/UHF (no frequency set)"
+        if f > HF_MAX_MHZ:
+            return True, "VHF/UHF: automatic control allowed"
+        if in_auto_segment(f):
+            return True, f"{f} MHz inside §97.221(b) auto-control segment"
+        if kind == "reply" and _bandwidth(ch) <= MAX_AUTO_BW_HZ:
+            return True, f"{f} MHz: reply to interrogation, ≤500 Hz (§97.221(c))"
+        return False, f"{f} MHz is outside the §97.221(b) segments: unattended stations may only reply (§97.221(c))"
+
+    def check(self, ch, kind: str, payload: bytes | None = None) -> Decision:
+        if kind == "sysop":
+            self.activity()
+        state = self.state()
+        if payload is not None and not plain_text(payload):
+            ok, rule = False, "not plain text (§97.113(a)(4))"
+        else:
+            ok, rule = self._rule(ch, kind, state)
+        entry = {"ts": self.now(), "channel": ch.key, "kind": kind, "state": state,
+                 "result": "sent" if ok else "refused", "rule": rule}
+        if not ok or kind != "reply":
+            self.audit.append(entry)
+            if self.on_audit:
+                self.on_audit(entry)
+        return Decision(ok, rule, state)

@@ -94,6 +94,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <span class="pill" id="pagw">AGW</span>
   <span class="pill" id="pjs8" style="display:none">JS8</span>
   <span class="pill sim" id="psim" style="display:none">SIMULATOR</span>
+  <button class="pill" id="pctl" title="Control state (Part 97). Click to toggle." style="cursor:pointer;background:none">UNATTENDED</button>
 </header>
 <nav id="nav">
   <button data-t="dash" class="on">Dashboard</button>
@@ -286,11 +287,16 @@ async function refresh() {
   $("#hcall").textContent = S.station.call;
   $("#hgrid").textContent = S.station.grid + "  ·  v" + S.version;
   document.title = S.station.call + " · HAMLET";
-  pill("#pkiss", S.status.kiss); pill("#pagw", S.status.agw);
+  pill("#pkiss", S.status.kiss); pill("#pagw", S.status.agw); ctlPill(S.status.control, S.status.lapse_in);
   if (S.channels.some(c => c.kind === "js8")) { $("#pjs8").style.display = ""; pill("#pjs8", S.status.js8); }
   if (S.sim_js8) $("#simjs8").style.display = "";
   if (S.sim) { $("#psim").style.display = ""; $("#tsim").style.display = ""; }
   renderChans(); renderSessions(); renderHeard(); renderMsgs(); renderQrv(); renderChatWho(); fillPorts();
+}
+function ctlPill(state, lapse) {
+  const p = $("#pctl"), on = state === "attended";
+  p.classList.toggle("up", on); p.classList.toggle("down", !on);
+  p.textContent = on ? `ATTENDED · ${Math.ceil(lapse/60)} min` : "UNATTENDED";
 }
 function pill(sel, up) { const p = $(sel); p.classList.toggle("up", up); p.classList.toggle("down", !up); }
 let refreshT; function soon() { clearTimeout(refreshT); refreshT = setTimeout(refresh, 250); }
@@ -346,7 +352,7 @@ function fillPorts() {
 }
 
 // --- monitor & activity
-const ACT = {aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", qrv:"QRV"};
+const ACT = {guard:"⛔ Guard", attend:"Control", notified:"Notice acked", aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", qrv:"QRV"};
 function addMonitor(e) {
   if ($("#monpause").checked) return;
   const f = $("#monchan").value; if (f && e.channel !== f) return;
@@ -551,6 +557,20 @@ $("#mhours").onchange = loadMap; $("#mdirect").onchange = drawMap; $("#mlinks").
 $("#mlocal").onclick = () => fit(false); $("#mall").onclick = () => fit(true);
 let mapT; function mapSoon() { if (!$("#map-tab").classList.contains("on")) return; clearTimeout(mapT); mapT = setTimeout(loadMap, 2000); }
 
+// --- attendance (compliance guard)
+let interacted = false;
+["click","keydown","touchstart"].forEach(ev => document.addEventListener(ev, () => { interacted = true; }, {passive:true}));
+async function heartbeat() {
+  if (document.visibilityState !== "visible") return;
+  try { const r = await api("/api/attend", {json:{active:interacted}}); interacted = false; ctlPill(r.control, r.lapse_in); } catch (e) {}
+}
+setInterval(heartbeat, 30000);
+$("#pctl").onclick = async () => {
+  const here = !$("#pctl").classList.contains("up");
+  const r = await api("/api/attend", {json:{here}}); ctlPill(r.control, r.lapse_in);
+  toast(here ? "Attended: you're the control operator at the console." : "Unattended: the station follows automatic-control rules.");
+};
+
 // --- live events
 function onEvent(e) {
   switch (e.type) {
@@ -561,6 +581,9 @@ function onEvent(e) {
     case "term": if (e.call === termCall || !termCall) { termCall = e.call; termOut(e.dir === "out" ? "> " + e.text : e.text + (e.text.endsWith("\n") || e.text.endsWith("\r") ? "" : "\n")); $("#tstate").textContent = e.state ? e.state : $("#tstate").textContent; } return;
     case "page": toast(`📟 ${e.call} is paging you for a chat`); if (window.Notification && Notification.permission === "granted") new Notification("HAMLET chat page", {body:e.call}); break;
     case "inbox": toast(`✉ New message from ${e.call}`); break;
+    case "attend_warn": toast("Still there? Click anywhere to stay attended."); heartbeat(); return;
+    case "attend": ctlPill(e.state, e.state === "attended" ? 600 : 0); toast(e.state === "attended" ? "Station attended" : "Station now unattended (automatic control rules)"); break;
+    case "guard": toast("⛔ Not sent: " + e.text); break;
   }
   addActivity(e); soon();
 }

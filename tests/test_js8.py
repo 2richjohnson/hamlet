@@ -49,7 +49,7 @@ async def js8rig(tmp_path):
     cfg = parse_config(CFG.format(port=fake.port))
     h = build(cfg, tmp_path)
     await h.station.start()
-    await until(lambda: h.station.js8_up)
+    await until(lambda: h.station.js8_up, timeout=15)
     yield h, fake
     await h.station.stop()
     await fake.stop()

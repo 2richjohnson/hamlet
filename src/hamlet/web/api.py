@@ -34,6 +34,11 @@ class ConnectReq(BaseModel):
     call: str
 
 
+class AttendReq(BaseModel):
+    here: bool | None = None
+    active: bool = False
+
+
 class LocReq(BaseModel):
     call: str
     where: str  # "EM93ab" or "33.83,-81.80"
@@ -128,6 +133,22 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "sim": dw is not None,
             "sim_js8": js8 is not None,
         }
+
+    @app.post("/api/attend", dependencies=A)
+    def attend(req: AttendReq):
+        """Browser heartbeat (every ~30 s while the console is open) and the 'I'm here / leaving' switch."""
+        g = h.station.guard
+        if req.here is True:
+            g.activity()
+        elif req.here is False:
+            g.release()
+        else:
+            g.heartbeat(active=req.active)
+        return {"control": g.state(), "lapse_in": round(g.lapse_in())}
+
+    @app.get("/api/guard", dependencies=A)
+    def guard_log():
+        return {"control": h.station.guard.state(), "audit": list(h.station.guard.audit)[-100:]}
 
     @app.get("/api/map", dependencies=A)
     def heard_map(hours: float = 6):
