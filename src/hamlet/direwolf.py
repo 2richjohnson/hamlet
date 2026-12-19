@@ -13,7 +13,7 @@ def direwolf_conf(cfg: Config) -> str:
         "# Beacons are sent by hamlet itself (quiet by default), so there are no PBEACON/CBEACON lines here.",
         "",
     ]
-    for ch in sorted(cfg.channels, key=lambda c: c.port):
+    for ch in sorted((c for c in cfg.channels if c.kind != "js8"), key=lambda c: c.port):
         if ch.port % 2:
             raise ConfigError(f"channel {ch.key}: with one sound card per radio, Direwolf channels are even "
                               f"(0, 2, 4...); port {ch.port} is not")

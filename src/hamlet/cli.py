@@ -47,20 +47,29 @@ def cmd_run(data: Path, sim: bool, host: str | None, port: int | None) -> None:
             sys.exit(f"No {data / 'hamlet.toml'}. Run `hamlet init` first (or try `hamlet --sim`).")
         cmd_init(data)
     cfg = load_config(data / "hamlet.toml")
-    dw = None
+    dw = js8 = None
     if sim:
         from .sim.fakedw import FakeDirewolf
         cfg.sim = True
         dw = FakeDirewolf(sim_nodes={"K4NOD-7": "K4NOD-7 sim node. Cmds: ? B. Try connecting from here to another node!"})
+        if any(c.kind == "js8" for c in cfg.channels):
+            from .sim.fakejs8 import FakeJS8Call
+            js8 = FakeJS8Call()
     h = build(cfg, data)
     if dw is not None:
         orig_start = h.station.start
 
-        async def start_after_fake():  # the fake Direwolf picks free ports; point the station at them
+        async def start_after_fake():  # the fakes pick free ports; point the station at them
             cfg.tnc_host, cfg.kiss_port, cfg.agw_port = "127.0.0.1", dw.kiss_port, dw.agw_port
+            if js8 is not None:
+                await js8.start()
+                js8.listeners.append(lambda ev: h.bus.publish("sim", port="js8", src="", dst="", **ev))
+                for c in cfg.channels:
+                    if c.kind == "js8":
+                        c.host, c.api_port = "127.0.0.1", js8.port
             await orig_start()
         h.station.start = start_after_fake
-    app = create_app(h, dw=dw, start_station=True)
+    app = create_app(h, dw=dw, start_station=True, js8=js8)
     host, port = host or cfg.web_host, port or cfg.web_port
     print(f"HAMLET {__version__}  {cfg.call}  console: http://{'localhost' if host in ('0.0.0.0', '::') else host}:{port}"
           + ("   [SIMULATOR]" if sim else f"   TNC {cfg.tnc_host} KISS:{cfg.kiss_port} AGW:{cfg.agw_port}"), flush=True)

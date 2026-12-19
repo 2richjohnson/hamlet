@@ -11,7 +11,7 @@ from .engine import is_call
 from .netrom import NETROM_PID, parse_nodes
 from .store import Store, base_call
 
-TYPE_ORDER = ["hamlet", "winlink", "bbs", "net105", "node", "digi", "igate", "wx", "mobile", "station", "packet"]
+TYPE_ORDER = ["hamlet", "winlink", "bbs", "net105", "js8", "node", "digi", "igate", "wx", "mobile", "station", "packet"]
 POS_RANK = {"aprs": 0, "manual": 1, "grid": 2}
 LIVE_MIN = {"aprs": 60, "packet": 120, "hf": 120}
 MOBILE_SYMBOLS = set(">kjv<bRuUp[Os'XYfaP")
@@ -143,6 +143,23 @@ class HeardMap:
                 s["kinds"].add("station")
         for t in touched:
             self._save(t)
+
+    def observe_js8(self, ch: str, call: str, grid: str = "", snr: int | None = None, text: str = "") -> None:
+        """A JS8 station decoded by JS8Call (spot, heartbeat or directed message): always heard direct."""
+        if not call or call.startswith("@"):
+            return
+        s = self._get(call)
+        self._heard(s, ch, "hf", True, None)
+        s["kinds"].add("js8")
+        if snr is not None:
+            s["snr"] = snr
+        if grid and len(grid) >= 4 and find_grid(grid[:4].upper() + grid[4:6].lower()):
+            g = grid[:4].upper() + grid[4:6].lower()
+            s["grid"] = g
+            self._place(s, *grid_to_latlon(g), "grid")
+        if text:
+            s["comment"] = text[:80]
+        self._save(s)
 
     # ------------------------------------------------------------------
     def snapshot(self, hours: float = 6) -> dict:

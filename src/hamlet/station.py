@@ -4,12 +4,14 @@ from __future__ import annotations
 import asyncio
 import collections
 import contextlib
+import json
 import time
 from dataclasses import dataclass, field
 from typing import Callable
 
 from . import aprs
 from .agw import AgwDecoder, AgwFrame, pack
+from .js8 import api_msg, parse_directed
 from .ax25 import Frame, decode, encode
 from .bus import Bus
 from .config import Channel, Config
@@ -60,7 +62,8 @@ class Station:
     def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus, heard=None):
         self.cfg, self.engine, self.store, self.bus = cfg, engine, store, bus
         self.heard = heard
-        self.kiss_up = self.agw_up = False
+        self.kiss_up = self.agw_up = self.js8_up = False
+        self._js8w: dict[str, asyncio.StreamWriter] = {}
         self._kw: asyncio.StreamWriter | None = None
         self._aw: asyncio.StreamWriter | None = None
         self._tasks: list[asyncio.Task] = []
@@ -82,8 +85,11 @@ class Station:
         now = time.time()
         for ch in self.cfg.channels:  # first beacon after a minute, like Direwolf's delay=1
             self._next_beacon[ch.key] = now + 60
-        self._tasks = [asyncio.create_task(c) for c in
-                       (self._kiss_loop(), self._agw_loop(), self._outbox_loop(), self._beacon_loop())]
+        coros = [self._outbox_loop()]
+        if any(c.kind in ("aprs", "packet") for c in self.cfg.channels):
+            coros += [self._kiss_loop(), self._agw_loop(), self._beacon_loop()]
+        coros += [self._js8_loop(c) for c in self.cfg.channels if c.kind == "js8"]
+        self._tasks = [asyncio.create_task(c) for c in coros]
 
     async def stop(self) -> None:
         for t in self._tasks:
@@ -91,12 +97,12 @@ class Station:
         for t in self._tasks:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await t
-        for w in (self._kw, self._aw):
+        for w in (self._kw, self._aw, *self._js8w.values()):
             if w:
                 w.close()
 
     def status(self) -> dict:
-        return {"kiss": self.kiss_up, "agw": self.agw_up,
+        return {"kiss": self.kiss_up, "agw": self.agw_up, "js8": self.js8_up,
                 "sessions": [{"call": c, "channel": s.channel, "mode": s.mode, "since": s.since}
                              for c, s in self.sessions.items()],
                 "terms": list(self.terms), "pages": list(self.pages),
@@ -314,7 +320,12 @@ class Station:
                 route = "aprs"
             else:
                 route = "mail"
-        if route == "pkt" and to in self.sessions:
+        if route == "js8":
+            ch = next((c for c in self.cfg.channels if c.kind == "js8"), None)
+            if not ch or not self._js8_send(ch, f"{to} {text}"):
+                route = "mail"
+                self.store.add_message(self.cfg.call, to, text, "console")
+        elif route == "pkt" and to in self.sessions:
             s = self.sessions[to]
             self._agw_data(s.port, s.own, to, f"*** Msg from {self.cfg.call}: {text}")
         elif route == "aprs":
@@ -328,6 +339,77 @@ class Station:
             self.try_live(to)
         self.bus.publish("sent", call=to, text=text, route=route)
         return route
+
+    # ---------------------------------------------------------------- JS8Call as a modem
+    async def _js8_loop(self, ch: Channel) -> None:
+        while True:
+            try:
+                r, w = await asyncio.open_connection(ch.host, ch.api_port)
+                self._js8w[ch.key], self.js8_up = w, True
+                self.bus.publish("link", link="js8", up=True)
+                while line := await r.readline():
+                    try:
+                        m = json.loads(line)
+                    except ValueError:
+                        continue
+                    try:
+                        self._on_js8(ch, m)
+                    except Exception as e:  # a strange message must not kill the link
+                        self.bus.publish("error", text=f"js8: {e!r}")
+            except OSError:
+                pass
+            finally:
+                if self.js8_up:
+                    self.bus.publish("link", link="js8", up=False)
+                self.js8_up = False
+                self._js8w.pop(ch.key, None)
+            await asyncio.sleep(5)
+
+    def _js8_send(self, ch: Channel, text: str) -> bool:
+        w = self._js8w.get(ch.key)
+        if not w:
+            self.bus.publish("error", text="JS8Call not connected")
+            return False
+        text = " ".join(text.upper().split())[:200]
+        w.write(api_msg("TX.SEND_MESSAGE", text))
+        self.bus.publish("monitor", dir="tx", channel=ch.key, src=ch.call, dst="JS8", path=[], info=text)
+        return True
+
+    def _on_js8(self, ch: Channel, m: dict) -> None:
+        typ, p = m.get("type", ""), m.get("params") or {}
+        if typ in ("RX.SPOT", "RX.ACTIVITY") and p.get("CALL"):
+            if self.heard is not None:
+                self.heard.observe_js8(ch.key, str(p["CALL"]).upper(), str(p.get("GRID", "")), p.get("SNR"))
+                self.bus.publish("heard", call=p["CALL"], channel=ch.key)
+            return
+        if typ != "RX.DIRECTED":
+            return
+        d = parse_directed(p)
+        self.bus.publish("monitor", dir="rx", channel=ch.key, src=d.frm, dst=d.to, path=[],
+                         info=(d.cmd + " " + d.text).strip())
+        if self.heard is not None and d.frm:
+            self.heard.observe_js8(ch.key, d.frm, d.grid, d.snr, (d.cmd + " " + d.text).strip())
+            self.bus.publish("heard", call=d.frm, channel=ch.key)
+        if not d.frm or d.to.startswith("@") or base_call(d.to) != base_call(ch.call) or self._mine(d.frm):
+            return
+        self.store.saw(d.frm, ch.key)
+        if d.cmd == "MSG":  # JS8's own MSG syntax; JS8Call ACKs it, so hamlet stores without replying
+            body = d.text
+            if body.startswith("TO:"):
+                to, _, body = body[3:].partition(" ")
+                body = f"{to} {body}"
+            r = self.engine.handle(d.frm, f"MSG {body}", tier="aprs", channel=ch.key)
+            self._events(r, d.frm, ch)
+            self.bus.publish("aprs_in", call=d.frm, text="MSG " + d.text, channel=ch.key)
+            return
+        if d.cmd:  # SNR?, GRID?, HEARTBEAT, ACK...: JS8Call's own business
+            return
+        if not self._rate_ok(d.frm, time.time()):
+            return
+        # Part 97 §97.221(c): on 14.078 we only ever *reply* to a human-initiated directed query.
+        r = self.engine.handle(d.frm, d.text, tier="aprs", channel=ch.key)
+        self._js8_send(ch, f"{d.frm} {r.text}".replace("\n", " "))
+        self._events(r, d.frm, ch)
 
     # ---------------------------------------------------------------- AGW side (connected mode)
     async def _agw_loop(self) -> None:

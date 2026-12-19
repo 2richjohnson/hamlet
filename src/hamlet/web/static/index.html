@@ -92,6 +92,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <div class="spacer"></div>
   <span class="pill" id="pkiss">KISS</span>
   <span class="pill" id="pagw">AGW</span>
+  <span class="pill" id="pjs8" style="display:none">JS8</span>
   <span class="pill sim" id="psim" style="display:none">SIMULATOR</span>
 </header>
 <nav id="nav">
@@ -157,6 +158,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
         <option value="aprs">APRS message</option>
         <option value="mail">Leave in mailbox</option>
         <option value="pkt">Into packet session</option>
+        <option value="js8">JS8 directed message</option>
       </select>
       <input type="text" id="mtext" placeholder="Message" class="grow">
       <button class="btn pri" id="msend">Send</button>
@@ -243,6 +245,12 @@ more lines…          full text (packet menu)
       <div class="row" style="margin-top:8px"><input type="text" id="spline" class="grow mono" placeholder="Type as the visiting ham, Enter to send (try ?, 1, MSG W4ERJ hello, R, CHAT)"></div>
     </div>
   </div>
+  <div class="card" id="simjs8" style="margin-top:14px;display:none"><h3>JS8 ham (JS8Call, 20 m)</h3>
+    <div class="row"><input type="text" id="sjcall" value="KB8JSA" style="max-width:120px;text-transform:uppercase">
+      <select id="sjcmd"><option value="">free text</option><option value="MSG">MSG (JS8 store)</option><option value="SNR?">SNR? (JS8 native)</option></select>
+      <input type="text" id="sjtext" placeholder="e.g. MENU, 1, R  (directed to your call)" class="grow"><button class="btn pri" id="sjsend">Send</button></div>
+    <div class="small muted" style="margin-top:6px">hamlet answers free text with the card; JS8 MSG is stored silently (JS8Call ACKs it); JS8-native commands are left to JS8Call. Replies show in the air log as js8_tx.</div>
+  </div>
   <div class="card" style="margin-top:14px"><h3>Sim air log</h3><div class="feed" id="simlog" style="max-height:240px"></div></div>
 </section>
 </main>
@@ -279,6 +287,8 @@ async function refresh() {
   $("#hgrid").textContent = S.station.grid + "  ·  v" + S.version;
   document.title = S.station.call + " · HAMLET";
   pill("#pkiss", S.status.kiss); pill("#pagw", S.status.agw);
+  if (S.channels.some(c => c.kind === "js8")) { $("#pjs8").style.display = ""; pill("#pjs8", S.status.js8); }
+  if (S.sim_js8) $("#simjs8").style.display = "";
   if (S.sim) { $("#psim").style.display = ""; $("#tsim").style.display = ""; }
   renderChans(); renderSessions(); renderHeard(); renderMsgs(); renderQrv(); renderChatWho(); fillPorts();
 }
@@ -429,7 +439,7 @@ $("#sitesave").onclick = async () => {
 // --- simulator
 function simAir(e) {
   const d = document.createElement("div"); d.className = e.kind === "tx" || e.kind === "pkt_to" ? "tx" : "rx";
-  d.textContent = `${hhmm(e.ts)} ${e.kind} ch${e.port} ${e.src}>${e.dst}: ${e.info ?? e.text ?? ""}`;
+  d.textContent = e.port === "js8" ? `${hhmm(e.ts)} ${e.kind} ${e.text}` : `${hhmm(e.ts)} ${e.kind} ch${e.port} ${e.src}>${e.dst}: ${e.info ?? e.text ?? ""}`;
   const l = $("#simlog"); l.prepend(d); while (l.children.length > 300) l.lastChild.remove();
   const ac = $("#sacall").value.toUpperCase();
   if (e.kind === "tx" && e.info && e.info.startsWith(":" + ac.padEnd(9) + ":") && !e.info.slice(11).startsWith("ack")) {
@@ -443,6 +453,10 @@ $("#sasend").onclick = async () => {
   $("#sascreen").textContent += `> ${t}\n`;
   await api("/api/sim/aprs", {json:{frm:$("#sacall").value, text:t}}); $("#satext").value = "";
 };
+$("#sjsend").onclick = async () => {
+  try { await api("/api/sim/js8", {json:{frm:$("#sjcall").value, cmd:$("#sjcmd").value, text:$("#sjtext").value}}); $("#sjtext").value = ""; } catch (e) { toast(e.message); }
+};
+$("#sjtext").onkeydown = e => { if (e.key === "Enter") $("#sjsend").click(); };
 $("#satext").onkeydown = e => { if (e.key === "Enter") $("#sasend").click(); };
 $("#sabeacon").onclick = () => api("/api/sim/beacon", {json:{frm:$("#sacall").value, text:">Sim ham out mobile", port:0}}).then(() => toast("Status beaconed: your station has now heard " + $("#sacall").value));
 $("#spconn").onclick = async () => { const r = await api("/api/sim/connect", {json:{frm:$("#spcall").value, port:+$("#spport").value}}); if (!r.ok) toast("Hamlet not registered on that port yet"); setTimeout(simScreen, 300); };
@@ -457,10 +471,10 @@ $("#spline").onkeydown = async e => {
 // --- heard map
 const TYPES = {
   hamlet:["#f2a93b","H","HAMLET"], winlink:["#b58cff","W","Winlink RMS"], bbs:["#ff7eb6","B","BBS"],
-  net105:["#ff9e57","105","Net 105"], node:["#45c4b0","N","Packet node"], digi:["#6cb6ff","D","Digipeater"],
+  net105:["#ff9e57","105","Net 105"], js8:["#e8d44d","J8","JS8"], node:["#45c4b0","N","Packet node"], digi:["#6cb6ff","D","Digipeater"],
   igate:["#8fb8de","I","iGate"], wx:["#7ee0ff","WX","Weather"], mobile:["#9be89b","M","Mobile"],
   station:["#d0d7de","S","APRS station"], packet:["#c9b37e","P","Packet user"]};
-const BANDC = {aprs:"#f2a93b", packet:"#45c4b0", hf:"#ff9e57"};
+const BANDC = {aprs:"#f2a93b", packet:"#45c4b0", hf:"#ff9e57", js8:"#e8d44d"};
 let LMAP = null, mLayer = null, mData = null, mFitted = false, mChanOn = {};
 function showMap() {
   if (!window.L) { $("#map").innerHTML = "<p style='padding:20px'>The map library loads from the internet (unpkg.com). This device seems offline; the table below still works.</p>"; loadMap(); return; }

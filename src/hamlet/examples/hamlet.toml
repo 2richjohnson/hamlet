@@ -59,3 +59,12 @@ ptt = "/dev/ttyACM1 DTR -RTS"
 # beacon_every = 20
 # audio = "plughw:3,0"
 # ptt = "RIG 1035 /dev/ttyUSB0 38400"
+
+# [[channel]]            # JS8Call as a modem: hamlet talks to JS8Call's TCP API (enable it in JS8Call)
+# key = "js8"
+# name = "JS8 14.078"
+# kind = "js8"
+# call = "N0CALL"
+# freq = "14.078"
+# host = "127.0.0.1"
+# api_port = 2442

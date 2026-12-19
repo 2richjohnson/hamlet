@@ -68,7 +68,13 @@ def _token(h: Hamlet) -> str:
     return hashlib.sha256(("hamlet-console:" + h.cfg.web_password).encode()).hexdigest()
 
 
-def create_app(h: Hamlet, dw=None, start_station: bool = False) -> FastAPI:
+class SimJs8(BaseModel):
+    frm: str
+    text: str = ""
+    cmd: str = ""
+
+
+def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(app):
         scen = None
@@ -79,10 +85,12 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False) -> FastAPI:
             await h.station.start()
             if dw is not None:
                 from ..sim.scenery import run_scenery
-                scen = asyncio.create_task(run_scenery(dw, h.cfg))
+                scen = asyncio.create_task(run_scenery(dw, h.cfg, js8=js8))
         yield
         if scen:
             scen.cancel()
+        if js8 is not None:
+            await js8.stop()
         if start_station:
             await h.station.stop()
         if dw is not None:
@@ -118,6 +126,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False) -> FastAPI:
             "messages": h.store.all_messages(300),
             "events": list(h.bus.history)[-300:],
             "sim": dw is not None,
+            "sim_js8": js8 is not None,
         }
 
     @app.get("/api/map", dependencies=A)
@@ -271,6 +280,15 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False) -> FastAPI:
     async def sim_disconnect(req: SimPkt):
         _need_sim()
         await dw.disconnect(req.port, req.frm, _pkt_target(req.port))
+        return {"ok": True}
+
+    @app.post("/api/sim/js8", dependencies=A)
+    async def sim_js8(req: SimJs8):
+        _need_sim()
+        ch = next((c for c in h.cfg.channels if c.kind == "js8"), None)
+        if js8 is None or ch is None:
+            raise HTTPException(400, "no JS8 channel configured")
+        await js8.directed(req.frm.upper(), ch.call, req.text.upper(), cmd=req.cmd.upper())
         return {"ok": True}
 
     @app.get("/api/sim/screen/{call}", dependencies=A)

@@ -83,9 +83,15 @@ def scenery(cfg: Config) -> list[tuple]:
     return out
 
 
-async def run_scenery(dw, cfg: Config, every: float = 120.0) -> None:
+JS8_SPOTS = [("KB8JSA", "EN91", -14), ("N2JSB", "FN20", -8), ("K5JSC", "EM12", -19), ("W4JSD", "EM84", -3)]
+
+
+async def run_scenery(dw, cfg: Config, every: float = 120.0, js8=None) -> None:
     frames = scenery(cfg)
     await asyncio.sleep(3)
+    if js8 is not None:
+        for call, grid, snr in JS8_SPOTS:
+            await js8.spot(call, grid, snr)
     for f in frames:
         await dw.rx_raw(f[0], f[1], f[2], f[3], f[4], pid=f[5], control=f[6])
         await asyncio.sleep(0.2)
@@ -94,3 +100,6 @@ async def run_scenery(dw, cfg: Config, every: float = 120.0) -> None:
         for f in random.sample(frames, k=max(1, len(frames) // 2)):
             await dw.rx_raw(f[0], f[1], f[2], f[3], f[4], pid=f[5], control=f[6])
             await asyncio.sleep(0.5)
+        if js8 is not None:
+            call, grid, snr = random.choice(JS8_SPOTS)
+            await js8.spot(call, grid, snr + random.randint(-3, 3))

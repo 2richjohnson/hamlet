@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-18
 - Sysop console spec: dashboard, live monitor, unified inbox, DMs with route choice (APRS/packet/HF), sysop chat (`CHAT` page), connect-out browser terminal, APRS chat, tiered site editor, presence, log, settings. LAN-only with a password; WebSocket live updates.
+- **JS8 link built** (`kind = "js8"` channel): hamlet uses JS8Call's TCP API. Directed free text gets the card tier, JS8 `MSG` is stored silently, JS8-native commands and @groups are ignored, spots go on the heard map. Simulator has a JS8 ham and a fake JS8Call. 98 tests.
 - **JS8Call as a modem:** run under Xvfb like DigiPi; hamlet uses only its API (:2442). JS8-native queries stay JS8Call's, HAMLET commands are hamlet's. CAT shared via rigctld. On 14.078 (outside the auto-control segments) replies go only to human-initiated queries.
 - Console: **Mail tab placeholder** added (folders, CALL@GRID routing, receipts, optional LAN IMAP/SMTP). Mail, messages, map and chat all live in the one app.
 - **Setup without the config nightmare**: a 5-step browser wizard (station, detect radios, presets, test, go). hamlet.toml is the only file you own; direwolf.conf, JS8Call settings, rigctld and services are generated, with health lights on the dashboard. Shareable preset packs. Draft in [Setup Wizard](setup.md).

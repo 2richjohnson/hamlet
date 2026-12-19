@@ -21,7 +21,7 @@ class ConfigError(ValueError):
 class Channel:
     key: str
     name: str
-    kind: str  # "aprs" | "packet"
+    kind: str  # "aprs" | "packet" | "js8"
     port: int
     call: str
     path: list[str] = field(default_factory=list)
@@ -34,15 +34,19 @@ class Channel:
     modem: int = 1200  # Direwolf MODEM: 1200 (VHF AFSK), 300 (HF packet), 9600
     audio: str = ""  # Direwolf ADEVICE, e.g. plughw:1,0
     ptt: str = ""  # Direwolf PTT, e.g. "/dev/ttyACM0 DTR -RTS" or "CM108"
+    host: str = "127.0.0.1"  # js8: where JS8Call's API is
+    api_port: int = 2442  # js8: JS8Call TCP API port
 
     @property
     def band(self) -> str:
         """aprs | packet | hf: used by the heard map's live windows and layers."""
+        if self.kind == "js8":
+            return "hf"
         return "aprs" if self.kind == "aprs" else ("hf" if self.modem == 300 else "packet")
 
     @property
     def tier(self) -> str:
-        return "aprs" if self.kind == "aprs" else "menu"
+        return "menu" if self.kind == "packet" else "aprs"
 
 
 @dataclass
@@ -106,9 +110,10 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      status_every=float(c.get("status_every", 0)), beacon=c.get("beacon", ""),
                      beacon_every=float(c.get("beacon_every", 0)), paclen=int(c.get("paclen", 128)),
                      freq=c.get("freq", ""), modem=int(c.get("modem", 1200)),
-                     audio=c.get("audio", ""), ptt=c.get("ptt", ""))
-        if ch.kind not in ("aprs", "packet"):
-            raise ConfigError(f"channel {ch.key}: kind must be aprs or packet")
+                     audio=c.get("audio", ""), ptt=c.get("ptt", ""),
+                     host=c.get("host", "127.0.0.1"), api_port=int(c.get("api_port", 2442)))
+        if ch.kind not in ("aprs", "packet", "js8"):
+            raise ConfigError(f"channel {ch.key}: kind must be aprs, packet or js8")
         if not _CALL.match(ch.call):
             raise ConfigError(f"channel {ch.key}: bad call {ch.call}")
         for every in (ch.status_every, ch.beacon_every):

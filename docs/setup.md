@@ -58,12 +58,15 @@ The dashboard shows a light per component (**Direwolf, JS8Call, CAT, each radio*
 
 ## Open questions
 
-- [x] **JS8Call as a modem** (decided 2026-12-19): JS8Call runs under a virtual display (Xvfb), like DigiPi. hamlet talks only to its TCP JSON API
+- [x] **JS8Call as a modem** (decided and **built in the app** 2026-12-19; tested against a fake JS8Call, not yet a real one): JS8Call runs under a virtual display (Xvfb), like DigiPi. hamlet talks only to its TCP JSON API
       (:2442: `RX.DIRECTED` in, `TX.SEND_MESSAGE` out), the same way it uses Direwolf. The wizard writes JS8Call's settings (API on, call, grid,
       rig = shared rigctld) and the Xvfb + JS8Call services. Optional noVNC view to peek at the JS8Call screen when troubleshooting.
     - JS8Call keeps answering JS8-native queries (`SNR?`, `GRID?`, `HEARING?`); hamlet handles HAMLET commands (`?`, `MSG`, `R`…). Its built-in AUTO behaviours that would compete (store-and-forward inbox) are turned off.
     - **CAT is shared through rigctld**, so hamlet can move the one FT-991A between Net 105 and JS8 on a schedule.
     - **Part 97:** 14.078 is outside the 20 m automatic-control segments, so on JS8 the hamlet only **replies to a human-initiated query** (§97.221(c), ≤500 Hz, which JS8 is). No unprompted forwarding on JS8. No automatic heartbeats unless attended.
     - JS8 is slow: short messages and menus, not bulk mail.
+    - **How a JS8 user talks to the hamlet:** a directed free-text message, e.g. `W4ERJ MENU` or `W4ERJ 1`. JS8's own `MSG` is stored quietly
+      (JS8Call already ACKs it). Avoid a bare `?`, which JS8Call may treat as its own query.
+    - JS8 spots/heartbeats feed the **heard map** with their grids (JS8 marker type).
 - [ ] One HF radio, several HF uses (Net 105 vs JS8): a simple schedule ("JS8 19–21 local, Net 105 otherwise") managed by hamlet via CAT?
 - [ ] Should the wizard also set the radio's own menus over CAT (DATA mode, USB audio levels on the FT-991A)?
