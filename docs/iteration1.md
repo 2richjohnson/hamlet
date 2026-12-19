@@ -220,3 +220,15 @@ So **distance helps a lot but may not fully cure it** if an amp is ever used. Wi
 - [ ] First local tester: the packet ham W4ERJ already emails with and has worked over packet (via a digipeater). Ask him to try `C W4ERJ-7`
       (direct or via the same digi), and who the 145.010 node sysops are.
 - [x] Hamlet on **145.010** (shared; normal CSMA; local-style beacon every 10–20 min).
+
+
+## CAT control in iteration 1? *(2026-12-19)*
+
+**Not needed.** Set the radios by hand; only **PTT** has to be automatic.
+
+| Radio | Frequency / mode | PTT for Direwolf |
+|---|---|---|
+| FT-991A (Net 105) | By hand: **14.105, DATA-L (LSB)**, data source = rear/USB | `PTT /dev/ttyUSB1 RTS` on the radio's *Standard* USB COM port (radio's data-PTT menu set to RTS), **or** `PTT RIG 1035 /dev/ttyUSB0 38400` (CAT PTT via Direwolf's built-in Hamlib, no separate CAT program) |
+| TD-H3 / UV-K6 + AIOC | By hand on the HT | AIOC (`/dev/ttyACM*` DTR/RTS, or CM108) |
+
+CAT (rigctld) becomes necessary later, for: sharing the FT-991A between Net 105 and JS8 on a schedule, SDRplay "listen wide, QSY to answer", showing the radio's frequency on the dashboard, and letting the setup wizard set the radio's menus.
