@@ -160,6 +160,30 @@ flowchart LR
 - Announcements and "mail for" lists are **information bulletins for amateurs**, which is fine. Keep them low-rate. It's not "broadcasting" to the public.
 - Gossip between hubs is two-way station-to-station communication, subject to the same HF automatic-control limits as forwarding.
 
+
+## 4b. Geographic routing: `CALL@GRID` *(draft, 2026-12-19)*
+
+Like Winlink's station map, but built from HUB records heard on the air, so no internet is needed.
+The sender adds the addressee's expected **Maidenhead locator** and the network carries the message to a hamlet near that square, which delivers locally.
+
+```text
+MSG W3GRJ@FN01 Are you on 40m Sunday?     # W3GRJ, expected near grid FN01
+```
+
+1. **Station list:** every hamlet keeps the HUB records it has heard or swapped (`call grid modes@freqs services`). The console shows them as a list and map, like the Winlink RMS list.
+2. **Pick a hub:** candidates are hubs in or near the target square that I can actually reach (mode and band), sorted by distance. You choose, or Auto picks.
+3. **Carry it there:** connect to that hub (packet, HF packet, or later the long-haul links) and hand over the envelope `TO W3GRJ@FN01`.
+4. **Last hop:** that hub tries live (APRS or packet if W3GRJ was heard recently), otherwise stores it and pushes the moment W3GRJ is heard. It may pass the message to a hub even closer to the grid.
+5. **Better information wins:** a `HOME` record for W3GRJ, or a fresh `HEARD`, overrides the grid guess. The grid is a hint, not an address.
+6. **Receipt:** the delivering hub sends a short delivery notice back to the sender.
+
+Notes:
+
+- A 4-character square is about 100 × 70 mi in the US; 6 characters (e.g. `FN01ao`) is about 5 × 3 mi. 4 is enough to pick a hub.
+- Where the internet happens to be available, a callsign's grid could be pre-filled from public licence data as a convenience, never as a requirement.
+- Part 97: relayed messages are ordinary third-party traffic between US amateurs. Automatic forwarding on HF stays inside the §97.221(b) segments. Plain text throughout.
+- Fits the thin waist: `@WHERE` in the address is already core. *How* it's resolved (grid routing, HOME, gateways) is a profile, e.g. `route:grid/1`.
+
 ## Open questions
 
 - [ ] First plug-ins to prove "pluggable": APRS + JS8Call (both have acks and existing users)? CW as the fun third?
