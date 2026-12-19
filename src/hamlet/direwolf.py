@@ -13,6 +13,8 @@ def direwolf_conf(cfg: Config) -> str:
         "# Beacons are sent by hamlet itself (quiet by default), so there are no PBEACON/CBEACON lines here.",
         "",
     ]
+    if cfg.listen_only:
+        out += ["# LISTEN ONLY (M1): no PTT lines, so Direwolf cannot key any radio.", ""]
     for ch in sorted((c for c in cfg.channels if c.kind != "js8"), key=lambda c: c.port):
         if ch.port % 2:
             raise ConfigError(f"channel {ch.key}: with one sound card per radio, Direwolf channels are even "
@@ -27,8 +29,9 @@ def direwolf_conf(cfg: Config) -> str:
             f"CHANNEL {ch.port}",
             f"MYCALL {ch.call}",
             MODEMS[ch.modem],
-            f"PTT {ch.ptt or 'CHANGE_ME   # e.g. /dev/ttyACM0 DTR -RTS (AIOC), CM108, or RIG 1035 /dev/ttyUSB0'}",
         ]
+        if not cfg.listen_only:
+            out.append(f"PTT {ch.ptt or 'CHANGE_ME   # e.g. /dev/ttyACM0 DTR -RTS (AIOC), CM108, or RIG 1035 /dev/ttyUSB0'}")
         if ch.modem == 300:
             out += ["# HF packet (Network 105 norms): short frames, one at a time.",
                     "# Note: Direwolf's connected-mode settings below are global (they apply to every channel).",

@@ -99,3 +99,11 @@ def test_plain_text_only(g):
 def test_audit_log_records_refusals(g):
     g.check(JS8, "unprompted")
     assert g.audit[-1]["result"] == "refused" and g.audit[-1]["channel"] == "js8"
+
+
+def test_listen_only_refuses_everything_even_attended():
+    gd = Guard(listen_only=True)
+    gd.activity()
+    for kind in ("reply", "unprompted", "beacon", "sysop"):
+        d = gd.check(APRS, kind)
+        assert not d.allow and "listen-only" in d.rule

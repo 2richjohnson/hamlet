@@ -50,8 +50,9 @@ class Decision:
 
 
 class Guard:
-    def __init__(self, idle_minutes: float = 10, now=time.time):
+    def __init__(self, idle_minutes: float = 10, now=time.time, listen_only: bool = False):
         self.idle_s = idle_minutes * 60
+        self.listen_only = listen_only
         self.now = now
         self._activity = 0.0
         self._hb = 0.0
@@ -105,7 +106,9 @@ class Guard:
         if kind == "sysop":
             self.activity()
         state = self.state()
-        if payload is not None and not plain_text(payload):
+        if self.listen_only:
+            ok, rule = False, "listen-only station ([station] listen_only = true)"
+        elif payload is not None and not plain_text(payload):
             ok, rule = False, "not plain text (§97.113(a)(4))"
         else:
             ok, rule = self._rule(ch, kind, state)

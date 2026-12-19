@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from hamlet.config import load_config
+from hamlet.config import load_config, parse_config as load_config_text
 from hamlet.app import build
 from hamlet.sim.fakedw import FakeDirewolf
 
@@ -215,3 +215,22 @@ async def test_sysop_sends_aprs_dm(rig):
     h, dw = rig
     await h.station.send_message("K4ABC-9", "73 Bob", route="aprs")
     await until(lambda: any(f.info.startswith(b":K4ABC-9  :73 Bob{") for _, f in dw.tx))
+
+
+async def test_listen_only_station_never_registers_or_transmits(tmp_path):
+    dw = FakeDirewolf()
+    await dw.start()
+    (tmp_path / "site.txt").write_text(SITE)
+    cfg = load_config_text(CFG.format(kiss=dw.kiss_port, agw=dw.agw_port).replace('grid = "EM93"', 'grid = "EM93"\nlisten_only = true'))
+    h = build(cfg, data_dir=tmp_path)
+    await h.station.start()
+    try:
+        await until(lambda: h.station.kiss_up and h.station.agw_up, timeout=15)
+        await dw.rx_aprs(0, "K4ABC", "W4ERJ-10", "?", msgid="1")
+        await h.station.beacon_now()
+        await asyncio.sleep(0.8)
+        assert dw.tx == [] and not dw.registered
+        assert any(s["call"] == "K4ABC" for s in h.heard.snapshot(6)["stations"])  # still listening
+    finally:
+        await h.station.stop()
+        await dw.stop()

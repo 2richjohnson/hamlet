@@ -45,3 +45,8 @@ def test_init_writes_example_files(tmp_path, capsys):
     assert (tmp_path / "hamlet.toml").exists() and (tmp_path / "site.txt").exists()
     cfg = parse_config((tmp_path / "hamlet.toml").read_text())
     assert cfg.channels
+
+
+def test_listen_only_direwolf_conf_has_no_ptt():
+    conf = direwolf_conf(parse_config(CFG.replace('call = "W4ERJ"\n', 'call = "W4ERJ"\nlisten_only = true\n', 1)))
+    assert "PTT" not in conf.replace("no PTT lines", "") and "LISTEN ONLY" in conf

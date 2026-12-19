@@ -56,6 +56,7 @@ class Config:
     sysop: str = ""
     lat: float | None = None
     lon: float | None = None
+    listen_only: bool = False  # M1: receive and map, never transmit
     tnc_host: str = "127.0.0.1"
     kiss_port: int = 8001
     agw_port: int = 8000
@@ -99,7 +100,7 @@ def parse_config(text: str, path: Path | None = None) -> Config:
         raise ConfigError("[station] call is required")
     cfg = Config(
         call=st["call"].upper(), grid=st.get("grid", ""), sysop=st.get("sysop", ""),
-        lat=st.get("lat"), lon=st.get("lon"),
+        lat=st.get("lat"), lon=st.get("lon"), listen_only=bool(st.get("listen_only", False)),
         tnc_host=tnc.get("host", "127.0.0.1"), kiss_port=int(tnc.get("kiss_port", 8001)),
         agw_port=int(tnc.get("agw_port", 8000)),
         web_host=web.get("host", "0.0.0.0"), web_port=int(web.get("port", 8090)),

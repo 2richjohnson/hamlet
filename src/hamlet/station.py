@@ -64,7 +64,7 @@ class Station:
     def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus, heard=None, guard: Guard | None = None):
         self.cfg, self.engine, self.store, self.bus = cfg, engine, store, bus
         self.heard = heard
-        self.guard = guard or Guard(cfg.attend_minutes)
+        self.guard = guard or Guard(cfg.attend_minutes, listen_only=cfg.listen_only)
         self.guard.on_audit = self._audit
         self._attended = False
         self._warned = False
@@ -183,7 +183,8 @@ class Station:
             return
         m = aprs.parse_message(f.src, f.info)
         if m and m.to == ch.call:
-            self._on_aprs(ch, m)
+            if not self.cfg.listen_only:  # don't accept messages we won't ack
+                self._on_aprs(ch, m)
         elif not m:
             self._maybe_notify(ch, f.src)
 
@@ -192,7 +193,7 @@ class Station:
         if m.is_ack or m.is_rej:
             self._acked(m.src, m.msgid)
             return
-        if m.msgid:
+        if m.msgid and not self.cfg.listen_only:
             self._send_ui(ch, TOCALL, aprs.build_ack(m.src, m.msgid))
         now = time.time()
         self._seen = {k: t for k, t in self._seen.items() if now - t < DEDUPE_S}
@@ -469,8 +470,8 @@ class Station:
             try:
                 r, w = await asyncio.open_connection(self.cfg.tnc_host, self.cfg.agw_port)
                 self._aw, self.agw_up = w, True
-                for ch in self.cfg.channels:
-                    if ch.kind == "packet":
+                for ch in self.cfg.channels:  # registering makes Direwolf answer connects: not when listen-only
+                    if ch.kind == "packet" and not self.cfg.listen_only:
                         self._agw(AgwFrame("X", ch.port, ch.call))
                 self.bus.publish("link", link="agw", up=True)
                 dec = AgwDecoder()
