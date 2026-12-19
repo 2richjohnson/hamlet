@@ -106,7 +106,7 @@ class HeardMap:
             self._heard(d, ch, band, True, None)
             d["kinds"].add("digi")
             touched.append(d)
-        if band == "hf" and "NETWORK 105" in f.info.decode("latin-1").upper():
+        if band == "hf":  # anyone heard on an HF packet channel (Net 105 and friends)
             s["kinds"].add("net105")
 
         if not f.is_ui:

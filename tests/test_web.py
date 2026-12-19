@@ -97,3 +97,13 @@ def test_attendance_switch_and_heartbeat(tmp_path):
     assert c.post("/api/attend", json={"active": False}).json()["control"] == "attended"
     assert c.post("/api/attend", json={"here": False}).json()["control"] == "unattended"
     assert c.get("/api/state").json()["status"]["control"] == "unattended"
+
+
+def test_lookup_endpoint_takes_json_body(tmp_path):
+    h, c = client(tmp_path)
+    h.station.lookup.fetch = lambda url: {"hamdb": {"callsign": {"grid": "FN03ef"}}}
+    from hamlet.ax25 import Frame
+    h.heard.observe("aprs", "aprs", Frame("VE3QBZ-7", "BEACON", [], b"hi"))
+    r = c.post("/api/map/lookup", json={"call": "VE3QBZ-7"})
+    assert r.status_code == 200 and r.json()["grid"] == "FN03ef"
+    assert c.get("/api/map").json()["stations"][0]["pos_source"] == "lookup"

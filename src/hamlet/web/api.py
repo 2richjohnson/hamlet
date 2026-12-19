@@ -39,6 +39,10 @@ class AttendReq(BaseModel):
     active: bool = False
 
 
+class LookupReq(BaseModel):
+    call: str
+
+
 class LocReq(BaseModel):
     call: str
     where: str  # "EM93ab" or "33.83,-81.80"
@@ -157,9 +161,6 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         snap["channels"] = [{"key": c.key, "name": c.name, "band": c.band, "freq": c.freq, "call": c.call}
                             for c in h.cfg.channels]
         return snap
-
-    class LookupReq(BaseModel):
-        call: str
 
     @app.post("/api/map/lookup", dependencies=A)
     async def map_lookup(req: LookupReq):
