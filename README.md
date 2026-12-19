@@ -52,8 +52,7 @@ A first-run banner walks you through it: your callsign and grid, then **Radios -
 HF rig (search your model by name). New stations start **receive-only**; tick *Transmit enabled* once
 audio and PTT are working. `hamlet setup --dry-run` shows what it would do without changing anything.
 
-Until the first PyPI release, install from GitHub instead:
-`pipx install git+https://github.com/2richjohnson/hamlet`
+Upgrading later: `pipx upgrade hamlet-radio`, then `systemctl --user restart hamlet`.
 
 Windows: not yet (planned: an installer that bundles Direwolf and Hamlib).
 
