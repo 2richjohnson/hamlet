@@ -98,6 +98,19 @@ Every AX.25 frame carries its path. If no digipeater has marked it used (`*`), *
 
 APRS · 145.010 packet · Net 105 (HF, mostly hundreds of miles away, so its own layer) · direct only · node links (from `NODES` tables).
 
+## One map, two views (in the app) *(draft)*
+
+The console's map has a toggle, so the app and W4ERJ.com show the same thing:
+
+| View | Shows | Source |
+|---|---|---|
+| **My radios** | Only what this station's radios actually decode: direct vs via, live vs stale | Local heard map (built) |
+| **Network** | Every reporting hamlet, its frequencies, modes and delivery area, plus the stations live in each area | The W4ERJ.com feed (`map.json`) when online; directory records swapped over RF when not; last copy cached |
+| **Both** | Network view with *my radios* highlighted: solid = I hear it, hollow = known from the network | Both |
+
+- **Offline still works:** the network layer falls back to the last cached feed plus whatever HUB/DIR records came in over the air, marked with their age.
+- **Useful for routing:** "who can reach W3GRJ?" becomes visible: his last-heard hamlet, or the hamlets covering FN01, and which of them *my* radios can reach.
+
 ## Hosting W4ERJ.com (simplest to most self-hosted)
 
 | Option | How | Cost / effort |
