@@ -1,9 +1,17 @@
 """Generate direwolf.conf from hamlet.toml, so the station is described in one place."""
 from __future__ import annotations
 
+import re
+
 from .config import Config, ConfigError
 
 MODEMS = {1200: "MODEM 1200", 300: "MODEM 300 1600:1800", 9600: "MODEM 9600"}
+
+
+def _alsa(dev: str) -> str:
+    """Direwolf's config parser stops at '=', so 'plughw:CARD=X,DEV=0' becomes the equivalent 'plughw:X,0'."""
+    m = re.match(r"^(\w+):CARD=([^,]+),DEV=(\d+)$", dev.strip())
+    return f"{m[1]}:{m[2]},{m[3]}" if m else dev
 
 
 def direwolf_conf(cfg: Config) -> str:
@@ -24,7 +32,7 @@ def direwolf_conf(cfg: Config) -> str:
         n = ch.port // 2
         out += [
             f"# --- {ch.name}{' · ' + ch.freq if ch.freq else ''}",
-            f"ADEVICE{n} {ch.audio or 'plughw:CHANGE_ME,0'}",
+            f"ADEVICE{n} {_alsa(ch.audio) if ch.audio else 'plughw:CHANGE_ME,0'}",
             "ACHANNELS 1",
             f"CHANNEL {ch.port}",
             f"MYCALL {ch.call}",
