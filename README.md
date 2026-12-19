@@ -4,7 +4,7 @@
 microsite (a modern packet BBS) with a notice board, a post office and a place to meet. Other hams visit by whatever
 mode they have (APRS, packet, HF packet, JS8, CW…). No internet required.
 
-> **Status: early design + first build (iteration 1).** Nothing is released yet.
+> **Status: M0, simulator works; not yet on the air.** Early days. Expect changes.
 
 ## Principles (short version)
 
@@ -23,9 +23,42 @@ mode they have (APRS, packet, HF packet, JS8, CW…). No internet required.
 | `docs/` | Design notes (MkDocs): protocol, iteration plans, diagrams, website mockup |
 | `docs/mockup/` | Public website mockup |
 | `tools/gen_diagrams.py` | Generates the illustrated SVG diagrams |
-| `hamlet/` | The reference implementation *(coming: iteration 1, M0)* |
+| `src/hamlet/` | The reference implementation (Python): engine, Direwolf KISS/AGW link, sysop console |
+| `tests/` | `pytest` suite (runs against a fake Direwolf, no radio needed) |
 
-### Read the notes locally
+## Try it (no radio needed)
+
+Linux, macOS or a Raspberry Pi with Python 3.11+:
+
+```bash
+git clone https://github.com/2richjohnson/hamlet && cd hamlet
+python3 -m venv .venv && .venv/bin/pip install -e .
+.venv/bin/hamlet --sim          # console at http://localhost:8090
+```
+
+The **Simulator** tab plays the other hams: send APRS messages, connect as a packet station, page the sysop for a chat.
+
+## Put it on the air
+
+```bash
+sudo apt install direwolf
+hamlet init                      # writes ~/.local/share/hamlet/{hamlet.toml,site.txt}
+nano ~/.local/share/hamlet/hamlet.toml      # your callsign, channels, sound cards
+hamlet direwolf-conf > ~/direwolf.conf      # matching Direwolf config
+direwolf -c ~/direwolf.conf &               # then:
+hamlet run
+```
+
+What it does today:
+
+- **APRS:** answers messages to your APRS call with the right page as a ≤67-char card. Acks, retries, de-duplication, multi-part replies.
+- **Packet (connected mode via Direwolf AGW):** visitors `C YOURCALL-7` and browse the full menu, leave mail, read mail, page you to chat.
+- **Mail:** `MSG <call> <text>` is tried **live** (APRS, if the addressee was heard recently) and otherwise held for pickup (`R`).
+- **Directory:** `QRV` presence and `WHERE <call>`.
+- **Sysop console:** dashboard, live monitor, messages with route choice, chat, connect-out terminal, site editor with a live preview of every tier.
+- **Quiet by default:** beacons only where configured, never faster than every 10 min.
+
+### Read the design notes locally
 
 ```bash
 python3 -m venv .venv-docs && .venv-docs/bin/pip install mkdocs-material

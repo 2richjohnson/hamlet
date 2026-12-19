@@ -1,0 +1,80 @@
+import asyncio
+
+import pytest
+from fastapi.testclient import TestClient
+
+from hamlet.app import build
+from hamlet.config import parse_config
+from hamlet.web.api import create_app
+
+CFG = """
+[station]
+call = "W4ERJ"
+grid = "EM93"
+[web]
+password = "{pw}"
+[[channel]]
+key = "aprs"
+kind = "aprs"
+port = 0
+call = "W4ERJ-10"
+"""
+SITE = "=== root\nW4ERJ hamlet: 1=News\nWelcome.\n=> 1 news News\n=== news\nNEWS: quiet. 0=Menu\n"
+
+
+def client(tmp_path, pw=""):
+    (tmp_path / "site.txt").write_text(SITE)
+    h = build(parse_config(CFG.format(pw=pw)), tmp_path)
+    return h, TestClient(create_app(h))
+
+
+def test_state_lists_station_and_channels(tmp_path):
+    h, c = client(tmp_path)
+    s = c.get("/api/state").json()
+    assert s["station"]["call"] == "W4ERJ" and s["channels"][0]["call"] == "W4ERJ-10"
+
+
+def test_password_required_when_set(tmp_path):
+    h, c = client(tmp_path, pw="s3cret")
+    assert c.get("/api/state").status_code == 401
+    assert c.get("/api/state", auth=("sysop", "s3cret")).status_code == 200
+
+
+def test_preview_renders_every_tier_without_saving(tmp_path):
+    h, c = client(tmp_path)
+    r = c.post("/api/preview", json={"text": SITE.replace("quiet", "busy")}).json()
+    assert r["pages"]["news"]["card"] == "NEWS: busy. 0=Menu"
+    assert r["pages"]["news"]["cw"].endswith(" K")
+    assert "NEWS: quiet" in h.site_text()
+
+
+def test_preview_reports_errors(tmp_path):
+    h, c = client(tmp_path)
+    r = c.post("/api/preview", json={"text": "=== root\n" + "x" * 80}).json()
+    assert "max 67" in r["error"]
+
+
+def test_save_site_validates_and_reloads_engine(tmp_path):
+    h, c = client(tmp_path)
+    assert c.put("/api/site", json={"text": "nope"}).status_code == 400
+    assert c.put("/api/site", json={"text": SITE.replace("quiet", "busy")}).status_code == 200
+    assert h.engine.site.card("news") == "NEWS: busy. 0=Menu"
+
+
+def test_send_to_unheard_station_is_held_as_mail(tmp_path):
+    h, c = client(tmp_path)
+    r = c.post("/api/send", json={"to": "K4ABC", "text": "hello", "route": "auto"}).json()
+    assert r["route"] == "mail" and h.store.inbox("K4ABC")[0]["text"] == "hello"
+
+
+def test_mark_read(tmp_path):
+    h, c = client(tmp_path)
+    mid = h.store.add_message("K4ABC", "W4ERJ", "hi", "aprs")
+    assert c.post(f"/api/read/{mid}").status_code == 200
+    assert h.store.unread_count("W4ERJ") == 0
+
+
+def test_console_page_served(tmp_path):
+    h, c = client(tmp_path)
+    r = c.get("/")
+    assert r.status_code == 200 and "HAMLET" in r.text

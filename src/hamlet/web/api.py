@@ -1,0 +1,262 @@
+"""Sysop console: REST + WebSocket for the browser UI."""
+from __future__ import annotations
+
+import asyncio
+import base64
+import contextlib
+import hashlib
+import secrets
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
+
+from .. import __version__
+from ..app import Hamlet
+from ..site import SiteError, parse_site
+
+STATIC = Path(__file__).parent / "static"
+
+
+class SendReq(BaseModel):
+    to: str
+    text: str
+    route: str = "auto"
+
+
+class TextReq(BaseModel):
+    text: str
+
+
+class ConnectReq(BaseModel):
+    port: int
+    call: str
+
+
+class SimAprs(BaseModel):
+    frm: str
+    text: str
+    port: int = 0
+
+
+class SimPkt(BaseModel):
+    frm: str
+    port: int = 1
+    text: str = ""
+
+
+def _authorized(h: Hamlet, header: str | None) -> bool:
+    pw = h.cfg.web_password
+    if not pw:
+        return True
+    if not header or not header.lower().startswith("basic "):
+        return False
+    try:
+        _, _, given = base64.b64decode(header[6:]).decode().partition(":")
+    except Exception:
+        return False
+    return secrets.compare_digest(given, pw)
+
+
+def _token(h: Hamlet) -> str:
+    return hashlib.sha256(("hamlet-console:" + h.cfg.web_password).encode()).hexdigest()
+
+
+def create_app(h: Hamlet, dw=None, start_station: bool = False) -> FastAPI:
+    @contextlib.asynccontextmanager
+    async def lifespan(app):
+        if dw is not None:
+            await dw.start()
+            dw.listeners.append(lambda ev: h.bus.publish("sim", **ev))
+        if start_station:
+            await h.station.start()
+        yield
+        if start_station:
+            await h.station.stop()
+        if dw is not None:
+            await dw.stop()
+
+    app = FastAPI(title="HAMLET console", version=__version__, lifespan=lifespan)
+
+    def auth(request: Request):
+        if not _authorized(h, request.headers.get("authorization")):
+            raise HTTPException(401, "password required", headers={"WWW-Authenticate": 'Basic realm="hamlet"'})
+
+    A = [Depends(auth)]
+
+    @app.get("/", dependencies=A)
+    def index():
+        r = FileResponse(STATIC / "index.html")
+        if h.cfg.web_password:  # lets the WebSocket authenticate (browsers don't send Basic auth there)
+            r.set_cookie("hamlet", _token(h), httponly=True, samesite="strict")
+        return r
+
+    @app.get("/api/state", dependencies=A)
+    def state():
+        c = h.cfg
+        return {
+            "version": __version__,
+            "station": {"call": c.call, "grid": c.grid, "sysop": c.sysop},
+            "channels": [{"key": x.key, "name": x.name, "kind": x.kind, "port": x.port, "call": x.call,
+                          "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
+                          "beacon": x.beacon, "beacon_every": x.beacon_every} for x in c.channels],
+            "status": h.station.status(),
+            "heard": h.store.heard(100),
+            "qrv": h.store.qrv_list(20),
+            "messages": h.store.all_messages(300),
+            "events": list(h.bus.history)[-300:],
+            "sim": dw is not None,
+        }
+
+    @app.get("/api/site", dependencies=A)
+    def get_site():
+        return {"text": h.site_text()}
+
+    @app.put("/api/site", dependencies=A)
+    def put_site(req: TextReq):
+        try:
+            h.save_site(req.text)
+        except SiteError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        return {"ok": True}
+
+    @app.post("/api/preview", dependencies=A)
+    def preview(req: TextReq):
+        try:
+            s = parse_site(req.text)
+        except SiteError as e:
+            return {"error": str(e)}
+        return {"pages": {pid: {"card": s.card(pid), "card_len": len(s.card(pid)), "cw": s.cw(pid),
+                                "menu": s.menu(pid), "links": p.links}
+                          for pid, p in s.pages.items()}}
+
+    @app.post("/api/send", dependencies=A)
+    async def send(req: SendReq):
+        if not req.to.strip() or not req.text.strip():
+            raise HTTPException(400, "to and text required")
+        route = await h.station.send_message(req.to.strip(), req.text.strip(), req.route)
+        return {"route": route}
+
+    @app.post("/api/read/{mid}", dependencies=A)
+    def mark_read(mid: int):
+        h.store.mark_read(mid, "console")
+        return {"ok": True}
+
+    @app.post("/api/qrv", dependencies=A)
+    def qrv(req: TextReq):
+        h.store.set_qrv(h.cfg.call, req.text)
+        h.bus.publish("qrv", call=h.cfg.call, text=req.text)
+        return {"ok": True}
+
+    @app.post("/api/beacon", dependencies=A)
+    async def beacon(key: str | None = None):
+        await h.station.beacon_now(key)
+        return {"ok": True}
+
+    @app.post("/api/chat/{call}/accept", dependencies=A)
+    async def chat_accept(call: str):
+        try:
+            await h.station.chat_accept(call)
+        except KeyError:
+            raise HTTPException(404, f"{call} is not connected")
+        return {"ok": True}
+
+    @app.post("/api/chat/{call}", dependencies=A)
+    async def chat_say(call: str, req: TextReq):
+        try:
+            await h.station.chat_say(call, req.text)
+        except KeyError:
+            raise HTTPException(404, f"{call} is not connected")
+        return {"ok": True}
+
+    @app.post("/api/term/connect", dependencies=A)
+    async def term_connect(req: ConnectReq):
+        try:
+            await h.station.term_connect(req.port, req.call)
+        except KeyError as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True}
+
+    @app.post("/api/term/{call}", dependencies=A)
+    async def term_send(call: str, req: TextReq):
+        try:
+            await h.station.term_send(call, req.text)
+        except KeyError:
+            raise HTTPException(404, f"not connected to {call}")
+        return {"ok": True}
+
+    @app.post("/api/term/{call}/close", dependencies=A)
+    async def term_close(call: str):
+        await h.station.term_close(call)
+        return {"ok": True}
+
+    # ------------------------------------------------------------- simulator controls
+    def _need_sim():
+        if dw is None:
+            raise HTTPException(404, "not in simulator mode")
+
+    @app.post("/api/sim/aprs", dependencies=A)
+    async def sim_aprs(req: SimAprs):
+        _need_sim()
+        aprs_ch = next((c for c in h.cfg.channels if c.kind == "aprs"), None)
+        if not aprs_ch:
+            raise HTTPException(400, "no APRS channel")
+        sim_aprs.n = getattr(sim_aprs, "n", 0) + 1
+        await dw.rx_aprs(aprs_ch.port, req.frm.upper(), aprs_ch.call, req.text, msgid=str(sim_aprs.n))
+        return {"ok": True}
+
+    @app.post("/api/sim/beacon", dependencies=A)
+    async def sim_beacon(req: SimAprs):
+        _need_sim()
+        await dw.rx_raw(req.port, req.frm.upper(), "APRS", req.text.encode())
+        return {"ok": True}
+
+    def _pkt_target(port: int) -> str:
+        ch = h.cfg.by_port(port)
+        if not ch or ch.kind != "packet":
+            raise HTTPException(400, f"no packet channel on port {port}")
+        return ch.call
+
+    @app.post("/api/sim/connect", dependencies=A)
+    async def sim_connect(req: SimPkt):
+        _need_sim()
+        ok = await dw.connect(req.port, req.frm, _pkt_target(req.port))
+        return {"ok": ok}
+
+    @app.post("/api/sim/send", dependencies=A)
+    async def sim_send(req: SimPkt):
+        _need_sim()
+        await dw.send(req.port, req.frm, _pkt_target(req.port), req.text + "\r")
+        return {"ok": True}
+
+    @app.post("/api/sim/disconnect", dependencies=A)
+    async def sim_disconnect(req: SimPkt):
+        _need_sim()
+        await dw.disconnect(req.port, req.frm, _pkt_target(req.port))
+        return {"ok": True}
+
+    @app.get("/api/sim/screen/{call}", dependencies=A)
+    def sim_screen(call: str):
+        _need_sim()
+        return {"text": dw.screen(call)}
+
+    # ------------------------------------------------------------- live events
+    @app.websocket("/ws")
+    async def ws(sock: WebSocket):
+        if h.cfg.web_password and not (_authorized(h, sock.headers.get("authorization"))
+                                       or secrets.compare_digest(sock.cookies.get("hamlet", ""), _token(h))):
+            await sock.close(code=4401)
+            return
+        await sock.accept()
+        q = h.bus.subscribe()
+        try:
+            while True:
+                ev = await q.get()
+                await sock.send_json(ev)
+        except (WebSocketDisconnect, RuntimeError, asyncio.CancelledError):
+            pass
+        finally:
+            h.bus.unsubscribe(q)
+
+    return app

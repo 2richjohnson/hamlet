@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET console</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(90deg,#0f2233,#132a3d);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.06em}
+.brand b{color:var(--amber)}
+.call{font-family:var(--mono);font-size:18px;font-weight:700}
+.muted{color:var(--muted)}
+.pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);font-family:var(--mono)}
+.pill.up{border-color:var(--green);color:var(--green)}
+.pill.down{border-color:var(--red);color:var(--red)}
+.pill.sim{border-color:var(--amber);color:var(--amber)}
+.spacer{flex:1}
+nav{display:flex;gap:2px;padding:0 10px;background:#0f1c28;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:52px;z-index:4}
+nav button{background:none;border:0;color:var(--muted);padding:11px 14px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--text);border-bottom-color:var(--amber)}
+nav .badge{background:var(--amber);color:#111;border-radius:999px;font-size:11px;padding:0 6px;margin-left:5px;font-weight:700}
+main{padding:16px;max-width:1300px;margin:0 auto}
+section{display:none}
+section.on{display:block}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.chan{border-left:4px solid var(--teal)}
+.chan.aprs{border-left-color:var(--amber)}
+.chan .name{font-weight:700;font-size:16px}
+.mono{font-family:var(--mono)}
+.small{font-size:12.5px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+tr.unread td{font-weight:600}
+tr.unread td:first-child::before{content:"● ";color:var(--amber)}
+input,select,textarea{background:#0b1520;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+textarea{font-family:var(--mono);font-size:13.5px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid #2d5a80;border-color:#2d5a80}
+button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 13px;font:inherit;cursor:pointer}
+button.btn:hover{border-color:var(--teal)}
+button.pri{background:var(--amber);color:#1b1200;border-color:var(--amber);font-weight:700}
+button.warn{border-color:var(--amber);color:var(--amber)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row > input[type=text], .row > .grow{flex:1;min-width:120px}
+.feed{font-family:var(--mono);font-size:12.8px;max-height:65vh;overflow:auto;background:#0a131c;border:1px solid var(--line);border-radius:10px;padding:8px}
+.feed div{padding:2px 4px;border-bottom:1px dotted #1a2b3a;white-space:pre-wrap;word-break:break-word}
+.tx{color:var(--amber)} .rx{color:var(--teal)}
+.chip{display:inline-block;font-size:11px;padding:0 6px;border-radius:5px;background:#203448;color:var(--muted);font-family:var(--mono);margin-right:4px}
+.screen{font-family:var(--mono);font-size:13px;background:#071009;color:#9be89b;border-radius:10px;padding:10px;min-height:260px;max-height:55vh;overflow:auto;white-space:pre-wrap;border:1px solid #1c3a22}
+.tiers{display:grid;gap:10px}
+.tier{background:#0b1520;border:1px solid var(--line);border-radius:10px;padding:10px}
+.tier .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:4px;display:flex;justify-content:space-between}
+.tier .txt{font-family:var(--mono);white-space:pre-wrap;font-size:13px}
+.ok{color:var(--green)} .bad{color:var(--red)}
+.alert{background:#3a2a0c;border:1px solid var(--amber);color:#ffd99a;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.two{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+@media (max-width:860px){.two{grid-template-columns:1fr} nav{top:88px}}
+.bubble{max-width:80%;padding:6px 10px;border-radius:10px;margin:4px 0;white-space:pre-wrap}
+.bubble.in{background:#17324a}
+.bubble.out{background:#3a2f15;margin-left:auto}
+.bubble.sys{background:none;color:var(--muted);font-size:12px;text-align:center;max-width:100%}
+.chatbox{display:flex;flex-direction:column;min-height:200px;max-height:50vh;overflow:auto;background:#0a131c;border:1px solid var(--line);border-radius:10px;padding:8px}
+.toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid var(--amber);padding:10px 14px;border-radius:10px;max-width:360px;z-index:9;display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">HAM<b>LET</b></div>
+  <div class="call" id="hcall">…</div>
+  <div class="muted small" id="hgrid"></div>
+  <div class="spacer"></div>
+  <span class="pill" id="pkiss">KISS</span>
+  <span class="pill" id="pagw">AGW</span>
+  <span class="pill sim" id="psim" style="display:none">SIMULATOR</span>
+</header>
+<nav id="nav">
+  <button data-t="dash" class="on">Dashboard</button>
+  <button data-t="mon">Monitor</button>
+  <button data-t="msg">Messages<span class="badge" id="bmsg" style="display:none"></span></button>
+  <button data-t="chat">Chat<span class="badge" id="bchat" style="display:none"></span></button>
+  <button data-t="term">Terminal</button>
+  <button data-t="site">Site editor</button>
+  <button data-t="sim" id="tsim" style="display:none">Simulator</button>
+</nav>
+<main>
+
+<section id="dash" class="on">
+  <div id="pagealerts"></div>
+  <div class="grid" id="chans"></div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><h3>On the air now</h3><div id="sessions" class="small muted">No one connected.</div></div>
+    <div class="card"><h3>My presence (QRV)</h3>
+      <div class="row"><input type="text" id="qrvtext" placeholder="e.g. CW 7.045 til 2100Z"><button class="btn" id="qrvset">Set</button></div>
+      <div id="qrvlist" class="small" style="margin-top:8px"></div></div>
+  </div>
+  <div class="two" style="margin-top:14px">
+    <div class="card"><h3>Recently heard</h3><table><thead><tr><th>Call</th><th>Channel</th><th>When</th></tr></thead><tbody id="heard"></tbody></table></div>
+    <div class="card"><h3>Activity</h3><div class="feed" id="activity" style="max-height:360px"></div></div>
+  </div>
+</section>
+
+<section id="mon">
+  <div class="row" style="margin-bottom:10px">
+    <select id="monchan"><option value="">All channels</option></select>
+    <label class="small"><input type="checkbox" id="monpause"> pause</label>
+    <button class="btn" id="monclear">Clear</button>
+    <span class="muted small">Decoded traffic: <span class="rx">RX</span> / <span class="tx">TX</span></span>
+  </div>
+  <div class="feed" id="monitor"></div>
+</section>
+
+<section id="msg">
+  <div class="card" style="margin-bottom:14px"><h3>Send a message</h3>
+    <div class="row">
+      <input type="text" id="mto" placeholder="Callsign" style="max-width:150px;text-transform:uppercase">
+      <select id="mroute">
+        <option value="auto">Auto route</option>
+        <option value="aprs">APRS message</option>
+        <option value="mail">Leave in mailbox</option>
+        <option value="pkt">Into packet session</option>
+      </select>
+      <input type="text" id="mtext" placeholder="Message" class="grow">
+      <button class="btn pri" id="msend">Send</button>
+    </div>
+    <div class="small muted" id="mhint" style="margin-top:6px">Auto: packet session if connected, else APRS if heard in the last hour, else held in the mailbox (tried live when they're next heard).</div>
+  </div>
+  <div class="card"><h3>All messages</h3>
+    <table><thead><tr><th>From</th><th>To</th><th>Via</th><th>Message</th><th>When</th><th></th></tr></thead><tbody id="msgs"></tbody></table></div>
+</section>
+
+<section id="chat">
+  <div id="chatpages"></div>
+  <div class="row" style="margin-bottom:10px"><span class="muted small">Connected stations:</span><select id="chatwho"></select></div>
+  <div class="chatbox" id="chatlog"></div>
+  <div class="row" style="margin-top:8px"><input type="text" id="chattext" placeholder="Type to the selected station…" class="grow"><button class="btn pri" id="chatsend">Send</button></div>
+  <p class="small muted">Callers page you by typing <span class="mono">CHAT</span> in a packet session. Accept the page to switch them into live chat; they type <span class="mono">/EXIT</span> to go back to the menu. Sending without accepting delivers a one-line note.</p>
+</section>
+
+<section id="term">
+  <div class="row" style="margin-bottom:10px">
+    <select id="tport"></select>
+    <input type="text" id="tcall" placeholder="Station / node (e.g. K4NOD-7)" style="max-width:220px;text-transform:uppercase">
+    <button class="btn pri" id="tconn">Connect</button>
+    <button class="btn" id="tdisc">Disconnect</button>
+    <span class="muted small" id="tstate"></span>
+  </div>
+  <div class="screen" id="tscreen"></div>
+  <div class="row" style="margin-top:8px"><input type="text" id="tline" class="grow mono" placeholder="Type a line, Enter to send"></div>
+</section>
+
+<section id="site">
+  <div class="two">
+    <div class="card"><h3>site.txt</h3>
+      <textarea id="sitetext" rows="26" spellcheck="false"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn pri" id="sitesave">Save &amp; publish</button><button class="btn" id="sitereload">Revert</button><span id="sitemsg" class="small"></span></div>
+      <details class="small muted" style="margin-top:10px"><summary>Format</summary>
+<pre class="mono">=== page-id          start a page (root is required)
+first line           APRS card, max 67 chars
+more lines…          full text (packet menu)
+=> 1 news Label      numbered choice → page
+@cw: TEXT            optional hand-written CW form</pre></details>
+    </div>
+    <div class="card"><h3>How each mode sees it</h3>
+      <div class="row" style="margin-bottom:10px"><select id="prevpage"></select><span id="preverr" class="small bad"></span></div>
+      <div class="tiers">
+        <div class="tier"><div class="lbl"><span>APRS card</span><span id="cardlen"></span></div><div class="txt" id="pcard"></div></div>
+        <div class="tier"><div class="lbl"><span>CW</span></div><div class="txt" id="pcw"></div></div>
+        <div class="tier"><div class="lbl"><span>Packet / menu</span></div><div class="txt" id="pmenu"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sim">
+  <p class="muted small">Simulator mode: these controls play the part of <em>other hams</em> on the air, talking to your station through the fake Direwolf.</p>
+  <div class="two">
+    <div class="card"><h3>APRS ham (HT / APRSdroid)</h3>
+      <div class="row"><input type="text" id="sacall" value="K4ABC-9" style="max-width:130px;text-transform:uppercase">
+        <input type="text" id="satext" placeholder="Message to your APRS call, e.g. ?  1  MSG W4ERJ hi" class="grow"><button class="btn pri" id="sasend">Send msg</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="sabeacon">Beacon a status (be heard)</button>
+        <span class="small muted">Messages are auto-acked by the sim station.</span></div>
+      <h3 style="margin-top:14px">What that ham's radio shows</h3>
+      <div class="screen" id="sascreen" style="min-height:160px"></div>
+    </div>
+    <div class="card"><h3>Packet ham (terminal program)</h3>
+      <div class="row"><input type="text" id="spcall" value="N4PKT" style="max-width:110px;text-transform:uppercase">
+        <select id="spport"></select>
+        <button class="btn pri" id="spconn">Connect</button><button class="btn" id="spdisc">Disconnect</button></div>
+      <div class="screen" id="spscreen" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="spline" class="grow mono" placeholder="Type as the visiting ham, Enter to send (try ?, 1, MSG W4ERJ hello, R, CHAT)"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Sim air log</h3><div class="feed" id="simlog" style="max-height:240px"></div></div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hhmm = ts => { const d = new Date(ts*1000); return d.toISOString().slice(11,16)+"Z"; };
+const ago = ts => { const s = Date.now()/1000 - ts; return s<60? "just now" : s<3600? Math.floor(s/60)+" min ago" : s<86400? Math.floor(s/3600)+" h ago" : Math.floor(s/86400)+" d ago"; };
+let S = null, chats = {}, chatWho = "", termCall = "", previewData = null;
+
+async function api(path, opts={}) {
+  if (opts.json !== undefined) { opts.body = JSON.stringify(opts.json); opts.headers = {"content-type":"application/json"}; opts.method = opts.method || "POST"; }
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || body.error || r.statusText);
+  return body;
+}
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", 5000); }
+
+// --- tabs
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === b.dataset.t));
+  if (b.dataset.t === "site" && !$("#sitetext").value) loadSite();
+});
+
+// --- state
+async function refresh() {
+  S = await api("/api/state");
+  $("#hcall").textContent = S.station.call;
+  $("#hgrid").textContent = S.station.grid + "  ·  v" + S.version;
+  document.title = S.station.call + " · HAMLET";
+  pill("#pkiss", S.status.kiss); pill("#pagw", S.status.agw);
+  if (S.sim) { $("#psim").style.display = ""; $("#tsim").style.display = ""; }
+  renderChans(); renderSessions(); renderHeard(); renderMsgs(); renderQrv(); renderChatWho(); fillPorts();
+}
+function pill(sel, up) { const p = $(sel); p.classList.toggle("up", up); p.classList.toggle("down", !up); }
+let refreshT; function soon() { clearTimeout(refreshT); refreshT = setTimeout(refresh, 250); }
+
+function renderChans() {
+  $("#chans").innerHTML = S.channels.map(c => {
+    const bk = c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
+                                 : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
+    const btext = c.kind === "aprs" ? c.status : c.beacon;
+    return `<div class="card chan ${c.kind}">
+      <div class="row"><span class="name">${esc(c.name)}</span><span class="spacer"></span><span class="chip">${c.kind}</span><span class="chip">ch${c.port}</span></div>
+      <div class="mono" style="margin:6px 0">${esc(c.call)}${c.path.length? " <span class='muted small'>via "+esc(c.path.join(","))+"</span>":""}</div>
+      <div class="small muted">${bk}</div>
+      ${btext? `<div class="small mono" style="margin-top:4px">"${esc(btext)}"</div>`:""}
+      ${(c.status_every||c.beacon_every)? `<button class="btn" style="margin-top:8px" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('Beacon sent on ${esc(c.name)}'))">Beacon now</button>`:""}
+    </div>`;
+  }).join("");
+  const mc = $("#monchan"); if (mc.options.length === 1) S.channels.forEach(c => mc.add(new Option(c.name, c.key)));
+}
+function renderSessions() {
+  const ss = S.status.sessions;
+  $("#sessions").innerHTML = ss.length ? `<table>${ss.map(s => `<tr><td class="mono">${esc(s.call)}</td><td>${esc(s.channel)}</td><td>${s.mode==="chat"?"<b class='ok'>chatting</b>":"browsing"}</td><td class="muted small">${ago(s.since)}</td></tr>`).join("")}</table>` : "No one connected.";
+  const pages = S.status.pages;
+  const html = pages.map(c => `<div class="alert">📟 <b class="mono">${esc(c)}</b> is paging you for a chat. <button class="btn pri" onclick="acceptChat('${esc(c)}')">Accept chat</button></div>`).join("");
+  $("#pagealerts").innerHTML = html; $("#chatpages").innerHTML = html;
+  const b = $("#bchat"); b.style.display = pages.length ? "" : "none"; b.textContent = pages.length;
+}
+function renderHeard() {
+  $("#heard").innerHTML = S.heard.slice(0,25).map(h => `<tr><td class="mono">${esc(h.call)}</td><td>${esc(h.channel)}</td><td class="muted small">${ago(h.ts)}</td></tr>`).join("") || `<tr><td colspan=3 class="muted small">Nothing heard yet.</td></tr>`;
+}
+function renderQrv() {
+  $("#qrvlist").innerHTML = S.qrv.map(q => `<div><span class="mono">${esc(q.call)}</span> ${esc(q.text)} <span class="muted">${ago(q.ts)}</span></div>`).join("") || `<span class="muted">No one has posted QRV yet.</span>`;
+}
+function renderMsgs() {
+  const me = S.station.call;
+  $("#msgs").innerHTML = S.messages.map(m => {
+    const mine = m.to_call === me;
+    const status = m.read ? `<span class="muted small">${esc(m.delivered || "read")}</span>` :
+      (mine ? `<button class="btn" onclick="markRead(${m.id})">Mark read</button>` : `<span class="small" style="color:var(--amber)">waiting pickup</span>`);
+    return `<tr class="${mine && !m.read ? "unread":""}"><td class="mono">${esc(m.frm)}</td><td class="mono">${esc(m.to_call)}</td><td><span class="chip">${esc(m.via)}</span></td><td>${esc(m.text)}</td><td class="muted small">${hhmm(m.ts)}</td><td>${status}${mine?` <button class="btn" onclick="replyTo('${esc(m.frm)}')">Reply</button>`:""}</td></tr>`;
+  }).join("") || `<tr><td colspan=6 class="muted small">No messages yet.</td></tr>`;
+  const n = S.messages.filter(m => m.to_call === me && !m.read).length;
+  const b = $("#bmsg"); b.style.display = n ? "" : "none"; b.textContent = n;
+}
+async function markRead(id) { await api("/api/read/"+id, {method:"POST"}); refresh(); }
+function replyTo(call) { $("#mto").value = call; $("#mtext").focus(); }
+function fillPorts() {
+  const pk = S.channels.filter(c => c.kind === "packet");
+  for (const sel of ["#tport", "#spport"]) {
+    const el = $(sel); if (el.options.length) continue;
+    pk.forEach(c => el.add(new Option(`${c.name} (${c.call})`, c.port)));
+  }
+}
+
+// --- monitor & activity
+const ACT = {aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", qrv:"QRV"};
+function addMonitor(e) {
+  if ($("#monpause").checked) return;
+  const f = $("#monchan").value; if (f && e.channel !== f) return;
+  const d = document.createElement("div"); d.className = e.dir;
+  d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()} [${e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}: ${e.info}`;
+  const m = $("#monitor"); m.prepend(d); while (m.children.length > 800) m.lastChild.remove();
+}
+function addActivity(e) {
+  if (!ACT[e.type]) return;
+  let t = e.text || "";
+  if (e.type === "session") t = `${e.call} ${e.state === "up" ? "connected" : "disconnected"} (${e.channel})`;
+  else if (e.type === "link") t = `${e.link.toUpperCase()} ${e.up ? "up" : "down"}`;
+  else if (e.call) t = `${e.call}: ${t}`;
+  const d = document.createElement("div"); d.textContent = `${hhmm(e.ts)} ${ACT[e.type]} · ${t}`;
+  const a = $("#activity"); a.prepend(d); while (a.children.length > 200) a.lastChild.remove();
+}
+$("#monclear").onclick = () => $("#monitor").innerHTML = "";
+
+// --- messages
+$("#msend").onclick = async () => {
+  try { const r = await api("/api/send", {json:{to:$("#mto").value, text:$("#mtext").value, route:$("#mroute").value}});
+        toast("Sent via " + r.route); $("#mtext").value = ""; refresh(); } catch (e) { toast(e.message); }
+};
+$("#mtext").onkeydown = e => { if (e.key === "Enter") $("#msend").click(); };
+$("#mtext").oninput = () => { const n = $("#mtext").value.length; $("#mhint").textContent = n > 67 ? `${n} chars: APRS will send this in ${Math.ceil(n/59)} numbered parts.` : `${n}/67 chars fits one APRS message.`; };
+$("#qrvset").onclick = async () => { await api("/api/qrv", {json:{text:$("#qrvtext").value}}); refresh(); toast("QRV set"); };
+
+// --- chat
+function renderChatWho() {
+  const el = $("#chatwho"), cur = el.value;
+  const calls = S.status.sessions.map(s => s.call);
+  Object.keys(chats).forEach(c => { if (!calls.includes(c)) calls.push(c); });
+  el.innerHTML = calls.map(c => `<option>${esc(c)}</option>`).join("") || "<option value=''>(nobody connected)</option>";
+  if (calls.includes(cur)) el.value = cur;
+  chatWho = el.value; renderChat();
+}
+$("#chatwho").onchange = () => { chatWho = $("#chatwho").value; renderChat(); };
+function renderChat() {
+  $("#chatlog").innerHTML = (chats[chatWho] || []).map(m => `<div class="bubble ${m.dir}">${esc(m.text)}</div>`).join("");
+  $("#chatlog").scrollTop = 1e9;
+}
+async function acceptChat(call) {
+  await api(`/api/chat/${call}/accept`, {method:"POST"});
+  document.querySelector("nav button[data-t=chat]").click();
+  $("#chatwho").value = call; chatWho = call; refresh();
+}
+$("#chatsend").onclick = async () => {
+  const t = $("#chattext").value; if (!t || !chatWho) return;
+  try { await api(`/api/chat/${chatWho}`, {json:{text:t}}); $("#chattext").value = ""; } catch (e) { toast(e.message); }
+};
+$("#chattext").onkeydown = e => { if (e.key === "Enter") $("#chatsend").click(); };
+
+// --- terminal
+function termOut(t) { const s = $("#tscreen"); s.textContent += t.replace(/\r/g, "\n"); s.scrollTop = 1e9; }
+$("#tconn").onclick = async () => {
+  termCall = $("#tcall").value.trim().toUpperCase(); if (!termCall) return;
+  try { await api("/api/term/connect", {json:{port:+$("#tport").value, call:termCall}}); } catch (e) { toast(e.message); }
+};
+$("#tdisc").onclick = () => termCall && api(`/api/term/${termCall}/close`, {method:"POST"});
+$("#tline").onkeydown = async e => {
+  if (e.key !== "Enter" || !termCall) return;
+  try { await api(`/api/term/${termCall}`, {json:{text:$("#tline").value}}); $("#tline").value = ""; } catch (err) { toast(err.message); }
+};
+
+// --- site editor
+async function loadSite() { const r = await api("/api/site"); $("#sitetext").value = r.text; preview(); }
+$("#sitereload").onclick = loadSite;
+let prevT; $("#sitetext").oninput = () => { clearTimeout(prevT); prevT = setTimeout(preview, 300); };
+async function preview() {
+  const r = await api("/api/preview", {json:{text:$("#sitetext").value}});
+  $("#preverr").textContent = r.error || "";
+  if (r.error) return;
+  previewData = r.pages;
+  const sel = $("#prevpage"), cur = sel.value;
+  sel.innerHTML = Object.keys(r.pages).map(p => `<option>${esc(p)}</option>`).join("");
+  if (r.pages[cur]) sel.value = cur;
+  showTier();
+}
+$("#prevpage").onchange = showTier;
+function showTier() {
+  const p = previewData && previewData[$("#prevpage").value]; if (!p) return;
+  $("#pcard").textContent = p.card; $("#pcw").textContent = p.cw; $("#pmenu").textContent = p.menu;
+  $("#cardlen").innerHTML = `<span class="${p.card_len>67?"bad":"ok"}">${p.card_len}/67</span>`;
+}
+$("#sitesave").onclick = async () => {
+  try { await api("/api/site", {method:"PUT", json:{text:$("#sitetext").value}}); $("#sitemsg").innerHTML = "<span class='ok'>Saved. Live now.</span>"; }
+  catch (e) { $("#sitemsg").innerHTML = `<span class='bad'>${esc(e.message)}</span>`; }
+};
+
+// --- simulator
+function simAir(e) {
+  const d = document.createElement("div"); d.className = e.kind === "tx" || e.kind === "pkt_to" ? "tx" : "rx";
+  d.textContent = `${hhmm(e.ts)} ${e.kind} ch${e.port} ${e.src}>${e.dst}: ${e.info ?? e.text ?? ""}`;
+  const l = $("#simlog"); l.prepend(d); while (l.children.length > 300) l.lastChild.remove();
+  const ac = $("#sacall").value.toUpperCase();
+  if (e.kind === "tx" && e.info && e.info.startsWith(":" + ac.padEnd(9) + ":") && !e.info.slice(11).startsWith("ack")) {
+    const s = $("#sascreen"); s.textContent += `${e.src}: ${e.info.slice(11).replace(/\{\w+$/, "")}\n`; s.scrollTop = 1e9;
+  }
+  if (e.kind === "pkt_to" || e.kind === "pkt_disc") simScreen();
+}
+async function simScreen() { const c = $("#spcall").value.toUpperCase(); if (!c) return; const r = await api("/api/sim/screen/" + c); const s = $("#spscreen"); s.textContent = r.text; s.scrollTop = 1e9; }
+$("#sasend").onclick = async () => {
+  const t = $("#satext").value; if (!t) return;
+  $("#sascreen").textContent += `> ${t}\n`;
+  await api("/api/sim/aprs", {json:{frm:$("#sacall").value, text:t}}); $("#satext").value = "";
+};
+$("#satext").onkeydown = e => { if (e.key === "Enter") $("#sasend").click(); };
+$("#sabeacon").onclick = () => api("/api/sim/beacon", {json:{frm:$("#sacall").value, text:">Sim ham out mobile", port:0}}).then(() => toast("Status beaconed: your station has now heard " + $("#sacall").value));
+$("#spconn").onclick = async () => { const r = await api("/api/sim/connect", {json:{frm:$("#spcall").value, port:+$("#spport").value}}); if (!r.ok) toast("Hamlet not registered on that port yet"); setTimeout(simScreen, 300); };
+$("#spdisc").onclick = async () => { await api("/api/sim/disconnect", {json:{frm:$("#spcall").value, port:+$("#spport").value}}); setTimeout(simScreen, 300); };
+$("#spline").onkeydown = async e => {
+  if (e.key !== "Enter") return;
+  await api("/api/sim/send", {json:{frm:$("#spcall").value, port:+$("#spport").value, text:$("#spline").value}});
+  $("#spline").value = ""; setTimeout(simScreen, 300);
+};
+
+// --- live events
+function onEvent(e) {
+  switch (e.type) {
+    case "monitor": addMonitor(e); return;
+    case "sim": simAir(e); return;
+    case "chat": (chats[e.call] = chats[e.call] || []).push({dir:e.dir, text:e.text}); if (e.call === chatWho) renderChat(); else soon(); return;
+    case "term": if (e.call === termCall || !termCall) { termCall = e.call; termOut(e.dir === "out" ? "> " + e.text : e.text + (e.text.endsWith("\n") || e.text.endsWith("\r") ? "" : "\n")); $("#tstate").textContent = e.state ? e.state : $("#tstate").textContent; } return;
+    case "page": toast(`📟 ${e.call} is paging you for a chat`); if (window.Notification && Notification.permission === "granted") new Notification("HAMLET chat page", {body:e.call}); break;
+    case "inbox": toast(`✉ New message from ${e.call}`); break;
+  }
+  addActivity(e); soon();
+}
+function connectWS() {
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onmessage = m => onEvent(JSON.parse(m.data));
+  ws.onclose = () => setTimeout(connectWS, 2000);
+  ws.onopen = refresh;
+}
+refresh().then(() => { (S.events || []).forEach(e => { if (e.type === "monitor") addMonitor(e); else addActivity(e); }); });
+connectWS();
+if (window.Notification && Notification.permission === "default") document.body.addEventListener("click", () => Notification.requestPermission(), {once:true});
+setInterval(soon, 30000);
+</script>
+</body>
+</html>

@@ -31,6 +31,9 @@ class Channel:
     beacon_every: float = 0  # minutes, plain AX.25 UI to BEACON (only where that's local custom)
     paclen: int = 128
     freq: str = ""
+    modem: int = 1200  # Direwolf MODEM: 1200 (VHF AFSK), 300 (HF packet), 9600
+    audio: str = ""  # Direwolf ADEVICE, e.g. plughw:1,0
+    ptt: str = ""  # Direwolf PTT, e.g. "/dev/ttyACM0 DTR -RTS" or "CM108"
 
     @property
     def tier(self) -> str:
@@ -86,7 +89,8 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      path=[p.upper() for p in c.get("path", [])], status=c.get("status", ""),
                      status_every=float(c.get("status_every", 0)), beacon=c.get("beacon", ""),
                      beacon_every=float(c.get("beacon_every", 0)), paclen=int(c.get("paclen", 128)),
-                     freq=c.get("freq", ""))
+                     freq=c.get("freq", ""), modem=int(c.get("modem", 1200)),
+                     audio=c.get("audio", ""), ptt=c.get("ptt", ""))
         if ch.kind not in ("aprs", "packet"):
             raise ConfigError(f"channel {ch.key}: kind must be aprs or packet")
         if not _CALL.match(ch.call):

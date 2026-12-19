@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-18
 - Sysop console spec: dashboard, live monitor, unified inbox, DMs with route choice (APRS/packet/HF), sysop chat (`CHAT` page), connect-out browser terminal, APRS chat, tiered site editor, presence, log, settings. LAN-only with a password; WebSocket live updates.
+- **2026-12-19, M0 built.** `hamlet` app (Python, `src/hamlet/`): site.txt tiers, AX.25/KISS/AGW codecs, baseline command engine, SQLite mailbox/heard/QRV, station runtime (APRS acks/retries/dedupe/rate limit, live-then-store mail, packet menu sessions, sysop chat, connect-out terminal, beacons), FastAPI sysop console with simulator tab, fake Direwolf, `direwolf-conf` generator. 63 tests pass on Python 3.11 and 3.14. Sim running at http://192.168.1.211:8090. Pushed to GitHub with CI.
+- Finding: Direwolf with one sound card per radio numbers channels 0, 2, 4. Connected-mode params are global.
 - 145.010 beacon: yes. Local Winlink stations beacon ~every 10 min, so it's the channel's culture. Plain AX.25 UI to `BEACON` (Direwolf CBEACON, no path) advertising `C W4ERJ-7`, every 10–20 min. Principle 15 reworded to match.
 - 145.010 decided: 2–3 Winlink stations beacon ~every 10 min with light traffic. Nobody owns a simplex channel (§97.101(b)); same AX.25 collision domain, so normal CSMA/retries. VARA (if any) hears our AFSK and holds off. Answer-only plus short transmissions; courtesy note to the sysops.
 - Principle 15 **"Quiet by default"**: beacon only where beaconing is the channel's culture (APRS, Net 105); everywhere else answer-only. The 145.010 hamlet is advertised via APRS status, not beacons on 145.010.

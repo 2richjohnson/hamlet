@@ -1,2 +1,0 @@
-[console_scripts]
-hamlet = hamlet.cli:main

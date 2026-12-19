@@ -1,0 +1,32 @@
+# site.txt: your microsite. Every visitor sees the same pages, sized for their mode.
+#
+#   === page-id          start a page (root is required)
+#   first line           the APRS card: max 67 characters
+#   more lines           full text, shown to packet visitors
+#   => 1 news Label      a numbered choice leading to another page
+#   @cw: TEXT            optional hand-written CW version
+#
+# Visitors can always use: ? (menu)  0 (back)  MSG <call> <text>  R (read mail)  QRV  WHERE <call>  CHAT  B (bye)
+
+=== root
+N0CALL hamlet: 1=News 2=Station 3=Local. MSG <txt> or ? anytime
+Welcome to N0CALL's hamlet!
+This is a little microsite on the air: read the news, leave me a
+message, or page me for a chat.
+=> 1 news Station news
+=> 2 station About the station
+=> 3 local Local nets & nodes
+
+=== news
+NEWS: Hamlet is on the air for testing. Reports welcome! 0=Menu
+The hamlet is on the air for testing.
+Signal reports and suggestions are very welcome: MSG <your text>
+
+=== station
+STN: Rig, antenna & power go here. 0=Menu
+Describe your station here: rig, antenna, power, modes you run.
+@cw: STN RIG ANT PWR HERE
+
+=== local
+LOCAL: Nets, nodes & frequencies in your area. 0=Menu
+List local nets, packet nodes and frequencies here.

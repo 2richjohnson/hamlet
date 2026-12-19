@@ -1,0 +1,59 @@
+# hamlet.toml: describes your station. Edit, then run `hamlet run` (or `hamlet run --sim` with no radio).
+# Generate a matching Direwolf config with `hamlet direwolf-conf > ~/direwolf.conf`.
+
+[station]
+call = "N0CALL"          # your callsign (no SSID)
+grid = ""                # Maidenhead grid, e.g. EM93
+sysop = ""               # your first name, shown when you accept a chat
+site = "site.txt"        # your microsite pages
+
+[tnc]                     # Direwolf (or any KISS/AGW TNC)
+host = "127.0.0.1"
+kiss_port = 8001
+agw_port = 8000
+
+[web]                     # the sysop console
+host = "0.0.0.0"         # 0.0.0.0 = reachable from your LAN; 127.0.0.1 = this machine only
+port = 8090
+password = ""            # set one before exposing beyond your own LAN
+
+# One [[channel]] per radio. With one sound card per radio, Direwolf channels are 0, 2, 4...
+# Quiet by default: beacon only where beaconing is the channel's custom, never faster than every 10 min.
+
+[[channel]]
+key = "aprs"
+name = "APRS 144.390"
+kind = "aprs"            # answers APRS messages addressed to `call`
+port = 0
+call = "N0CALL-10"
+freq = "144.390"
+path = ["WIDE2-1"]       # one hop through your local digipeater
+status = "Hamlet N0CALL-10: msg ? for menu"
+status_every = 30        # minutes
+audio = "plughw:1,0"
+ptt = "/dev/ttyACM0 DTR -RTS"
+
+[[channel]]
+key = "pkt"
+name = "Packet 145.010"
+kind = "packet"          # connected-mode menu sessions: C N0CALL-7
+port = 2
+call = "N0CALL-7"
+freq = "145.010"
+beacon = "N0CALL-7 HAMLET: C N0CALL-7 for menu, news & msgs"
+beacon_every = 15        # only if stations on this channel already beacon
+audio = "plughw:2,0"
+ptt = "/dev/ttyACM1 DTR -RTS"
+
+# [[channel]]            # HF packet, e.g. Network 105 (14.105 LSB, 300 bd)
+# key = "net105"
+# name = "Net 105 14.105"
+# kind = "packet"
+# port = 4
+# call = "N0CALL-7"
+# freq = "14.105 LSB"
+# modem = 300
+# beacon = "Network 105: N0CALL-7/N GRID  HAMLET: C N0CALL-7"
+# beacon_every = 20
+# audio = "plughw:3,0"
+# ptt = "RIG 1035 /dev/ttyUSB0 38400"

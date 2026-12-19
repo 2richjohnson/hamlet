@@ -131,8 +131,14 @@ So **distance helps a lot but may not fully cure it** if an amp is ever used. Wi
 ## Milestones (each one works on its own)
 
 ### M0: software first, no radio *(on the Ubuntu dev host)*
-- [ ] `hamlet --sim`: APRS commands (`?`, `1–9`, `0`, `MSG`, `R`, `QRV`, `WHERE`, `CALL`), `site.txt`, inbox, web UI
-- [ ] Packet menu server over a fake AX.25 link (and plain `telnet` for testing)
+- [x] `hamlet --sim`: APRS commands (`?`, `1–9`, `0`, `MSG`, `R`, `QRV`, `WHERE`, `CAPS`, `CHAT`, `B`), `site.txt`, mailbox, sysop console *(2026-12-19)*
+- [x] Packet menu server over Direwolf's **AGW** interface; APRS over **KISS**. Tested against a **fake Direwolf** that speaks both (63 tests, Python 3.11 + 3.14)
+- [x] Mail: try **live** over APRS if the addressee was heard in the last hour, otherwise hold for `R` pickup
+- [x] Sysop console on :8090: dashboard, monitor, messages (route choice), chat, connect-out terminal, site editor with tier preview, simulator tab
+- [x] `hamlet direwolf-conf` generates direwolf.conf from hamlet.toml
+- [ ] Deploy to Pi A (needs the Pi's address)
+- **Direwolf channel numbering:** one sound card per radio means `ADEVICE0/1/2` feed channels **0, 2, 4** (not 0, 1, 2). hamlet's channel `port` values follow that.
+  Direwolf's connected-mode settings (PACLEN/MAXFRAME/FRACK) are **global**, so the Net 105 values also apply on 145.010. Harmless, slightly slower.
 
 ### M1: listen *(Pi A, receive only)*
 - [ ] Direwolf logs **144.390** (is the 8-mile digi heard well?), the **local node frequency** (which nodes, how strong?), and **14.105** (Net 105 activity)
