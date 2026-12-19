@@ -302,6 +302,7 @@ function pill(sel, up) { const p = $(sel); p.classList.toggle("up", up); p.class
 let refreshT; function soon() { clearTimeout(refreshT); refreshT = setTimeout(refresh, 250); }
 
 function renderChans() {
+  if ($("#chans").querySelector("details[open]")) return;  // don't wipe a beacon being edited
   $("#chans").innerHTML = S.channels.map(c => {
     const bk = c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
@@ -311,7 +312,14 @@ function renderChans() {
       <div class="mono" style="margin:6px 0">${esc(c.call)}${c.path.length? " <span class='muted small'>via "+esc(c.path.join(","))+"</span>":""}</div>
       <div class="small muted">${bk}</div>
       ${btext? `<div class="small mono" style="margin-top:4px">"${esc(btext)}"</div>`:""}
-      ${(c.status_every||c.beacon_every)? `<button class="btn" style="margin-top:8px" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('Beacon sent on ${esc(c.name)}'))">Beacon now</button>`:""}
+      ${c.kind !== "js8" ? `<details style="margin-top:8px"><summary class="small">Edit beacon</summary>
+        <textarea id="bt-${c.key}" rows="2" style="margin-top:6px" oninput="bcount('${c.key}', ${c.kind === "aprs" ? 62 : 128})">${esc(btext || "")}</textarea>
+        <div class="row small"><span id="bc-${c.key}" class="muted"></span><span class="spacer"></span>
+          every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.kind === "aprs" ? c.status_every : c.beacon_every}" style="width:70px"> min (0 = off)</div>
+        <div class="row" style="margin-top:6px"><button class="btn pri" onclick="saveBeacon('${c.key}')">Save</button>
+          <button class="btn" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('Beacon sent on ${esc(c.name)}'))">Send now</button></div>
+        <div class="small muted" style="margin-top:4px">${c.kind === "aprs" ? "APRS status text, max 62 chars. Say what you offer: ?=menu, MSG." : "Plain beacon (UI frame). Network 105 beacons start with <span class='mono'>Network 105: CALL-7/N GRID</span>."} Minimum interval 10 min.</div>
+      </details>` : ""}
     </div>`;
   }).join("");
   const mc = $("#monchan"); if (mc.options.length === 1) S.channels.forEach(c => mc.add(new Option(c.name, c.key)));
@@ -340,6 +348,12 @@ function renderMsgs() {
   }).join("") || `<tr><td colspan=6 class="muted small">No messages yet.</td></tr>`;
   const n = S.messages.filter(m => m.to_call === me && !m.read).length;
   const b = $("#bmsg"); b.style.display = n ? "" : "none"; b.textContent = n;
+}
+function bcount(key, max) { const n = $("#bt-" + key).value.length; const el = $("#bc-" + key); el.textContent = `${n}/${max}`; el.className = n > max ? "bad" : "muted"; }
+async function saveBeacon(key) {
+  try { const r = await api(`/api/channel/${key}/beacon`, {method:"PUT", json:{text:$("#bt-" + key).value, every:+$("#be-" + key).value}});
+        toast(r.every ? `Saved. Next automatic beacon in ${r.every} min.` : "Saved. Automatic beacon is off (Send now still works)."); refresh(); }
+  catch (e) { toast(e.message); }
 }
 async function markRead(id) { await api("/api/read/"+id, {method:"POST"}); refresh(); }
 function replyTo(call) { $("#mto").value = call; $("#mtext").focus(); }

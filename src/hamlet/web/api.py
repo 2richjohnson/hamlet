@@ -39,6 +39,11 @@ class AttendReq(BaseModel):
     active: bool = False
 
 
+class BeaconReq(BaseModel):
+    text: str
+    every: float = 0
+
+
 class LookupReq(BaseModel):
     call: str
 
@@ -231,6 +236,33 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     async def beacon(key: str | None = None):
         await h.station.beacon_now(key, manual=True)
         return {"ok": True}
+
+    @app.put("/api/channel/{key}/beacon", dependencies=A)
+    def set_beacon(key: str, req: BeaconReq):
+        """Edit a channel's beacon from the console. APRS channels: the status text; others: the UI beacon."""
+        from ..config import ConfigError
+        from ..config_edit import set_channel_fields, validate_beacon
+        try:
+            ch = h.cfg.channel(key)
+        except KeyError:
+            raise HTTPException(404, f"no channel {key}")
+        field = "status" if ch.kind == "aprs" else "beacon"
+        text = " ".join(req.text.split())
+        try:
+            validate_beacon(ch.kind, field, text, req.every)
+        except ConfigError as e:
+            raise HTTPException(400, str(e))
+        if h.cfg.path is not None:  # keep hamlet.toml the single source of truth
+            new = set_channel_fields(h.cfg.path.read_text(), key, {field: text, f"{field}_every": req.every})
+            tmp = h.cfg.path.with_suffix(".tmp")
+            tmp.write_text(new)
+            tmp.replace(h.cfg.path)
+        setattr(ch, field, text)
+        setattr(ch, f"{field}_every", req.every)
+        if req.every:
+            h.station._next_beacon[ch.key] = __import__("time").time() + req.every * 60
+        h.bus.publish("site", text=f"{ch.name}: beacon updated" + ("" if req.every else " (automatic beacon off)"))
+        return {"ok": True, "field": field, "text": text, "every": req.every}
 
     @app.post("/api/chat/{call}/accept", dependencies=A)
     async def chat_accept(call: str):

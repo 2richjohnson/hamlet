@@ -107,3 +107,17 @@ def test_lookup_endpoint_takes_json_body(tmp_path):
     r = c.post("/api/map/lookup", json={"call": "VE3QBZ-7"})
     assert r.status_code == 200 and r.json()["grid"] == "FN03ef"
     assert c.get("/api/map").json()["stations"][0]["pos_source"] == "lookup"
+
+
+def test_edit_beacon_persists_to_toml(tmp_path):
+    from hamlet.config import load_config
+    (tmp_path / "site.txt").write_text(SITE)
+    (tmp_path / "hamlet.toml").write_text(CFG.format(pw="") + 'status = "old"\nstatus_every = 30\n')
+    h = build(load_config(tmp_path / "hamlet.toml"), tmp_path)
+    c = TestClient(create_app(h))
+    r = c.put("/api/channel/aprs/beacon", json={"text": "HAMLET W4ERJ-10: msg ?=menu", "every": 20})
+    assert r.status_code == 200 and h.cfg.channel("aprs").status == "HAMLET W4ERJ-10: msg ?=menu"
+    again = load_config(tmp_path / "hamlet.toml").channel("aprs")
+    assert again.status == "HAMLET W4ERJ-10: msg ?=menu" and again.status_every == 20
+    assert c.put("/api/channel/aprs/beacon", json={"text": "x" * 70, "every": 20}).status_code == 400
+    assert c.put("/api/channel/aprs/beacon", json={"text": "ok", "every": 3}).status_code == 400
