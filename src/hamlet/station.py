@@ -5,6 +5,7 @@ import asyncio
 import collections
 import contextlib
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Callable
@@ -82,6 +83,7 @@ class Station:
         self.sessions: dict[str, PktSession] = {}
         self.terms: dict[str, TermSession] = {}
         self._pending_out: set[tuple[int, str]] = set()
+        self._attempts: dict[tuple[int, str], int] = {}
         self.pages: dict[str, float] = {}
         self._outstanding: dict[tuple[int, str], asyncio.Future] = {}
         self._msgid = int(time.time()) % 9000
@@ -476,6 +478,7 @@ class Station:
                 for ch in self.cfg.channels:  # registering makes Direwolf answer connects: not when listen-only
                     if ch.kind == "packet" and not self.cfg.listen_only:
                         self._agw(AgwFrame("X", ch.port, ch.call))
+                self._agw(AgwFrame("m"))  # monitor on: lets us show each outgoing connect attempt
                 self.bus.publish("link", link="agw", up=True)
                 dec = AgwDecoder()
                 while data := await r.read(4096):
@@ -506,6 +509,15 @@ class Station:
     def _on_agw(self, f: AgwFrame) -> None:
         remote, own = f.call_from.upper(), f.call_to.upper()
         ch = self.cfg.by_port(f.port)
+        if f.kind == "T":  # a frame Direwolf just transmitted (monitoring)
+            m = re.search(r"Fm (\S+) To (\S+)[^<]*<SABM", _txt(f.data))
+            if m and (f.port, m[2].upper()) in self._pending_out:
+                key = (f.port, m[2].upper())
+                self._attempts[key] = self._attempts.get(key, 0) + 1
+                n = self._attempts[key]
+                self.bus.publish("term", call=key[1], state="attempt", attempt=n,
+                                 text=f"... calling {key[1]} (attempt {n})")
+            return
         if f.kind == "Y":
             fut = self._outstanding.pop((f.port, remote), None) or self._outstanding.pop((f.port, own), None)
             if fut and not fut.done():
@@ -513,6 +525,7 @@ class Station:
         elif f.kind == "C":
             if (f.port, remote) in self._pending_out or b"To Station" in f.data:
                 self._pending_out.discard((f.port, remote))
+                self._attempts.pop((f.port, remote), None)
                 self.terms[remote] = TermSession(f.port, own)
                 self.bus.publish("term", call=remote, text=f"*** CONNECTED to {remote}", state="up")
             else:
@@ -533,6 +546,11 @@ class Station:
                 for ln in lines:
                     self._on_line(remote, s, _txt(ln).strip())
         elif f.kind == "d":
+            if (f.port, remote) in self._pending_out and remote not in self.terms:
+                n = self._attempts.pop((f.port, remote), 0)
+                why = (f"*** No answer from {remote}" + (f" after {n} attempts" if n else "")
+                       if b"RETRYOUT" in f.data or n else f"*** Connect to {remote} cancelled")
+                self.bus.publish("term", call=remote, text=why, state="down")
             if remote in self.terms:
                 self.terms.pop(remote)
                 self.bus.publish("term", call=remote, text="*** DISCONNECTED", state="down")
@@ -612,6 +630,11 @@ class Station:
         t = self.terms.get(call)
         if t:
             self._agw(AgwFrame("d", t.port, t.own, call))
+            return
+        for port, c in list(self._pending_out):  # still calling: cancel the attempt
+            if c == call:
+                ch = self.cfg.by_port(port)
+                self._agw(AgwFrame("d", port, ch.call if ch else self.cfg.call, call))
 
     # ---------------------------------------------------------------- callsign lookups (optional, internet)
     async def lookup_call(self, call: str) -> dict | None:

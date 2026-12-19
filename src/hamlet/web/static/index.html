@@ -198,7 +198,10 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <input type="text" id="tcall" placeholder="Station / node (e.g. K4NOD-7)" style="max-width:220px;text-transform:uppercase">
     <button class="btn pri" id="tconn">Connect</button>
     <button class="btn" id="tdisc">Disconnect</button>
-    <span class="muted small" id="tstate"></span>
+  </div>
+  <div id="tstatus" class="alert" style="display:none;background:#132a3d;border-color:#2d5a80;color:var(--text)">
+    <span id="tspin">⏳</span> <span id="tstatustext"></span> <span class="spacer"></span>
+    <button class="btn" id="tcancel">Cancel</button>
   </div>
   <div class="row small" style="margin:-4px 0 10px"><span class="muted">Heard nodes &amp; BBSes on this channel:</span><span id="tquick"></span></div>
   <div class="card" id="tbuttons" style="margin-bottom:10px;padding:10px">
@@ -457,6 +460,23 @@ $("#tconn").onclick = async () => {
   try { await api("/api/term/connect", {json:{port:+$("#tport").value, call:termCall}}); } catch (e) { toast(e.message); }
 };
 $("#tdisc").onclick = () => termCall && api(`/api/term/${termCall}/close`, {method:"POST"});
+let tTimer = null, tStart = 0, tAttempt = 0, tCall = "";
+function termState(e) {
+  if (!e.state) return;
+  const box = $("#tstatus"), txt = $("#tstatustext");
+  if (e.state === "connecting") {
+    tCall = e.call; tStart = Date.now(); tAttempt = 0; box.style.display = ""; $("#tcancel").style.display = ""; $("#tspin").textContent = "⏳";
+    clearInterval(tTimer);
+    tTimer = setInterval(() => { txt.textContent = `Calling ${tCall}… ${Math.round((Date.now() - tStart) / 1000)} s` + (tAttempt ? ` · attempt ${tAttempt}` : "") + " (HF can take a minute; Direwolf retries up to 10 times)"; }, 500);
+  } else if (e.state === "attempt") {
+    tAttempt = e.attempt;
+  } else if (e.state === "up") {
+    clearInterval(tTimer); $("#tspin").textContent = "✅"; txt.textContent = `Connected to ${e.call}. Use the buttons below or type commands.`; $("#tcancel").style.display = "none";
+  } else if (e.state === "down") {
+    clearInterval(tTimer); $("#tspin").textContent = "⛔"; txt.textContent = e.text.replace(/^\*+\s*/, ""); $("#tcancel").style.display = "none";
+  }
+}
+$("#tcancel").onclick = () => tCall && api(`/api/term/${tCall}/close`, {method:"POST"});
 async function tsend(text) {
   if (!termCall) { toast("Connect to a node or BBS first"); return false; }
   try { await api(`/api/term/${termCall}`, {json:{text}}); return true; } catch (e) { toast(e.message); return false; }
@@ -652,7 +672,7 @@ function onEvent(e) {
     case "heard": mapSoon(); return;
     case "sim": simAir(e); return;
     case "chat": (chats[e.call] = chats[e.call] || []).push({dir:e.dir, text:e.text}); if (e.call === chatWho) renderChat(); else soon(); return;
-    case "term": if (e.call === termCall || !termCall) { termCall = e.call; termOut(e.dir === "out" ? "> " + e.text : e.text + (e.text.endsWith("\n") || e.text.endsWith("\r") ? "" : "\n")); $("#tstate").textContent = e.state ? e.state : $("#tstate").textContent; } return;
+    case "term": if (e.call === termCall || !termCall) { termCall = e.call; termOut(e.dir === "out" ? "> " + e.text : e.text + (e.text.endsWith("\n") || e.text.endsWith("\r") ? "" : "\n")); termState(e); } return;
     case "page": toast(`📟 ${e.call} is paging you for a chat`); if (window.Notification && Notification.permission === "granted") new Notification("HAMLET chat page", {body:e.call}); break;
     case "inbox": toast(`✉ New message from ${e.call}`); break;
     case "attend_warn": toast("Still there? Click anywhere to stay attended."); heartbeat(); return;

@@ -251,3 +251,18 @@ async def test_restart_does_not_beacon_early(tmp_path):
     finally:
         await h.station.stop()
         await dw.stop()
+
+
+async def test_connect_out_shows_each_attempt_then_no_answer(rig):
+    h, dw = rig
+    q = h.bus.subscribe()
+    await h.station.term_connect(1, "VE3QBZ-1")
+    tries = []
+    while True:
+        e = await asyncio.wait_for(_next(q, "term"), 5)
+        if e.get("state") == "attempt":
+            tries.append(e["attempt"])
+        if e.get("state") == "down":
+            break
+    assert tries == [1, 2, 3]
+    assert "no answer" in e["text"].lower()

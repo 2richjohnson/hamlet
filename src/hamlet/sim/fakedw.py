@@ -25,6 +25,7 @@ class FakeDirewolf:
         self.sim_nodes = {k.upper(): v for k, v in (sim_nodes or {}).items()}
         self.ack_delay = ack_delay
         self.auto_ack = True
+        self.monitoring = False
         self.tx: list[tuple[int, Frame]] = []
         self.registered: set[tuple[int, str]] = set()
         self.screens: dict[str, str] = defaultdict(str)
@@ -133,6 +134,8 @@ class FakeDirewolf:
         elif k == "X":
             self.registered.add((f.port, f.call_from.upper()))
             self._send(w, AgwFrame("X", f.port, f.call_from, data=b"\x01"))
+        elif k == "m":
+            self.monitoring = not self.monitoring
         elif k == "Y":
             self._send(w, AgwFrame("Y", f.port, f.call_from, f.call_to, data=(0).to_bytes(4, "little")))
         elif k == "D":  # hamlet -> remote station
@@ -156,9 +159,14 @@ class FakeDirewolf:
                 self._send(w, AgwFrame("C", f.port, node, f.call_from, f"*** CONNECTED To Station {node}\r".encode()))
                 self._later(0.1, self._agw_out, (AgwFrame("D", f.port, node, f.call_from,
                                                         (self.sim_nodes[node] + "\r").encode(), 0xF0)))
-            else:
-                self._later(1.0, self._agw_out, (AgwFrame("d", f.port, node, f.call_from,
-                                                        f"*** DISCONNECTED RETRYOUT With {node}\r".encode())))
+            else:  # nobody answers: Direwolf repeats the SABM, then gives up
+                if self.monitoring:
+                    for i in range(3):
+                        self._later(0.1 + i * 0.1, self._agw_out,
+                                    AgwFrame("T", f.port, f.call_from, node,
+                                             f" {f.port + 1}:Fm {f.call_from} To {node} <SABM P>[12:00:0{i}]\r".encode()))
+                self._later(0.6, self._agw_out, AgwFrame("d", f.port, node, f.call_from,
+                                                         f"*** DISCONNECTED RETRYOUT With {node}\r".encode()))
 
     async def _agw_out(self, f: AgwFrame) -> None:
         for w in list(self._agw_clients):
