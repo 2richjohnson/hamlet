@@ -1,0 +1,94 @@
+"""SQLite persistence: mailboxes, heard list, QRV presence, station log."""
+from __future__ import annotations
+
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS messages(
+  id INTEGER PRIMARY KEY, ts REAL, frm TEXT, to_call TEXT, text TEXT, via TEXT,
+  read INTEGER DEFAULT 0, delivered TEXT);
+CREATE INDEX IF NOT EXISTS messages_to ON messages(to_call, read);
+CREATE TABLE IF NOT EXISTS heard(call TEXT, channel TEXT, ts REAL, PRIMARY KEY(call, channel));
+CREATE TABLE IF NOT EXISTS qrv(call TEXT PRIMARY KEY, text TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, ts REAL, channel TEXT, kind TEXT, text TEXT);
+"""
+
+
+def base_call(call: str) -> str:
+    return call.upper().rstrip("*").split("-")[0]
+
+
+class Store:
+    def __init__(self, path: str | Path, now=time.time):
+        self.now = now
+        self._lock = threading.Lock()
+        self.db = sqlite3.connect(str(path), check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.executescript(SCHEMA)
+
+    def _q(self, sql: str, args=()) -> list[dict]:
+        with self._lock:
+            cur = self.db.execute(sql, args)
+            rows = [dict(r) for r in cur.fetchall()]
+            self.db.commit()
+            return rows
+
+    # --- mail ---------------------------------------------------------
+    def add_message(self, frm: str, to: str, text: str, via: str) -> int:
+        with self._lock:
+            cur = self.db.execute(
+                "INSERT INTO messages(ts, frm, to_call, text, via) VALUES(?,?,?,?,?)",
+                (self.now(), frm.upper(), base_call(to), text, via))
+            self.db.commit()
+            return cur.lastrowid
+
+    def inbox(self, call: str, unread_only: bool = False) -> list[dict]:
+        sql = "SELECT * FROM messages WHERE to_call=?" + (" AND read=0" if unread_only else "")
+        return self._q(sql + " ORDER BY id DESC", (base_call(call),))
+
+    def all_messages(self, limit: int = 200) -> list[dict]:
+        return self._q("SELECT * FROM messages ORDER BY id DESC LIMIT ?", (limit,))
+
+    def next_unread(self, call: str) -> tuple[dict | None, int]:
+        rows = self._q("SELECT * FROM messages WHERE to_call=? AND read=0 ORDER BY id", (base_call(call),))
+        return (rows[0] if rows else None), max(len(rows) - 1, 0)
+
+    def mark_read(self, msg_id: int, how: str = "read") -> None:
+        self._q("UPDATE messages SET read=1, delivered=? WHERE id=?", (how, msg_id))
+
+    def unread_count(self, call: str) -> int:
+        return self._q("SELECT COUNT(*) n FROM messages WHERE to_call=? AND read=0", (base_call(call),))[0]["n"]
+
+    # --- directory ----------------------------------------------------
+    def saw(self, call: str, channel: str) -> None:
+        self._q("INSERT OR REPLACE INTO heard(call, channel, ts) VALUES(?,?,?)", (call.upper(), channel, self.now()))
+
+    def heard(self, limit: int = 100) -> list[dict]:
+        return self._q("SELECT * FROM heard ORDER BY ts DESC LIMIT ?", (limit,))
+
+    def last_heard(self, call: str) -> dict | None:
+        b = base_call(call)
+        rows = self._q("SELECT * FROM heard WHERE call=? OR call LIKE ? ORDER BY ts DESC LIMIT 1", (b, b + "-%"))
+        return rows[0] if rows else None
+
+    def set_qrv(self, call: str, text: str) -> None:
+        self._q("INSERT OR REPLACE INTO qrv(call, text, ts) VALUES(?,?,?)", (base_call(call), text, self.now()))
+
+    def get_qrv(self, call: str) -> dict | None:
+        rows = self._q("SELECT * FROM qrv WHERE call=?", (base_call(call),))
+        return rows[0] if rows else None
+
+    def qrv_list(self, limit: int = 20) -> list[dict]:
+        return self._q("SELECT * FROM qrv ORDER BY ts DESC LIMIT ?", (limit,))
+
+    # --- log ----------------------------------------------------------
+    def log(self, channel: str, kind: str, text: str) -> None:
+        self._q("INSERT INTO log(ts, channel, kind, text) VALUES(?,?,?,?)", (self.now(), channel, kind, text))
+
+    def recent_log(self, limit: int = 200) -> list[dict]:
+        return self._q("SELECT * FROM log ORDER BY id DESC LIMIT ?", (limit,))

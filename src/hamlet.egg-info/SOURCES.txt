@@ -1,0 +1,11 @@
+LICENSE
+README.md
+pyproject.toml
+src/hamlet/__init__.py
+src/hamlet.egg-info/PKG-INFO
+src/hamlet.egg-info/SOURCES.txt
+src/hamlet.egg-info/dependency_links.txt
+src/hamlet.egg-info/entry_points.txt
+src/hamlet.egg-info/requires.txt
+src/hamlet.egg-info/top_level.txt
+tests/test_site.py
