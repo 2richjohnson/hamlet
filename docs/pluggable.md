@@ -208,3 +208,14 @@ Each connected-mode modem (packet via Direwolf, ARDOP, Mercury, VARA or XARA) li
 | Part 97 | 14.105 is inside the §97.221(b) segment: auto-answering any of them is fine there, within the 2.8 kHz HF data bandwidth. HAMLET profiles prefer **open, documented modems** (packet, ARDOP, Mercury, XARA) |
 
 HAMLET sits above all of them through their TCP interfaces (Direwolf AGW/KISS, ARDOP host ports, VARA/XARA 8300/8301, Mercury's TNC interface), so each is just another binding.
+
+
+### Decision (2026-12-19): packet via Direwolf only, for now
+
+SDRplay "listen wide, answer narrow" is the later step:
+
+1. SDRplay slices (e.g. 14.105, 7.104 Net 40, 10.144 Net 30) feed **receive-only Direwolf channels**.
+2. HAMLET sees a connect request (SABM) to `W4ERJ-7` on a slice and, if the FT-991A is free (TX arbiter), **QSYs it by CAT** to that frequency and mode.
+3. **AX.25 retries do the hand-off:** the caller's first SABM was heard on the SDR channel, which can't answer. The caller repeats after FRACK (seconds), and now the **FT-991A's own channel**, on frequency, hears it and answers. The whole session then runs on the FT-991A. (Direwolf can't split one connected session across an RX-only and a TX channel.)
+4. Connectionless traffic (APRS-style UI, beacons) needs no hand-off: QSY, send, return.
+5. The FT-991A stays put while a session is active; calls on other slices meanwhile get "busy" or are left for a retry.
