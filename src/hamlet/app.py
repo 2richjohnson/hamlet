@@ -57,6 +57,8 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
     heard = HeardMap(store, home=cfg.home())
     station = Station(cfg, engine, store, bus, heard)
     station.lookup = Lookup(store)
+    store.net_for = station.net_of
+    heard.net_for = station.net_of
     rig = None
     if cfg.rig and not cfg.sim:
         from .rig import Rig

@@ -144,7 +144,9 @@ button.warn{border-color:var(--amber);color:var(--amber)}
       <div id="qrvlist" class="small" style="margin-top:8px"></div></div>
   </div>
   <div class="two" style="margin-top:14px">
-    <div class="card"><h3>Recently heard</h3><table><thead><tr><th>Call</th><th>Channel</th><th>When</th></tr></thead><tbody id="heard"></tbody></table></div>
+    <div class="card"><div class="row"><h3 style="margin:0">Recently heard</h3><span class="spacer"></span>
+      <select id="hfilter" class="small"><option value="">All bands &amp; nets</option></select></div>
+      <table><thead><tr><th>Call</th><th>Heard on</th><th>When</th></tr></thead><tbody id="heard"></tbody></table></div>
     <div class="card"><h3>Activity</h3><div class="feed" id="activity" style="max-height:360px"></div></div>
   </div>
 </section>
@@ -153,6 +155,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <div class="row" style="margin-bottom:10px">
     <select id="mhours"><option value="1">last 1 h</option><option value="6" selected>last 6 h</option><option value="24">last 24 h</option><option value="168">last 7 days</option></select>
     <span id="mchans" class="row"></span>
+    <span id="mnets" class="row"></span>
     <label class="small"><input type="checkbox" id="mdirect"> direct only</label>
     <label class="small"><input type="checkbox" id="mlinks" checked> links</label>
     <button class="btn" id="mlocal">Local</button><button class="btn" id="mall">All</button>
@@ -369,6 +372,7 @@ function renderChans() {
     const btext = c.kind === "aprs" ? c.status : c.beacon;
     return `<div class="card chan ${c.kind}">
       <div class="row"><span class="name">${esc(c.name)}</span><span class="spacer"></span><span class="chip">${c.kind}</span><span class="chip">ch${c.port}</span></div>
+      ${c.net ? `<div class="small" style="margin-top:4px">Now on <b class="mono">${esc(c.net)}</b>${c.freq && c.net.indexOf(parseFloat(c.freq).toFixed(3)) < 0 ? ` <span class="warnc">(configured for ${esc(c.freq)})</span>` : ""}</div>` : ""}
       <div class="mono" style="margin:6px 0">${esc(c.call)}${c.path.length? " <span class='muted small'>via "+esc(c.path.join(","))+"</span>":""}</div>
       <div class="small muted">${bk}</div>
       ${btext? `<div class="small mono" style="margin-top:4px">"${esc(btext)}"</div>`:""}
@@ -392,9 +396,18 @@ function renderSessions() {
   $("#pagealerts").innerHTML = html; $("#chatpages").innerHTML = html;
   const b = $("#bchat"); b.style.display = pages.length ? "" : "none"; b.textContent = pages.length;
 }
+const chName = k => (S.channels.find(c => c.key === k) || {}).name || k;
+const heardWhere = h => h.net || chName(h.channel);
 function renderHeard() {
-  $("#heard").innerHTML = S.heard.slice(0,25).map(h => `<tr><td class="mono">${esc(h.call)}</td><td>${esc(h.channel)}</td><td class="muted small">${ago(h.ts)}</td></tr>`).join("") || `<tr><td colspan=3 class="muted small">Nothing heard yet.</td></tr>`;
+  const sel = $("#hfilter"), cur = sel.value;
+  const opts = [...new Set(S.heard.map(heardWhere))].sort();
+  sel.innerHTML = `<option value="">All bands &amp; nets (${S.heard.length})</option>` +
+    opts.map(o => `<option${o === cur ? " selected" : ""}>${esc(o)}</option>`).join("");
+  const rows = S.heard.filter(h => !cur || heardWhere(h) === cur);
+  $("#heard").innerHTML = rows.slice(0, 40).map(h => `<tr><td class="mono">${esc(h.call)}</td><td>${esc(heardWhere(h))}</td><td class="muted small">${ago(h.ts)}</td></tr>`).join("")
+    || `<tr><td colspan=3 class="muted small">${cur ? "Nothing heard on " + esc(cur) + " yet." : "Nothing heard yet."}</td></tr>`;
 }
+$("#hfilter").onchange = renderHeard;
 function renderQrv() {
   $("#qrvlist").innerHTML = S.qrv.map(q => `<div><span class="mono">${esc(q.call)}</span> ${esc(q.text)} <span class="muted">${ago(q.ts)}</span></div>`).join("") || `<span class="muted">No one has posted QRV yet.</span>`;
 }
@@ -431,7 +444,7 @@ function addMonitor(e) {
   if ($("#monpause").checked) return;
   const f = $("#monchan").value; if (f && e.channel !== f) return;
   const d = document.createElement("div"); d.className = e.dir;
-  d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()} [${e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}: ${e.info}`;
+  d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}: ${e.info}`;
   const m = $("#monitor"); m.prepend(d); while (m.children.length > 800) m.lastChild.remove();
 }
 function addActivity(e) {
@@ -619,16 +632,29 @@ async function loadMap() {
     $("#mchans").innerHTML = mData.channels.map(c => `<label class="small"><input type="checkbox" data-ch="${c.key}" checked> <span style="color:${BANDC[c.band]}">${esc(c.name)}</span></label>`).join("");
     $("#mchans").querySelectorAll("input").forEach(i => i.onchange = drawMap);
   }
+  const nets = [...new Set(mData.stations.flatMap(s => Object.values(s.channels).flatMap(c => Object.keys(c.nets || {}))))].sort();
+  const have = [...$("#mnets").querySelectorAll("input")].map(i => i.dataset.net);
+  if (nets.join("|") !== have.join("|")) {
+    const off = new Set([...$("#mnets").querySelectorAll("input:not(:checked)")].map(i => i.dataset.net));
+    $("#mnets").innerHTML = nets.length > 1 ? '<span class="small muted">Heard on:</span> ' + nets.map(n =>
+      `<label class="small"><input type="checkbox" data-net="${esc(n)}"${off.has(n) ? "" : " checked"}> ${esc(n)}</label>`).join("") : "";
+    $("#mnets").querySelectorAll("input").forEach(i => i.onchange = drawMap);
+  }
   drawMap();
 }
 function chOn(s) {
   const on = new Set([...$("#mchans").querySelectorAll("input:checked")].map(i => i.dataset.ch));
   const chans = Object.keys(s.channels);
-  return chans.length === 0 ? true : chans.some(c => on.has(c));
+  if (chans.length && !chans.some(c => on.has(c))) return false;
+  const netBoxes = [...$("#mnets").querySelectorAll("input")];
+  if (!netBoxes.length) return true;
+  const netOn = new Set(netBoxes.filter(i => i.checked).map(i => i.dataset.net));
+  const sn = Object.values(s.channels).flatMap(c => Object.keys(c.nets || {}));
+  return sn.length === 0 || sn.some(n => netOn.has(n));
 }
 function bandOf(s) { const c = Object.values(s.channels).sort((a,b) => b.last - a.last)[0]; return c ? c.band : "packet"; }
 function popup(s) {
-  const ch = Object.entries(s.channels).map(([k,c]) => `${esc(k)}: ${c.direct ? "direct" : "via " + esc(c.via || "?")}, ${ago(c.last)} (${c.count}×)`).join("<br>");
+  const ch = Object.entries(s.channels).map(([k,c]) => `${esc(c.nets ? Object.keys(c.nets).join(", ") : k)}: ${c.direct ? "direct" : "via " + esc(c.via || "?")}, ${ago(c.last)} (${c.count}×)`).join("<br>");
   return `<b class="mono">${esc(s.call)}</b>${s.alias ? " · " + esc(s.alias) : ""}<br>${TYPES[s.type][2]}${s.live ? " · <b class='ok'>live</b>" : ""}<br>${ch || (s.via ? "known via " + esc(s.via) + " node table" : "")}`
     + (s.comment ? `<br><i>${esc(s.comment)}</i>` : "") + (s.neighbours.length ? `<br>Routes to: ${s.neighbours.map(esc).join(", ")}` : "")
     + `<br><span class="muted">position: ${s.pos_source === "lookup" ? "licence grid via " + esc(s.pos_via || "lookup") + ", square centre" : esc(s.pos_source || "unknown")}${s.grid ? " (" + esc(s.grid) + ")" : ""}</span>`
@@ -740,7 +766,8 @@ $("#rigsetw").onclick = () => { const w = +$("#rigw").value; if (!w) { toast("En
 function onEvent(e) {
   switch (e.type) {
     case "monitor": addMonitor(e); return;
-    case "rig": renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;
+    case "rig": if (RIG && e.net && e.net !== RIG.net) soon();
+      renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;
     case "heard": mapSoon(); return;
     case "sim": simAir(e); return;
     case "chat": (chats[e.call] = chats[e.call] || []).push({dir:e.dir, text:e.text}); if (e.call === chatWho) renderChat(); else soon(); return;

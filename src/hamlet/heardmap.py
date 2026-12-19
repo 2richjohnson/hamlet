@@ -52,9 +52,15 @@ class HeardMap:
         self.store._q("INSERT OR REPLACE INTO stations(call, data, ts) VALUES(?,?,?)",
                       (s["call"], json.dumps(d), self.now()))
 
+    net_for = staticmethod(lambda ch: "")  # set by the station
+
     def _heard(self, s: dict, ch: str, band: str, direct: bool, via: str | None) -> None:
         c = s["channels"].setdefault(ch, {"band": band, "count": 0})
         c.update(last=self.now(), band=band, direct=direct, via=via)
+        net = self.net_for(ch)
+        if net:
+            c["net"] = net
+            c.setdefault("nets", {})[net] = self.now()
         c["count"] += 1
         if direct:
             c["last_direct"] = self.now()
@@ -201,7 +207,7 @@ class HeardMap:
                 "call": s["call"], "type": typ, "kinds": sorted(kinds), "alias": s["alias"], "comment": s["comment"],
                 "symbol": s["symbol"], "grid": s["grid"], "neighbours": s["neighbours"],
                 "direct": heard_direct, "via": via, "live": live, "last": last,
-                "channels": {k: {kk: c.get(kk) for kk in ("band", "last", "direct", "via", "count")}
+                "channels": {k: {kk: c.get(kk) for kk in ("band", "last", "direct", "via", "count", "net", "nets")}
                              for k, c in chans.items()},
                 "lat": pos["lat"] if pos else None, "lon": pos["lon"] if pos else None,
                 "pos_source": pos["source"] if pos else None, "approx": approx,

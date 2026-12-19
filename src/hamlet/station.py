@@ -112,6 +112,17 @@ class Station:
             if w:
                 w.close()
 
+    def net_of(self, key: str) -> str:
+        """Where a channel's radio is now: the rig's real frequency if it has one, else the configured one."""
+        from .guard import mhz
+        from .rig import net_label
+        try:
+            ch = self.cfg.channel(key)
+        except KeyError:
+            return ""
+        real = self.guard.actual_mhz(ch)
+        return net_label(real if real is not None else mhz(ch.freq))
+
     def status(self) -> dict:
         return {"kiss": self.kiss_up, "agw": self.agw_up, "js8": self.js8_up,
                 "control": self.guard.state(), "lapse_in": round(self.guard.lapse_in()),
@@ -162,7 +173,7 @@ class Station:
         return "sent"
 
     def _monitor(self, d: str, ch: Channel | None, f: Frame) -> None:
-        self.bus.publish("monitor", dir=d, channel=ch.key if ch else "?", src=f.src, dst=f.dst,
+        self.bus.publish("monitor", dir=d, channel=ch.key if ch else "?", net=self.net_of(ch.key) if ch else "", src=f.src, dst=f.dst,
                          path=f.path, info=_txt(f.info))
 
     def _mine(self, call: str) -> bool:

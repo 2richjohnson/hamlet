@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS messages(
   id INTEGER PRIMARY KEY, ts REAL, frm TEXT, to_call TEXT, text TEXT, via TEXT,
   read INTEGER DEFAULT 0, delivered TEXT);
 CREATE INDEX IF NOT EXISTS messages_to ON messages(to_call, read);
-CREATE TABLE IF NOT EXISTS heard(call TEXT, channel TEXT, ts REAL, PRIMARY KEY(call, channel));
+CREATE TABLE IF NOT EXISTS heard(call TEXT, channel TEXT, ts REAL, net TEXT DEFAULT '', PRIMARY KEY(call, channel, net));
 CREATE TABLE IF NOT EXISTS qrv(call TEXT PRIMARY KEY, text TEXT, ts REAL);
 CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, ts REAL, channel TEXT, kind TEXT, text TEXT);
 """
@@ -29,6 +29,13 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
+        cols = [r[1] for r in self.db.execute("PRAGMA table_info(heard)")]
+        if cols and "net" not in cols:  # older database: heard keyed only by (call, channel)
+            self.db.executescript("ALTER TABLE heard RENAME TO heard_old;")
+            self.db.executescript(SCHEMA)
+            self.db.execute("INSERT INTO heard(call, channel, ts, net) SELECT call, channel, ts, '' FROM heard_old")
+            self.db.execute("DROP TABLE heard_old")
+            self.db.commit()
         self.db.executescript(SCHEMA)
 
     def _q(self, sql: str, args=()) -> list[dict]:
@@ -65,8 +72,11 @@ class Store:
         return self._q("SELECT COUNT(*) n FROM messages WHERE to_call=? AND read=0", (base_call(call),))[0]["n"]
 
     # --- directory ----------------------------------------------------
+    net_for = staticmethod(lambda channel: "")  # set by the station: where that channel's radio is right now
+
     def saw(self, call: str, channel: str) -> None:
-        self._q("INSERT OR REPLACE INTO heard(call, channel, ts) VALUES(?,?,?)", (call.upper(), channel, self.now()))
+        self._q("INSERT OR REPLACE INTO heard(call, channel, ts, net) VALUES(?,?,?,?)",
+                (call.upper(), channel, self.now(), self.net_for(channel) or ""))
 
     def heard(self, limit: int = 100) -> list[dict]:
         return self._q("SELECT * FROM heard ORDER BY ts DESC LIMIT ?", (limit,))

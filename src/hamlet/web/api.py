@@ -143,9 +143,10 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "station": {"call": c.call, "grid": c.grid, "sysop": c.sysop},
             "channels": [{"key": x.key, "name": x.name, "kind": x.kind, "port": x.port, "call": x.call,
                           "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
-                          "beacon": x.beacon, "beacon_every": x.beacon_every} for x in c.channels],
+                          "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key)}
+                         for x in c.channels],
             "status": h.station.status(),
-            "heard": h.store.heard(100),
+            "heard": h.store.heard(300),
             "qrv": h.store.qrv_list(20),
             "messages": h.store.all_messages(300),
             "events": list(h.bus.history)[-300:],

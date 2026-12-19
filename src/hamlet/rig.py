@@ -15,6 +15,21 @@ PRESETS = [  # (label, Hz, Hamlib mode); DATA modes keep the mic muted and the p
     ("JS8 20m", 14_078_000, "PKTUSB"),
     ("JS8 40m", 7_078_000, "PKTUSB"),
 ]
+NETS = [  # well-known spots, so heard lists can say "Net 40" instead of a bare number
+    (14.105, "Net 105"), (7.104, "Net 40"), (10.144, "Net 30"), (14.078, "JS8 20m"), (7.078, "JS8 40m"),
+    (144.390, "APRS"), (145.010, "Pkt 145.010"),
+]
+
+
+def net_label(mhz: float | None) -> str:
+    if mhz is None:
+        return ""
+    for f, name in NETS:
+        if abs(mhz - f) <= 0.002:
+            return f"{name} · {f:.3f}"
+    return f"{mhz:.3f} MHz"
+
+
 MODES = ("PKTLSB", "PKTUSB", "LSB", "USB", "CW", "FM", "PKTFM", "AM")
 STALE_S = 10  # older readings are not trusted by the guard
 
@@ -73,6 +88,7 @@ class Rig:
         ptt = (await self._cmd("t"))[0] == "1"
         power = await self._level("RFPOWER")
         st = {"up": True, "name": self.name, "channel": self.channel, "freq": freq, "mode": mode,
+              "net": net_label(freq / 1e6),
               "passband": int(pb), "ptt": ptt,
               "power_set_w": round(power * self.max_watts) if power is not None else None}
         if ptt:  # meters only mean something while transmitting

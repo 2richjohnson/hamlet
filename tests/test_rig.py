@@ -143,3 +143,29 @@ async def test_api_rig_tune(rigd, tmp_path):
         assert (await c.post("/api/rig", json={"hz": 14105000, "mode": "BOGUS"})).status_code == 400
         assert (await c.post("/api/rig", json={"watts": 500})).status_code == 400
     assert h.station.guard.state() == "attended"  # touching the radio counts as the operator being present
+
+
+def test_net_labels_and_heard_by_net(tmp_path):
+    from hamlet.rig import net_label
+    from hamlet.app import build
+    assert net_label(7.104) == "Net 40 · 7.104" and net_label(14.1049) == "Net 105 · 14.105"
+    assert net_label(7.110) == "7.110 MHz" and net_label(None) == ""
+    (tmp_path / "site.txt").write_text("=== root\nHi\n")
+    h = build(parse_config(CFG), tmp_path)
+    h.store.saw("VE3QBZ-7", "net105")
+    h.station.guard.actual_mhz = lambda ch: 7.104  # the radio was moved to 40 m
+    h.store.saw("VE3QBZ-7", "net105")
+    h.store.saw("K4ABC", "net105")
+    nets = sorted((r["call"], r["net"]) for r in h.store.heard())
+    assert nets == [("K4ABC", "Net 40 · 7.104"), ("VE3QBZ-7", "Net 105 · 14.105"), ("VE3QBZ-7", "Net 40 · 7.104")]
+
+
+def test_old_heard_table_is_migrated(tmp_path):
+    import sqlite3
+    from hamlet.store import Store
+    db = sqlite3.connect(tmp_path / "h.db")
+    db.execute("CREATE TABLE heard(call TEXT, channel TEXT, ts REAL, PRIMARY KEY(call, channel))")
+    db.execute("INSERT INTO heard VALUES('W4GI-9','aprs',1.0)")
+    db.commit(); db.close()
+    rows = Store(tmp_path / "h.db").heard()
+    assert rows[0]["call"] == "W4GI-9" and rows[0]["net"] == ""
