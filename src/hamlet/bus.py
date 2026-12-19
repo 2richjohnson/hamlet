@@ -1,0 +1,30 @@
+"""Tiny in-process pub/sub that feeds the console's WebSocket."""
+from __future__ import annotations
+
+import asyncio
+import collections
+import time
+
+
+class Bus:
+    def __init__(self, history: int = 500):
+        self._subs: set[asyncio.Queue] = set()
+        self.history: collections.deque = collections.deque(maxlen=history)
+
+    def publish(self, type_: str, **kw) -> dict:
+        ev = {"type": type_, "ts": time.time(), **kw}
+        self.history.append(ev)
+        for q in list(self._subs):
+            try:
+                q.put_nowait(ev)
+            except asyncio.QueueFull:
+                pass
+        return ev
+
+    def subscribe(self) -> asyncio.Queue:
+        q: asyncio.Queue = asyncio.Queue(maxsize=1000)
+        self._subs.add(q)
+        return q
+
+    def unsubscribe(self, q: asyncio.Queue) -> None:
+        self._subs.discard(q)

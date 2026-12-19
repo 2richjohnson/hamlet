@@ -1,0 +1,106 @@
+"""hamlet.toml loader. One file describes the station; Direwolf's config can be generated from it."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover  (py<3.11)
+    import tomli as tomllib  # type: ignore
+
+MIN_BEACON_MIN = 10  # quiet by default: never faster than every 10 minutes
+
+
+class ConfigError(ValueError):
+    pass
+
+
+@dataclass
+class Channel:
+    key: str
+    name: str
+    kind: str  # "aprs" | "packet"
+    port: int
+    call: str
+    path: list[str] = field(default_factory=list)
+    status: str = ""
+    status_every: float = 0  # minutes, APRS status (">" frame)
+    beacon: str = ""
+    beacon_every: float = 0  # minutes, plain AX.25 UI to BEACON (only where that's local custom)
+    paclen: int = 128
+    freq: str = ""
+
+    @property
+    def tier(self) -> str:
+        return "aprs" if self.kind == "aprs" else "menu"
+
+
+@dataclass
+class Config:
+    call: str
+    grid: str = ""
+    sysop: str = ""
+    tnc_host: str = "127.0.0.1"
+    kiss_port: int = 8001
+    agw_port: int = 8000
+    web_host: str = "0.0.0.0"
+    web_port: int = 8090
+    web_password: str = ""
+    site_file: str = "site.txt"
+    channels: list[Channel] = field(default_factory=list)
+    retry_schedule: list[float] = field(default_factory=lambda: [30, 60, 120, 240])
+    live_window_min: float = 60
+    path: Path | None = None
+    sim: bool = False
+
+    def channel(self, key: str) -> Channel:
+        for c in self.channels:
+            if c.key == key:
+                return c
+        raise KeyError(key)
+
+    def by_port(self, port: int) -> Channel | None:
+        return next((c for c in self.channels if c.port == port), None)
+
+
+_CALL = re.compile(r"^[A-Z0-9]{3,6}(-([0-9]|1[0-5]))?$")
+
+
+def parse_config(text: str, path: Path | None = None) -> Config:
+    d = tomllib.loads(text)
+    st, tnc, web = d.get("station", {}), d.get("tnc", {}), d.get("web", {})
+    if "call" not in st:
+        raise ConfigError("[station] call is required")
+    cfg = Config(
+        call=st["call"].upper(), grid=st.get("grid", ""), sysop=st.get("sysop", ""),
+        tnc_host=tnc.get("host", "127.0.0.1"), kiss_port=int(tnc.get("kiss_port", 8001)),
+        agw_port=int(tnc.get("agw_port", 8000)),
+        web_host=web.get("host", "0.0.0.0"), web_port=int(web.get("port", 8090)),
+        web_password=web.get("password", ""), site_file=st.get("site", "site.txt"), path=path)
+    seen = set()
+    for c in d.get("channel", []):
+        ch = Channel(key=c["key"], name=c.get("name", c["key"]), kind=c.get("kind", "packet"),
+                     port=int(c.get("port", 0)), call=c.get("call", cfg.call).upper(),
+                     path=[p.upper() for p in c.get("path", [])], status=c.get("status", ""),
+                     status_every=float(c.get("status_every", 0)), beacon=c.get("beacon", ""),
+                     beacon_every=float(c.get("beacon_every", 0)), paclen=int(c.get("paclen", 128)),
+                     freq=c.get("freq", ""))
+        if ch.kind not in ("aprs", "packet"):
+            raise ConfigError(f"channel {ch.key}: kind must be aprs or packet")
+        if not _CALL.match(ch.call):
+            raise ConfigError(f"channel {ch.key}: bad call {ch.call}")
+        for every in (ch.status_every, ch.beacon_every):
+            if every and every < MIN_BEACON_MIN:
+                raise ConfigError(f"channel {ch.key}: beacons no faster than every {MIN_BEACON_MIN} min")
+        if ch.key in seen:
+            raise ConfigError(f"duplicate channel key {ch.key}")
+        seen.add(ch.key)
+        cfg.channels.append(ch)
+    return cfg
+
+
+def load_config(path: str | Path) -> Config:
+    p = Path(path)
+    return parse_config(p.read_text(), p)
