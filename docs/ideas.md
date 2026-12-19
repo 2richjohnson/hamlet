@@ -26,3 +26,10 @@
 ## Parking lot
 
 *Ideas that are interesting but out of scope for now.*
+
+
+## No mode is lonely *(2026-12-19)*
+
+Operate JS8 (or any quiet, esoteric mode) and still reach a friend who only has APRS or packet: the hamlet translates.
+His reply waits at the hamlet and comes back when you ask (`R`). That pull keeps unattended HF operation legal and stays friendly to slow modes.
+A small mode stays fun even when few people run it, because every hamlet is a station that answers and passes the word on to a person.
