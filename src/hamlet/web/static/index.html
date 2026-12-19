@@ -25,6 +25,12 @@ header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:lin
 .pill.down{border-color:var(--red);color:var(--red)}
 .pill.sim{border-color:var(--amber);color:var(--amber)}
 .spacer{flex:1}
+#rigcard .freq{font-family:var(--mono);font-size:34px;font-weight:700;letter-spacing:.02em}
+#rigcard .tx{background:var(--red);color:#fff;border-radius:6px;padding:2px 10px;font-weight:800;font-family:var(--mono)}
+#rigcard .rx{border:1px solid var(--green);color:var(--green);border-radius:6px;padding:2px 10px;font-family:var(--mono)}
+#rigcard .meter{display:inline-block;min-width:92px;margin-right:10px}
+#rigcard .meter b{font-family:var(--mono);font-size:18px}
+.ok{color:var(--green)} .warnc{color:var(--amber)} .bad{color:var(--red)}
 nav{display:flex;gap:2px;padding:0 10px;background:#0f1c28;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:52px;z-index:4}
 nav button{background:none;border:0;color:var(--muted);padding:11px 14px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
 nav button.on{color:var(--text);border-bottom-color:var(--amber)}
@@ -111,6 +117,25 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 
 <section id="dash" class="on">
   <div id="pagealerts"></div>
+  <div class="card" id="rigcard" style="display:none;margin-bottom:14px">
+    <div class="row"><h3 style="margin:0" id="rigname">Radio</h3><span class="spacer"></span><span class="small muted" id="rigseen"></span></div>
+    <div id="rigwarn"></div>
+    <div class="row" style="align-items:baseline;gap:14px;margin-top:6px">
+      <span class="freq" id="rigfreq">—</span><span class="mono" id="rigmode"></span><span id="rigptt"></span>
+      <span class="small muted" id="rigpwr"></span>
+    </div>
+    <div class="small" id="rigmeters" style="margin-top:6px"></div>
+    <div class="row small" style="margin-top:10px;flex-wrap:wrap" id="rigpresets"></div>
+    <div class="row small" style="margin-top:8px;flex-wrap:wrap">
+      <input type="text" id="righz" placeholder="MHz e.g. 14.105" style="width:130px">
+      <select id="rigmodesel"></select>
+      <button class="btn" id="rigtune">Tune</button>
+      <span style="width:18px"></span>
+      <input type="number" id="rigw" min="5" step="5" style="width:80px" placeholder="watts"> W
+      <button class="btn" id="rigsetw">Set power</button>
+    </div>
+    <div class="small muted" style="margin-top:6px">Live from the radio over CAT (rigctld). The transmit gate uses the radio's <i>actual</i> frequency: if it's moved off the channel, unattended beacons and sends wait until it's back.</div>
+  </div>
   <div class="grid" id="chans"></div>
   <div class="grid" style="margin-top:14px">
     <div class="card"><h3>On the air now</h3><div id="sessions" class="small muted">No one connected.</div></div>
@@ -325,6 +350,7 @@ async function refresh() {
   if (S.channels.some(c => c.kind === "js8")) { $("#pjs8").style.display = ""; pill("#pjs8", S.status.js8); }
   if (S.sim_js8) $("#simjs8").style.display = "";
   if (S.sim) { $("#psim").style.display = ""; $("#tsim").style.display = ""; }
+  if (S.rig) renderRig(S.rig);
   renderChans(); renderSessions(); renderHeard(); renderMsgs(); renderQrv(); renderChatWho(); fillPorts();
 }
 function ctlPill(state, lapse) {
@@ -665,10 +691,56 @@ $("#pctl").onclick = async () => {
   toast(here ? "Attended: you're the control operator at the console." : "Unattended: the station follows automatic-control rules.");
 };
 
+// --- radio (rigctld)
+let RIG = null, rigBuilt = false;
+const fmtHz = hz => { const s = String(hz).padStart(7, "0"); const m = s.slice(0, -6), k = s.slice(-6, -3), h = s.slice(-3); return `${m}.${k}.${h}`; };
+function rigBuild(r) {
+  if (rigBuilt) return; rigBuilt = true;
+  $("#rigpresets").innerHTML = '<span class="muted">Presets:</span> ' + r.presets.map(p =>
+    `<button class="btn" title="${fmtHz(p.hz)} ${p.mode}" onclick="rigSet({hz:${p.hz},mode:'${p.mode}'})">${esc(p.label)}</button>`).join(" ");
+  $("#rigmodesel").innerHTML = r.modes.map(m => `<option>${m}</option>`).join("");
+  $("#rigw").max = r.max_watts;
+}
+function renderRig(r) {
+  if (!r) return; RIG = r; $("#rigcard").style.display = ""; if (r.presets) rigBuild(r);
+  $("#rigname").textContent = r.name || "Radio";
+  if (!r.up) {
+    $("#rigfreq").textContent = "—"; $("#rigmode").textContent = ""; $("#rigptt").innerHTML = ""; $("#rigmeters").innerHTML = "";
+    $("#rigwarn").innerHTML = `<div class="alert" style="margin-top:8px">Can't reach the radio through rigctld${r.error ? ": " + esc(r.error) : ""}. Is the FT-991A on and rigctld running?</div>`;
+    return;
+  }
+  $("#rigfreq").textContent = fmtHz(r.freq);
+  $("#rigmode").textContent = r.mode;
+  $("#rigptt").innerHTML = r.ptt ? '<span class="tx">TX</span>' : '<span class="rx">RX</span>';
+  $("#rigpwr").textContent = r.power_set_w != null ? `power set ${r.power_set_w} W` : "";
+  const ch = S && S.channels.find(c => c.key === r.channel);
+  const want = ch && parseFloat(ch.freq);
+  $("#rigwarn").innerHTML = want && Math.abs(r.freq / 1e6 - want) > 0.002
+    ? `<div class="alert" style="margin-top:8px">Radio is off the ${esc(ch.name)} frequency (${want} MHz). Unattended beacons and sends on that channel are held until it's back.</div>` : "";
+  const cls = (v, ok, warn) => v == null ? "" : v <= ok ? "ok" : v <= warn ? "warnc" : "bad";
+  const m = r.ptt ? r : (r.last_tx || null);
+  $("#rigmeters").innerHTML = m ? `<span class="muted">${r.ptt ? "Transmitting:" : "Last transmission (" + rigAgo(m.ts) + "):"}</span>
+     <span class="meter">Power <b>${m.watts != null ? (+m.watts).toFixed(0) + " W" : "?"}</b></span>
+     <span class="meter">SWR <b class="${cls(m.swr, 1.5, 2.0)}">${m.swr != null ? (+m.swr).toFixed(1) : "?"}</b></span>
+     <span class="meter">ALC <b class="${cls(m.alc, 0.5, 0.8)}">${m.alc != null ? Math.round(m.alc * 100) + "%" : "?"}</b></span>`
+     : '<span class="muted">Meters (power, SWR, ALC) show while transmitting.</span>';
+  $("#rigseen").textContent = "updated " + new Date().toLocaleTimeString();
+}
+function rigAgo(ts) { const s = Math.round(Date.now() / 1000 - ts); return s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago"; }
+async function rigSet(body) {
+  try { const r = await api("/api/rig", {json: body}); renderRig(r);
+        toast(body.hz ? `Tuned to ${fmtHz(body.hz)} ${body.mode || ""}` : `Power set to ${body.watts} W`); }
+  catch (e) { toast(e.message); }
+}
+$("#rigtune").onclick = () => { const mhz = parseFloat($("#righz").value); if (!mhz) { toast("Enter a frequency in MHz"); return; }
+  rigSet({hz: Math.round(mhz * 1e6), mode: $("#rigmodesel").value}); };
+$("#rigsetw").onclick = () => { const w = +$("#rigw").value; if (!w) { toast("Enter watts"); return; } rigSet({watts: w}); };
+
 // --- live events
 function onEvent(e) {
   switch (e.type) {
     case "monitor": addMonitor(e); return;
+    case "rig": renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;
     case "heard": mapSoon(); return;
     case "sim": simAir(e); return;
     case "chat": (chats[e.call] = chats[e.call] || []).push({dir:e.dir, text:e.text}); if (e.call === chatWho) renderChat(); else soon(); return;

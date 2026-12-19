@@ -39,6 +39,12 @@ class AttendReq(BaseModel):
     active: bool = False
 
 
+class RigReq(BaseModel):
+    hz: int = 0
+    mode: str = ""
+    watts: float = 0
+
+
 class BeaconReq(BaseModel):
     text: str
     every: float = 0
@@ -97,6 +103,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             dw.listeners.append(lambda ev: h.bus.publish("sim", **ev))
         if start_station:
             await h.station.start()
+            if h.rig is not None:
+                h.rig.start()
             if dw is not None:
                 from ..sim.scenery import run_scenery
                 scen = asyncio.create_task(run_scenery(dw, h.cfg, js8=js8))
@@ -105,6 +113,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             scen.cancel()
         if js8 is not None:
             await js8.stop()
+        if h.rig is not None:
+            await h.rig.stop()
         if start_station:
             await h.station.stop()
         if dw is not None:
@@ -141,7 +151,40 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "events": list(h.bus.history)[-300:],
             "sim": dw is not None,
             "sim_js8": js8 is not None,
+            "rig": rig_info(),
         }
+
+    def rig_info():
+        if h.rig is None:
+            return None
+        from ..rig import MODES, PRESETS
+        return {**h.rig.state, "presets": [{"label": l, "hz": hz, "mode": m} for l, hz, m in PRESETS],
+                "modes": list(MODES), "max_watts": h.rig.max_watts}
+
+    @app.get("/api/rig", dependencies=A)
+    def rig_get():
+        if h.rig is None:
+            raise HTTPException(404, "no [rig] in hamlet.toml")
+        return rig_info()
+
+    @app.post("/api/rig", dependencies=A)
+    async def rig_set(req: RigReq):
+        from ..rig import RigError
+        if h.rig is None:
+            raise HTTPException(404, "no [rig] in hamlet.toml")
+        h.station.guard.activity()  # touching the radio = the operator is here
+        try:
+            if req.hz:
+                await h.rig.tune(req.hz, req.mode or None)
+                h.store.log(h.rig.channel or "rig", "rig", f"tuned to {req.hz / 1e6:.4f} MHz {req.mode or ''}")
+            if req.watts:
+                await h.rig.set_power(req.watts)
+                h.store.log(h.rig.channel or "rig", "rig", f"power set to {req.watts:g} W")
+        except RigError as e:
+            raise HTTPException(400, str(e))
+        except Exception as e:
+            raise HTTPException(503, f"radio not reachable: {e}")
+        return rig_info()
 
     @app.post("/api/attend", dependencies=A)
     def attend(req: AttendReq):

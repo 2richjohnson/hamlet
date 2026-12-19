@@ -14,6 +14,17 @@ host = "127.0.0.1"
 kiss_port = 8001
 agw_port = 8000
 
+# Radio control via Hamlib rigctld (optional). Gives the console a radio panel and lets the
+# transmit gate check the radio's real frequency. Run rigctld yourself, e.g. for an FT-991A:
+#   rigctld -m 1035 -r /dev/ttyUSB0 -s 38400 -T 127.0.0.1 -t 4532
+# and set that channel's ptt = "RIG 2 localhost:4532" so Direwolf keys through rigctld too.
+# [rig]
+# name = "FT-991A"
+# channel = "net105"     # the channel this radio serves
+# max_watts = 100
+# host = "127.0.0.1"
+# port = 4532
+
 [web]                     # the sysop console
 host = "0.0.0.0"         # 0.0.0.0 = reachable from your LAN; 127.0.0.1 = this machine only
 port = 8090

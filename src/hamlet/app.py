@@ -23,6 +23,7 @@ class Hamlet:
     bus: Bus
     station: Station
     heard: HeardMap
+    rig: object = None
 
     @property
     def site_path(self) -> Path:
@@ -56,4 +57,11 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
     heard = HeardMap(store, home=cfg.home())
     station = Station(cfg, engine, store, bus, heard)
     station.lookup = Lookup(store)
-    return Hamlet(cfg, data_dir, store, engine, bus, station, heard)
+    rig = None
+    if cfg.rig and not cfg.sim:
+        from .rig import Rig
+        r = cfg.rig
+        rig = Rig(r.get("host", "127.0.0.1"), int(r.get("port", 4532)), float(r.get("max_watts", 100)),
+                  r.get("name", "Radio"), r.get("channel", ""), bus)
+        station.guard.actual_mhz = lambda ch: rig.actual_mhz() if ch.key == rig.channel else None
+    return Hamlet(cfg, data_dir, store, engine, bus, station, heard, rig)

@@ -1,0 +1,150 @@
+"""Radio control through Hamlib's rigctld (one CAT owner, shared by Direwolf, HAMLET and later JS8Call).
+
+HAMLET polls the radio for the console's radio panel and gives the compliance guard the radio's
+*actual* frequency, so a radio tuned by hand can't fool the guard.
+"""
+from __future__ import annotations
+
+import asyncio
+import time
+
+PRESETS = [  # (label, Hz, Hamlib mode); DATA modes keep the mic muted and the passband right
+    ("Net 105 (20m pkt)", 14_105_000, "PKTLSB"),
+    ("Net 40 (40m pkt)", 7_104_000, "PKTLSB"),
+    ("Net 30 (30m pkt)", 10_144_000, "PKTLSB"),
+    ("JS8 20m", 14_078_000, "PKTUSB"),
+    ("JS8 40m", 7_078_000, "PKTUSB"),
+]
+MODES = ("PKTLSB", "PKTUSB", "LSB", "USB", "CW", "FM", "PKTFM", "AM")
+STALE_S = 10  # older readings are not trusted by the guard
+
+
+class RigError(RuntimeError):
+    pass
+
+
+class Rig:
+    def __init__(self, host: str = "127.0.0.1", port: int = 4532, max_watts: float = 100, name: str = "Radio",
+                 channel: str = "", bus=None, poll_s: float = 1.0):
+        self.host, self.port, self.max_watts, self.name, self.channel = host, port, max_watts, name, channel
+        self.bus, self.poll_s = bus, poll_s
+        self._r = self._w = None
+        self._lock = asyncio.Lock()
+        self.state: dict = {"up": False}
+        self.updated = 0.0
+        self._task = None
+
+    # ------------------------------------------------------------ wire
+    async def _cmd(self, line: str, lines: int = 1) -> list[str]:
+        async with self._lock:
+            if self._w is None:
+                self._r, self._w = await asyncio.wait_for(asyncio.open_connection(self.host, self.port), 3)
+            try:
+                self._w.write((line + "\n").encode())
+                await self._w.drain()
+                out = []
+                for _ in range(lines):
+                    ln = (await asyncio.wait_for(self._r.readline(), 3)).decode().strip()
+                    if not ln:
+                        raise ConnectionError("rigctld closed")
+                    out.append(ln)
+                    if ln.startswith("RPRT -"):
+                        raise RigError(f"rigctld error {ln[5:]} for '{line}'")
+                return out
+            except (OSError, asyncio.TimeoutError, ConnectionError):
+                self._close()
+                raise
+
+    def _close(self) -> None:
+        if self._w is not None:
+            self._w.close()
+        self._r = self._w = None
+
+    async def _level(self, name: str) -> float | None:
+        try:
+            return float((await self._cmd(f"l {name}"))[0])
+        except RigError:
+            return None
+
+    # ------------------------------------------------------------ reads
+    async def read(self) -> dict:
+        freq = int(float((await self._cmd("f"))[0]))
+        mode, pb = await self._cmd("m", 2)
+        ptt = (await self._cmd("t"))[0] == "1"
+        power = await self._level("RFPOWER")
+        st = {"up": True, "name": self.name, "channel": self.channel, "freq": freq, "mode": mode,
+              "passband": int(pb), "ptt": ptt,
+              "power_set_w": round(power * self.max_watts) if power is not None else None}
+        if ptt:  # meters only mean something while transmitting
+            st["watts"] = await self._level("RFPOWER_METER_WATTS")
+            st["swr"] = await self._level("SWR")
+            st["alc"] = await self._level("ALC")
+            peak = self.state.get("last_tx", {})
+            st["last_tx"] = {"ts": time.time(), "watts": max(st["watts"] or 0, peak.get("watts", 0) if self.state.get("ptt") else 0),
+                             "swr": max(st["swr"] or 0, peak.get("swr", 0) if self.state.get("ptt") else 0),
+                             "alc": max(st["alc"] or 0, peak.get("alc", 0) if self.state.get("ptt") else 0)}
+        elif "last_tx" in self.state:
+            st["last_tx"] = self.state["last_tx"]
+        return st
+
+    def actual_mhz(self) -> float | None:
+        if self.state.get("up") and time.time() - self.updated < STALE_S:
+            return self.state["freq"] / 1e6
+        return None
+
+    # ------------------------------------------------------------ writes
+    async def tune(self, hz: int, mode: str | None = None) -> dict:
+        if not 1_800_000 <= hz <= 450_000_000:
+            raise RigError("frequency out of range")
+        if mode and mode not in MODES:
+            raise RigError(f"mode must be one of {', '.join(MODES)}")
+        if (await self._cmd("t"))[0] == "1":
+            raise RigError("radio is transmitting; try again in a moment")
+        await self._cmd(f"F {hz}")
+        if mode:
+            await self._cmd(f"M {mode} 0")
+        return await self.refresh()
+
+    async def set_power(self, watts: float) -> dict:
+        if not 5 <= watts <= self.max_watts:
+            raise RigError(f"power must be 5-{self.max_watts:g} W")
+        await self._cmd(f"L RFPOWER {watts / self.max_watts:.2f}")
+        return await self.refresh()
+
+    async def refresh(self) -> dict:
+        was = self.state
+        self.state = await self.read()
+        self.updated = time.time()
+        if self.bus and (self.state != was):
+            self.bus.publish("rig", **self.state)
+        return self.state
+
+    # ------------------------------------------------------------ loop
+    async def run(self) -> None:
+        down_logged = False
+        while True:
+            try:
+                await self.refresh()
+                down_logged = False
+            except Exception as e:  # rigctld not running, radio off, cable out...
+                self._close()
+                if not down_logged:
+                    self.state = {"up": False, "name": self.name, "channel": self.channel, "error": str(e) or type(e).__name__}
+                    if self.bus:
+                        self.bus.publish("rig", **self.state)
+                    down_logged = True
+                await asyncio.sleep(5)
+                continue
+            await asyncio.sleep(0.4 if self.state.get("ptt") else self.poll_s)
+
+    def start(self) -> None:
+        self._task = asyncio.create_task(self.run())
+
+    async def stop(self) -> None:
+        if self._task:
+            self._task.cancel()
+            try:
+                await self._task
+            except (asyncio.CancelledError, Exception):
+                pass
+        self._close()

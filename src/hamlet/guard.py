@@ -58,6 +58,7 @@ class Guard:
         self._hb = 0.0
         self.audit: collections.deque = collections.deque(maxlen=500)
         self.on_audit = None  # optional callback(dict)
+        self.actual_mhz = lambda ch: None  # radio's real frequency (rigctld), when known
 
     # --- control state
     def activity(self) -> None:
@@ -88,7 +89,12 @@ class Guard:
     def _rule(self, ch, kind: str, state: str) -> tuple[bool, str]:
         if kind == "sysop" or state == "attended":
             return True, "attended (local/remote control, §97.109)"
-        f = mhz(ch.freq)
+        want = mhz(ch.freq)
+        real = self.actual_mhz(ch)
+        f = real if real is not None else want
+        if real is not None and want is not None and abs(real - want) > 0.002 and kind != "reply":
+            return False, (f"radio is on {real:.4f} MHz, not on this channel's {want:g} MHz: "
+                           "unattended beacons/sends held until it's back (replies still allowed)")
         if f is None:
             if ch.band == "hf":
                 return (kind == "reply" and _bandwidth(ch) <= MAX_AUTO_BW_HZ,
@@ -97,10 +103,10 @@ class Guard:
         if f > HF_MAX_MHZ:
             return True, "VHF/UHF: automatic control allowed"
         if in_auto_segment(f):
-            return True, f"{f} MHz inside §97.221(b) auto-control segment"
+            return True, f"{f:g} MHz inside §97.221(b) auto-control segment"
         if kind == "reply" and _bandwidth(ch) <= MAX_AUTO_BW_HZ:
-            return True, f"{f} MHz: reply to interrogation, ≤500 Hz (§97.221(c))"
-        return False, f"{f} MHz is outside the §97.221(b) segments: unattended stations may only reply (§97.221(c))"
+            return True, f"{f:g} MHz: reply to interrogation, ≤500 Hz (§97.221(c))"
+        return False, f"{f:g} MHz is outside the §97.221(b) segments: unattended stations may only reply (§97.221(c))"
 
     def check(self, ch, kind: str, payload: bytes | None = None) -> Decision:
         if kind == "sysop":
