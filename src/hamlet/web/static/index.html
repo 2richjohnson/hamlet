@@ -111,6 +111,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <button data-t="chat">Chat<span class="badge" id="bchat" style="display:none"></span></button>
   <button data-t="term">Terminal</button>
   <button data-t="site">Site editor</button>
+  <button data-t="radios">Radios</button>
   <button data-t="sim" id="tsim" style="display:none">Simulator</button>
 </nav>
 <main>
@@ -265,6 +266,19 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <div class="row" style="margin-top:8px"><input type="text" id="tline" class="grow mono" placeholder="Type a line, Enter to send"></div>
 </section>
 
+<section id="radios">
+  <div class="row" style="margin-bottom:10px"><h3 style="margin:0">Radios</h3><span class="spacer"></span>
+    <button class="btn" id="radreload">Discard changes</button><button class="btn pri" id="radapply">Apply</button></div>
+  <div id="radmsg"></div>
+  <div class="grid" id="radchans"></div>
+  <div class="card" id="radrig" style="margin-top:14px"></div>
+  <datalist id="dl-serial"></datalist><datalist id="dl-audio"></datalist>
+  <div class="small muted" style="margin-top:10px">Apply checks everything, backs up the old files (<span class="mono">.bak</span>), rewrites
+    <span class="mono">hamlet.toml</span>, <span class="mono">direwolf.conf</span> and the rigctld service, restarts them and checks Direwolf
+    comes back. If it doesn't, the old settings are put back automatically. HAMLET then restarts itself (a few seconds).
+    Beacon text and intervals are edited on the Dashboard.</div>
+</section>
+
 <section id="site">
   <div class="two">
     <div class="card"><h3>site.txt</h3>
@@ -341,6 +355,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   if (b.dataset.t === "site" && !$("#sitetext").value) loadSite();
   if (b.dataset.t === "map") showMap();
   if (b.dataset.t === "term") termQuick();
+  if (b.dataset.t === "radios" && !RAD) loadRadios();
 });
 
 // --- state
@@ -761,6 +776,81 @@ async function rigSet(body) {
 $("#rigtune").onclick = () => { const mhz = parseFloat($("#righz").value); if (!mhz) { toast("Enter a frequency in MHz"); return; }
   rigSet({hz: Math.round(mhz * 1e6), mode: $("#rigmodesel").value}); };
 $("#rigsetw").onclick = () => { const w = +$("#rigw").value; if (!w) { toast("Enter watts"); return; } rigSet({watts: w}); };
+
+// --- radios page
+let RAD = null;
+const fld = (id, label, val, attrs = "", hint = "") => `<label class="small" style="display:block;margin-top:8px">${label}
+  <input ${attrs} id="${id}" value="${esc(val ?? "")}" style="display:block;width:100%;margin-top:3px">${hint ? `<span class="muted">${hint}</span>` : ""}</label>`;
+async function loadRadios() {
+  try { RAD = await api("/api/radios"); } catch (e) { $("#radmsg").innerHTML = `<div class="alert">${esc(e.message)}</div>`; return; }
+  $("#radmsg").innerHTML = RAD.managed ? "" : `<div class="alert">This station isn't set to manage Direwolf/rigctld ([system] manage = "systemd-user"), so Apply only saves hamlet.toml.</div>`;
+  $("#dl-serial").innerHTML = RAD.devices.serial.map(s => `<option value="${esc(s)}">`).join("");
+  $("#dl-audio").innerHTML = RAD.devices.audio.map(a => `<option value="${esc(a.device)}">${esc(a.label)}</option>`).join("");
+  $("#radchans").innerHTML = RAD.channels.map(c => `<div class="card"><div class="row"><b>${esc(c.name)}</b><span class="spacer"></span>
+      <span class="chip">${c.kind}</span><span class="chip">ch${c.port}</span></div>
+    ${fld(`r-${c.key}-name`, "Name", c.name)}
+    ${fld(`r-${c.key}-call`, "Callsign-SSID", c.call, 'style="text-transform:uppercase"')}
+    ${fld(`r-${c.key}-freq`, "Frequency (what this channel is for)", c.freq, "", "e.g. 144.390 or 14.105 LSB. The transmit gate uses it to pick the Part 97 rules.")}
+    ${c.kind === "js8" ? "" : `<label class="small" style="display:block;margin-top:8px">Modem<select id="r-${c.key}-modem" style="display:block;margin-top:3px">
+        ${RAD.modems.map(m => `<option value="${m}"${m === c.modem ? " selected" : ""}>${m} baud${m === 300 ? " (HF)" : m === 1200 ? " (VHF/UHF)" : ""}</option>`).join("")}</select></label>
+      ${fld(`r-${c.key}-audio`, "Sound card", c.audio, 'list="dl-audio"', "Pick from what's plugged in: " + (RAD.devices.audio.map(a => esc(a.label)).join(", ") || "none found"))}
+      ${fld(`r-${c.key}-ptt`, "Push-to-talk (Direwolf PTT)", c.ptt, 'list="dl-serial"', "e.g. <span class='mono'>RIG 2 localhost:4532</span> (via rigctld), <span class='mono'>/dev/serial/by-id/…AIOC… DTR -RTS</span>, or <span class='mono'>CM108</span>")}`}
+    ${c.kind === "aprs" ? fld(`r-${c.key}-path`, "APRS path", c.path.join(","), "", "e.g. WIDE2-1") : ""}
+  </div>`).join("");
+  const r = RAD.rig;
+  $("#radrig").innerHTML = !r ? `<b>Radio control (CAT)</b><div class="small muted">No [rig] section in hamlet.toml yet.</div>` : `
+    <div class="row"><b>Radio control (CAT via rigctld)</b><span class="spacer"></span><span class="small muted">rigctld on 127.0.0.1:${r.port}</span></div>
+    <div class="grid">
+      <div>${fld("rg-name", "Radio name", r.name)}
+        <label class="small" style="display:block;margin-top:8px">Serves channel<select id="rg-channel" style="display:block;margin-top:3px">
+          ${RAD.channels.map(c => `<option value="${c.key}"${c.key === r.channel ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+        ${fld("rg-max", "Maximum power (W)", r.max_watts, 'type="number" min="1"')}</div>
+      <div>${fld("rg-model", "Hamlib model number", r.model || "", 'type="number"', "1035 = Yaesu FT-991/991A. Full list: <span class='mono'>rigctl -l</span>")}
+        ${fld("rg-device", "CAT port", r.device, 'list="dl-serial"', "Use the /dev/serial/by-id name so it survives reboots")}
+        <label class="small" style="display:block;margin-top:8px">Baud<select id="rg-baud" style="display:block;margin-top:3px">
+          ${RAD.bauds.map(b => `<option${b === +r.baud ? " selected" : ""}>${b}</option>`).join("")}</select></label>
+        ${fld("rg-options", "Extra rigctld options (-C)", r.options, "", "Optional, e.g. <span class='mono'>rts_state=ON</span>")}</div>
+    </div>
+    <h4 style="margin:14px 0 4px">Presets</h4>
+    <table><thead><tr><th>Label</th><th>MHz</th><th>Mode</th><th></th></tr></thead><tbody id="rg-presets"></tbody></table>
+    <button class="btn" style="margin-top:6px" onclick="RAD.rig.presets.push({label:'',hz:0,mode:'PKTLSB'});radPresets()">+ Add preset</button>`;
+  if (r) radPresets();
+}
+function radPresetsRead() {
+  return [...$("#rg-presets").querySelectorAll("tr")].map(tr => ({label: tr.querySelector(".pl").value.trim(),
+    hz: Math.round(parseFloat(tr.querySelector(".pf").value || "0") * 1e6), mode: tr.querySelector(".pm").value}));
+}
+function radPresets() {
+  if ($("#rg-presets").children.length) RAD.rig.presets = radPresetsRead().concat(RAD.rig.presets.slice($("#rg-presets").children.length));
+  $("#rg-presets").innerHTML = RAD.rig.presets.map((p, i) => `<tr>
+    <td><input class="pl" value="${esc(p.label)}" style="width:100%"></td>
+    <td><input class="pf" value="${p.hz ? (p.hz / 1e6).toFixed(4) : ""}" style="width:110px"></td>
+    <td><select class="pm">${RAD.modes.map(m => `<option${m === p.mode ? " selected" : ""}>${m}</option>`).join("")}</select></td>
+    <td><button class="btn" title="Remove" onclick="RAD.rig.presets=radPresetsRead();RAD.rig.presets.splice(${i},1);$('#rg-presets').innerHTML='';radPresets()">✕</button></td></tr>`).join("");
+}
+function radCollect() {
+  const v = id => { const el = $("#" + id); return el ? el.value : undefined; };
+  const chans = RAD.channels.map(c => {
+    const o = {key: c.key, name: v(`r-${c.key}-name`), call: v(`r-${c.key}-call`), freq: v(`r-${c.key}-freq`)};
+    if (c.kind !== "js8") Object.assign(o, {modem: +v(`r-${c.key}-modem`), audio: v(`r-${c.key}-audio`), ptt: v(`r-${c.key}-ptt`)});
+    if (c.kind === "aprs") o.path = v(`r-${c.key}-path`).split(",").map(s => s.trim()).filter(Boolean);
+    return o;
+  });
+  const rig = RAD.rig ? {name: v("rg-name"), channel: v("rg-channel"), max_watts: +v("rg-max"), model: +v("rg-model") || 0,
+    device: v("rg-device"), baud: +v("rg-baud"), options: v("rg-options"), presets: radPresetsRead()} : null;
+  return {channels: chans, rig};
+}
+$("#radreload").onclick = () => { RAD = null; loadRadios(); toast("Reloaded from hamlet.toml"); };
+$("#radapply").onclick = async () => {
+  if (!confirm("Apply radio settings? Direwolf restarts (a few seconds off the air), then HAMLET restarts.")) return;
+  $("#radapply").disabled = true; $("#radmsg").innerHTML = `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text)">⏳ Applying: writing files, restarting Direwolf, checking it comes back…</div>`;
+  try {
+    const r = await api("/api/radios/apply", {json: radCollect()});
+    $("#radmsg").innerHTML = `<div class="alert" style="${r.ok ? "background:#0f2a1a;border-color:var(--green);color:var(--text)" : ""}">${r.ok ? "✅" : "⛔"} ${esc(r.message)}</div>`;
+    if (r.ok && r.restart_self) setTimeout(() => location.reload(), 9000);
+  } catch (e) { $("#radmsg").innerHTML = `<div class="alert">⛔ ${esc(e.message)}</div>`; }
+  $("#radapply").disabled = false;
+};
 
 // --- live events
 function onEvent(e) {

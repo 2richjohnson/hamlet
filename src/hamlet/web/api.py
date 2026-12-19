@@ -94,6 +94,22 @@ class SimJs8(BaseModel):
     cmd: str = ""
 
 
+def detect_devices() -> dict:
+    """What's plugged in: serial ports by stable name, and ALSA sound cards."""
+    import re as _re
+    serial, audio = [], []
+    by_id = Path("/dev/serial/by-id")
+    if by_id.is_dir():
+        serial = sorted(str(p) for p in by_id.iterdir())
+    try:
+        for m in _re.finditer(r"^\s*\d+ \[(\w+)\s*\]: [^-]+- (.+)$", Path("/proc/asound/cards").read_text(), _re.M):
+            if not _re.match(r"(Headphones|vc4hdmi)", m[1]):
+                audio.append({"device": f"plughw:CARD={m[1]},DEV=0", "label": m[2].strip()})
+    except OSError:
+        pass
+    return {"serial": serial, "audio": audio}
+
+
 def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(app):
@@ -158,8 +174,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     def rig_info():
         if h.rig is None:
             return None
-        from ..rig import MODES, PRESETS
-        return {**h.rig.state, "presets": [{"label": l, "hz": hz, "mode": m} for l, hz, m in PRESETS],
+        from ..rig import MODES
+        return {**h.rig.state, "presets": [{"label": l, "hz": hz, "mode": m} for l, hz, m in h.rig.presets],
                 "modes": list(MODES), "max_watts": h.rig.max_watts}
 
     @app.get("/api/rig", dependencies=A)
@@ -307,6 +323,32 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             h.station._next_beacon[ch.key] = __import__("time").time() + req.every * 60
         h.bus.publish("site", text=f"{ch.name}: beacon updated" + ("" if req.every else " (automatic beacon off)"))
         return {"ok": True, "field": field, "text": text, "every": req.every}
+
+    @app.get("/api/radios", dependencies=A)
+    def radios_get():
+        from ..radios import radios_view
+        return {**radios_view(h.cfg), "devices": detect_devices()}
+
+    @app.post("/api/radios/apply", dependencies=A)
+    async def radios_apply(edit: dict):
+        from ..radios import Applier
+        g = h.station.guard
+        g.activity()
+        if g.state() != "attended" and not h.cfg.listen_only:
+            raise HTTPException(409, "Changing radio settings needs you attended (console open and active).")
+        res = await Applier(h.cfg).apply(edit)
+        if res.get("ok") and res.get("changed"):
+            h.store.log("radios", "config", res["message"])
+            h.bus.publish("site", text="Radio settings: " + res["message"])
+            if res.get("restart_self"):
+                restart_self()
+        return res
+
+    def restart_self():  # systemd (Restart=always) brings HAMLET back with the new hamlet.toml
+        import os
+        asyncio.get_running_loop().call_later(1.5, os._exit, 0)
+
+    app.state.restart_self = restart_self
 
     @app.post("/api/chat/{call}/accept", dependencies=A)
     async def chat_accept(call: str):

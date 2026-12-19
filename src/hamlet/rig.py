@@ -40,7 +40,8 @@ class RigError(RuntimeError):
 
 class Rig:
     def __init__(self, host: str = "127.0.0.1", port: int = 4532, max_watts: float = 100, name: str = "Radio",
-                 channel: str = "", bus=None, poll_s: float = 1.0):
+                 channel: str = "", bus=None, poll_s: float = 1.0, presets: list | None = None):
+        self.presets = [tuple(p) for p in presets] if presets else list(PRESETS)
         self.host, self.port, self.max_watts, self.name, self.channel = host, port, max_watts, name, channel
         self.bus, self.poll_s = bus, poll_s
         self._r = self._w = None

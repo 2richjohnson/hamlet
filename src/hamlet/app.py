@@ -64,6 +64,6 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
         from .rig import Rig
         r = cfg.rig
         rig = Rig(r.get("host", "127.0.0.1"), int(r.get("port", 4532)), float(r.get("max_watts", 100)),
-                  r.get("name", "Radio"), r.get("channel", ""), bus)
+                  r.get("name", "Radio"), r.get("channel", ""), bus, presets=r.get("presets"))
         station.guard.actual_mhz = lambda ch: rig.actual_mhz() if ch.key == rig.channel else None
     return Hamlet(cfg, data_dir, store, engine, bus, station, heard, rig)
