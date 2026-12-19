@@ -1,0 +1,54 @@
+site_name: "HAMLET: Design Notes"
+site_description: Noodling on a Part 97-compliant, mode-agnostic amateur radio microsite
+docs_dir: docs
+
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: deep orange
+      accent: amber
+      toggle: { icon: material/brightness-4, name: Light mode }
+    - scheme: default
+      primary: deep orange
+      accent: amber
+      toggle: { icon: material/brightness-7, name: Dark mode }
+  features:
+    - navigation.instant
+    - navigation.sections
+    - search.highlight
+    - content.code.copy
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.tasklist: { custom_checkbox: true }
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - Website Mockup: website.md
+  - Visual Overview: visual.md
+  - HAMLET Protocol (draft): protocol.md
+  - Starter Kit v0 (draft): starter.md
+  - Iteration 1 Build Plan: iteration1.md
+  - Sysop Console (draft): console.md
+  - Stage 1 (draft): stage1.md
+  - Microsite Client (draft): client.md
+  - Long-Haul Relay (idea): longhaul.md
+  - Pluggable Node & Ham DNS (idea): pluggable.md
+  - Ideas & Open Questions: ideas.md
+  - Architecture: architecture.md
+  - Part 97 Compliance: part97.md
+  - Notes Log: log.md
+  - Original Spec: spec.md

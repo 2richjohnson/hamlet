@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET: every station is a hamlet</title>
+<style>
+  :root{
+    --paper:#f5f0e6; --paper-2:#ece5d7; --ink:#1c1a17; --muted:#655e53; --rule:#d8cfbf;
+    --accent:#b8401a; --accent-ink:#8f2f10; --teal:#0f5257;
+    --night:#121418; --night-2:#1b1f25; --lcd:#ffb547; --lcd-dim:#7a5a24; --phos:#7ee2a8;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --text:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif;
+    --mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+    --wrap:1160px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--text);font-size:18px;line-height:1.6;
+       -webkit-font-smoothing:antialiased}
+  a{color:var(--accent-ink)}
+  a:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-offset:3px;border-radius:4px}
+  .wrap{max-width:var(--wrap);margin:0 auto;padding:0 28px}
+  h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;line-height:1.1;margin:0;text-wrap:balance}
+  p{text-wrap:pretty}
+  .eyebrow{font-family:var(--mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  .mono{font-family:var(--mono)}
+
+  /* draft ribbon */
+  .draft{background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:12.5px;text-align:center;padding:7px 12px;letter-spacing:.04em}
+  .draft b{color:var(--lcd)}
+
+  /* header */
+  header.top{border-bottom:1px solid var(--rule)}
+  header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:72px}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
+  .brand span{font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:.08em}
+  nav.links{display:flex;gap:26px;font-size:15.5px}
+  nav.links a{color:var(--ink);text-decoration:none;padding:12px 0}
+  nav.links a:hover{color:var(--accent)}
+  @media (max-width:820px){nav.links{display:none}}
+
+  /* hero */
+  .hero{padding:72px 0 84px;border-bottom:1px solid var(--rule)}
+  .hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center}
+  @media (max-width:960px){.hero .wrap{grid-template-columns:1fr}}
+  .hero h1{font-size:clamp(44px,6.2vw,78px);margin:16px 0 22px}
+  .hero h1 em{font-style:italic;color:var(--accent)}
+  .lede{font-size:21px;color:#2f2b26;max-width:33em;margin:0 0 30px}
+  .cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:6px;font-family:var(--mono);
+       font-size:14.5px;text-decoration:none;border:1.5px solid var(--ink);color:var(--ink);background:transparent;cursor:pointer}
+  .btn.primary{background:var(--ink);color:var(--paper)}
+  .btn.primary:hover{background:var(--accent);border-color:var(--accent)}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary:hover{color:var(--paper)}
+  .fineprint{margin-top:22px;font-family:var(--mono);font-size:13px;color:var(--muted)}
+
+  /* visitor panel */
+  .visit{background:var(--night);color:#e9e4da;border-radius:12px;box-shadow:0 30px 60px -30px rgba(28,26,23,.55);overflow:hidden}
+  .visit-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #2a2f37;
+              font-family:var(--mono);font-size:12.5px;color:#9aa3ad}
+  .visit-head b{color:#e9e4da;font-weight:600}
+  .tabs{display:flex;gap:2px;padding:10px 10px 0;background:var(--night-2)}
+  .tab{flex:1;min-height:44px;border:0;background:transparent;color:#9aa3ad;font-family:var(--mono);font-size:13px;cursor:pointer;
+       border-radius:6px 6px 0 0;padding:6px 8px}
+  .tab[aria-selected="true"]{background:var(--night);color:var(--lcd)}
+  .tab small{display:block;font-size:10.5px;color:#6b737d}
+  .pane{display:none;padding:26px 24px 28px;min-height:330px}
+  .pane.on{display:block}
+  .pane .note{font-family:var(--mono);font-size:12px;color:#7d8692;margin-top:16px}
+  /* APRS radio lcd */
+  .radio{background:#23272d;border-radius:18px;padding:18px;max-width:340px;margin:0 auto;border:1px solid #39404a}
+  .lcd{background:linear-gradient(#2a2105,#1d1704);border:1px solid #4a3a10;border-radius:6px;padding:14px 14px 12px;
+       font-family:var(--mono);color:var(--lcd);font-size:14px;line-height:1.55}
+  .lcd .row{display:flex;justify-content:space-between;color:var(--lcd-dim);font-size:11.5px;border-bottom:1px dashed #4a3a10;padding-bottom:6px;margin-bottom:8px}
+  .lcd .me{color:#ffd796;text-align:right}
+  .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  .keys span{background:#14171b;border:1px solid #3a414b;border-radius:6px;text-align:center;font-family:var(--mono);font-size:12px;padding:7px 0;color:#c9cfd6}
+  /* CW */
+  .cw{font-family:var(--mono);font-size:19px;letter-spacing:.06em;color:#f1ece2;line-height:1.7}
+  .morse{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 6px;align-items:center}
+  .morse i{display:inline-block;height:8px;background:var(--lcd);border-radius:4px}
+  .morse i.d{width:8px}.morse i.a{width:24px}.morse i.s{width:14px;background:transparent}
+  /* terminal */
+  .term{font-family:var(--mono);font-size:14.5px;color:var(--phos);white-space:pre;line-height:1.6;overflow-x:auto}
+  .term .y{color:var(--lcd)}.term .w{color:#e9e4da}
+  .caret{animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  /* browser */
+  .browser{background:var(--paper);color:var(--ink);border-radius:8px;overflow:hidden}
+  .bbar{display:flex;gap:8px;align-items:center;background:var(--paper-2);padding:9px 12px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .bbar .dot{width:10px;height:10px;border-radius:50%;background:#cbbfa9}
+  .bbar .url{flex:1;background:var(--paper);border:1px solid var(--rule);border-radius:5px;padding:3px 10px}
+  .bpage{padding:18px 20px 20px}
+  .bpage h4{font-family:var(--serif);font-size:24px;margin:0 0 2px}
+  .bpage .meta{font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:12px}
+  .bpage ul{margin:0;padding:0;list-style:none;font-size:16px}
+  .bpage li{padding:7px 0;border-top:1px solid var(--rule)}
+  .bpage li a{text-decoration:underline;text-underline-offset:3px}
+  .qrv{display:inline-block;margin-top:12px;font-family:var(--mono);font-size:12.5px;background:#e3efe9;color:var(--teal);padding:4px 10px;border-radius:4px}
+
+  /* sections */
+  section{padding:96px 0}
+  section + section{border-top:1px solid var(--rule)}
+  .sec-head{display:grid;grid-template-columns:1fr 1.4fr;gap:56px;align-items:end;margin-bottom:52px}
+  @media (max-width:900px){.sec-head{grid-template-columns:1fr;gap:16px}}
+  .sec-head h2{font-size:clamp(34px,4.4vw,54px);margin-top:12px}
+  .sec-head p{margin:0;color:#3a352f;font-size:19px}
+
+  /* village */
+  .village{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--ink)}
+  @media (max-width:900px){.village{grid-template-columns:1fr 1fr}}
+  @media (max-width:560px){.village{grid-template-columns:1fr}}
+  .stop{padding:26px 24px 30px;border-right:1px solid var(--rule)}
+  .stop:last-child{border-right:0}
+  .stop svg{display:block;margin-bottom:18px}
+  .stop h3{font-size:27px;margin-bottom:6px}
+  .stop .was{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-bottom:12px}
+  .stop p{margin:0;font-size:16.5px;color:#36312b}
+  .stop.lead{background:var(--paper-2)}
+  .stop.lead h3{color:var(--accent)}
+
+  /* modes (dark band) */
+  .dark{background:var(--night);color:#e6e1d7;border-top:0 !important}
+  .dark .sec-head p{color:#b6b0a6}
+  .dark .eyebrow{color:var(--lcd)}
+  .dial{position:relative;border:1px solid #2d333c;border-radius:12px;background:var(--night-2);padding:34px 28px 26px;overflow:hidden}
+  .scale{position:relative;height:56px;border-bottom:1px solid #3b424c;
+         background:repeating-linear-gradient(90deg,#3b424c 0 1px,transparent 1px 24px) bottom/100% 14px no-repeat,
+                    repeating-linear-gradient(90deg,#59616c 0 1px,transparent 1px 120px) bottom/100% 26px no-repeat}
+  .needle{position:absolute;top:-14px;bottom:-4px;width:2px;background:var(--accent);left:6%;box-shadow:0 0 12px rgba(255,120,60,.8);
+          animation:sweep 14s ease-in-out infinite alternate}
+  @keyframes sweep{0%{left:4%}100%{left:94%}}
+  .modes{display:grid;grid-template-columns:repeat(8,1fr);gap:10px;margin-top:22px}
+  @media (max-width:900px){.modes{grid-template-columns:repeat(4,1fr)}}
+  .mode{font-family:var(--mono);font-size:13px;color:#c8c2b7}
+  .mode b{display:block;font-size:15px;color:#f2ede4;font-weight:600}
+  .mode.new b{color:var(--lcd)}
+  .tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:44px;border:1px solid #2d333c;border-radius:12px;overflow:hidden}
+  @media (max-width:900px){.tiers{grid-template-columns:1fr 1fr}}
+  .tier{padding:20px 20px 22px;border-right:1px solid #2d333c}
+  .tier:last-child{border-right:0}
+  .tier .k{font-family:var(--mono);font-size:12px;color:#8d96a1;text-transform:uppercase;letter-spacing:.1em}
+  .tier .v{font-family:var(--mono);font-size:14px;color:var(--lcd);margin-top:10px;line-height:1.55}
+
+  /* rendezvous log */
+  .split{display:grid;grid-template-columns:1fr 1.25fr;gap:64px;align-items:start}
+  @media (max-width:900px){.split{grid-template-columns:1fr}}
+  .big-quote{font-family:var(--serif);font-size:clamp(28px,3.2vw,40px);line-height:1.2;margin:16px 0 22px}
+  .big-quote em{color:var(--accent)}
+  .log{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:14px;background:#fbf8f2;border:1px solid var(--rule)}
+  .log caption{caption-side:top;text-align:left;font-family:var(--mono);font-size:12.5px;color:var(--muted);padding-bottom:10px;letter-spacing:.08em;text-transform:uppercase}
+  .log th{font-weight:600;text-align:left;font-size:12px;color:var(--muted);border-bottom:2px solid var(--ink);padding:10px 12px}
+  .log td{padding:11px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+  .log tr.qso td{background:#f0e3d6;color:var(--accent-ink);font-weight:600}
+
+  /* hourglass */
+  .glass{display:grid;justify-items:center;gap:0}
+  .band{width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:26px 24px}
+  .band.top{border:1px dashed var(--muted);border-bottom:0;border-radius:14px 14px 0 0}
+  .band.bot{border:1px dashed var(--muted);border-top:0;border-radius:0 0 14px 14px}
+  .chip{font-family:var(--mono);font-size:13.5px;padding:7px 12px;border:1px solid var(--rule);border-radius:999px;background:#fbf8f2}
+  .chip.x{border-style:dashed;color:var(--accent-ink)}
+  .waist{width:min(520px,92%);background:var(--ink);color:var(--paper);border-radius:10px;padding:22px 26px;margin:-1px 0;position:relative;z-index:1}
+  .waist h3{font-size:21px;color:var(--lcd);margin-bottom:10px}
+  .waist ol{margin:0;padding-left:20px;font-size:16px}
+  .waist li{margin:3px 0}
+  .funnel{width:100%;height:34px}
+  .glass-cap{font-family:var(--mono);font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin:0 0 10px}
+
+  /* long haul */
+  .figure{border-radius:12px;overflow:hidden;border:1px solid #2d333c}
+  .figure img{display:block;width:100%;height:auto}
+  .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:40px}
+  @media (max-width:900px){.facts{grid-template-columns:1fr}}
+  .facts h3{font-size:22px;color:#f2ede4;margin-bottom:8px}
+  .facts p{margin:0;color:#b6b0a6;font-size:16.5px}
+
+  /* try it */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:2px solid var(--ink)}
+  @media (max-width:900px){.steps{grid-template-columns:1fr}}
+  .step{padding:28px 26px 30px;border-right:1px solid var(--rule)}
+  .step:last-child{border-right:0}
+  .step .n{font-family:var(--serif);font-size:52px;line-height:1;color:var(--accent)}
+  .step h3{font-size:25px;margin:10px 0 12px}
+  .step p{margin:0 0 14px;font-size:16.5px;color:#36312b}
+  .rigs{display:flex;flex-wrap:wrap;gap:8px}
+  pre.cmd{background:var(--ink);color:#efe9de;font-family:var(--mono);font-size:14px;border-radius:8px;padding:14px 16px;margin:0;overflow-x:auto}
+  pre.cmd .p{color:var(--lcd)}
+  .soon{display:inline-block;font-family:var(--mono);font-size:12px;background:var(--paper-2);border:1px solid var(--rule);padding:3px 9px;border-radius:4px;color:var(--muted)}
+
+  /* about / QSL */
+  .about{display:grid;grid-template-columns:1.1fr 1fr;gap:64px;align-items:center}
+  @media (max-width:900px){.about{grid-template-columns:1fr}}
+  .qsl{background:#fffdf8;border:1px solid var(--rule);border-radius:6px;padding:30px 32px 26px;position:relative;
+       box-shadow:0 24px 50px -28px rgba(28,26,23,.5);transform:rotate(-1.2deg)}
+  .qsl::before{content:"";position:absolute;inset:10px;border:1.5px solid var(--accent);border-radius:3px;pointer-events:none;opacity:.55}
+  .qsl .call{font-family:var(--serif);font-weight:700;font-size:clamp(64px,8vw,104px);line-height:.9;letter-spacing:.02em}
+  .qsl .call span{color:var(--accent)}
+  .qsl .who{font-family:var(--serif);font-size:24px;margin:10px 0 18px}
+  .qsl dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0;font-family:var(--mono);font-size:14px}
+  .qsl dt{color:var(--muted)}
+  .qsl dd{margin:0}
+  .qsl .stamp{position:absolute;right:26px;top:24px;width:86px;height:86px;border:2px solid var(--teal);border-radius:50%;
+              display:grid;place-items:center;text-align:center;font-family:var(--mono);font-size:10.5px;color:var(--teal);transform:rotate(12deg);line-height:1.25}
+  .qsl .sig{margin-top:18px;font-family:var(--serif);font-style:italic;font-size:22px;color:var(--accent-ink)}
+  .about h2{font-size:clamp(34px,4.2vw,50px);margin:12px 0 20px}
+  .about p{font-size:18.5px;color:#36312b}
+
+  footer{background:var(--ink);color:#bdb6aa;padding:44px 0;font-family:var(--mono);font-size:13.5px}
+  footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px}
+  footer b{color:var(--lcd)}
+
+  @media (prefers-reduced-motion:reduce){.needle,.caret{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<div class="draft">DESIGN MOCKUP · <b>draft copy</b> · HAMLET is in the idea stage. Nothing here is released yet.</div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="HAMLET home">
+      <svg width="38" height="30" viewBox="0 0 38 30" aria-hidden="true">
+        <path d="M2 28V16l7-6 7 6v12z" fill="none" stroke="#1c1a17" stroke-width="2"/>
+        <path d="M14 28V12l8-7 8 7v16z" fill="#b8401a" stroke="#1c1a17" stroke-width="2"/>
+        <path d="M28 28V18l5-4 5 4v10" fill="none" stroke="#1c1a17" stroke-width="2"/>
+        <path d="M22 5V0" stroke="#1c1a17" stroke-width="2"/><circle cx="22" cy="1" r="1.6" fill="#1c1a17"/>
+        <path d="M0 29h38" stroke="#1c1a17" stroke-width="2"/>
+      </svg>
+      <span>HAMLET</span>
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="#village">The idea</a><a href="#modes">Any mode</a><a href="#people">People first</a>
+      <a href="#protocol">Protocol</a><a href="#try">Try it</a><a href="#about">About</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">An open protocol for amateur radio</div>
+      <h1>Every station is a <em>hamlet.</em></h1>
+      <p class="lede">Put up a small microsite on the air: a notice board, a post office and a place to meet.
+        Other hams visit by whatever mode they have, from an APRS handheld to CW by ear. No internet required.</p>
+      <div class="cta">
+        <a class="btn primary" href="#try">Try the starter kit →</a>
+        <a class="btn" href="../protocol/">Read the protocol</a>
+      </div>
+      <div class="fineprint">Plaintext · publicly documented · Part 97 by design</div>
+    </div>
+
+    <div class="visit" aria-label="One hamlet seen through four modes">
+      <div class="visit-head"><span>visiting <b>W4ERJ-7</b> · Johnston SC · EM93</span><span>sample</span></div>
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" aria-controls="p-aprs" id="t-aprs">APRS<small>any HT</small></button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="p-cw" id="t-cw">CW<small>by ear</small></button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="p-term" id="t-term">Packet<small>terminal</small></button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="p-web" id="t-web">Browser<small>hamlet app</small></button>
+      </div>
+
+      <div class="pane on" id="p-aprs" role="tabpanel" aria-labelledby="t-aprs">
+        <div class="radio">
+          <div class="lcd">
+            <div class="row"><span>MSG ✉</span><span>144.390</span></div>
+            <div class="me">to W4ERJ-7: ?</div>
+            W4ERJ-7: W4ERJ hamlet, Johnston SC<br>1=News 2=WX 3=Msg ?=Help
+            <div class="me">to W4ERJ-7: 1</div>
+            W4ERJ-7: NEWS: Testing Mercury on 40m this week. 0=Menu
+          </div>
+          <div class="keys"><span>1</span><span>2</span><span>3</span><span>MSG</span><span>4</span><span>5</span><span>6</span><span>ENT</span></div>
+        </div>
+        <div class="note">≤ 67 characters per card · acked like any APRS message</div>
+      </div>
+
+      <div class="pane" id="p-cw" role="tabpanel" aria-labelledby="t-cw">
+        <div class="morse" aria-hidden="true" title="DE W4ERJ"><i class="a"></i><i class="d"></i><i class="d"></i><i class="s"></i><i class="d"></i><i class="s"></i><i class="s"></i><i class="d"></i><i class="a"></i><i class="a"></i><i class="s"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="a"></i><i class="s"></i><i class="d"></i><i class="s"></i><i class="d"></i><i class="a"></i><i class="d"></i><i class="s"></i><i class="d"></i><i class="a"></i><i class="a"></i><i class="a"></i></div>
+        <div class="cw">DE W4ERJ HAMLET JOHNSTON SC<br>1=NEWS 2=WX 3=MSG K</div>
+        <div class="cw" style="color:#ffb547;margin-top:14px">1</div>
+        <div class="cw">NEWS MERCURY TESTS ON 40M THIS WK 0=MENU K</div>
+        <div class="note">first 12 words of each page · confirmation echo before acting</div>
+      </div>
+
+      <div class="pane" id="p-term" role="tabpanel" aria-labelledby="t-term">
+<div class="term"><span class="w">cmd: C W4ERJ-7</span>
+<span class="y">*** CONNECTED to W4ERJ-7</span>
+W4ERJ hamlet · Johnston SC (EM93)
+ 1 Station news
+ 2 Weather
+ 3 Leave a message
+ 4 Who's on the air
+ B Bye
+W4ERJ-7&gt; <span class="caret">█</span></div>
+        <div class="note">any TNC + terminal · numbered menus, 0 back, ? help</div>
+      </div>
+
+      <div class="pane" id="p-web" role="tabpanel" aria-labelledby="t-web">
+        <div class="browser">
+          <div class="bbar"><span class="dot"></span><span class="dot"></span><span class="url">hamlet:W4ERJ-7 · via 145.030 packet</span></div>
+          <div class="bpage">
+            <h4>W4ERJ's hamlet</h4>
+            <div class="meta">Johnston, South Carolina · EM93 · on the air since 1980</div>
+            <ul>
+              <li><a href="#p-web">Station news</a>: Mercury tests on 40m this week</li>
+              <li><a href="#p-web">Weather &amp; conditions</a></li>
+              <li><a href="#p-web">Leave a message for W4ERJ</a></li>
+              <li><a href="#p-web">Who's on the air nearby</a></li>
+            </ul>
+            <span class="qrv">QRV CW 7.045 TIL 2100Z</span>
+          </div>
+        </div>
+        <div class="note">same content, full page · cached so revisits are fast</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- VILLAGE -->
+<section id="village">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="eyebrow">The idea</div><h2>A modern BBS, laid out like a village.</h2></div>
+      <p>Packet bulletin boards gave hams a place to visit. HAMLET keeps that spirit, opens the doors to every mode,
+        and puts people ahead of messages.</p>
+    </div>
+    <div class="village">
+      <div class="stop lead">
+        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="6" width="30" height="20" rx="2" fill="none" stroke="#b8401a" stroke-width="2"/><path d="M10 12h20M10 17h14M10 22h17M12 26v10M28 26v10" stroke="#b8401a" stroke-width="2"/></svg>
+        <h3>Notice board</h3>
+        <div class="was">was: BBS menus &amp; bulletins</div>
+        <p>Your microsite. Written once, served at the size each visitor's mode can carry: a card, a menu or a full page.</p>
+      </div>
+      <div class="stop">
+        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="10" width="28" height="18" rx="3" fill="none" stroke="#1c1a17" stroke-width="2"/><path d="M6 12l14 10 14-10M20 28v9" stroke="#1c1a17" stroke-width="2" fill="none"/></svg>
+        <h3>Post office</h3>
+        <div class="was">was: personal mail</div>
+        <p>Messages that look for people. Delivered live if the addressee is around, held and pushed when they're heard, with receipts.</p>
+      </div>
+      <div class="stop">
+        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 26h30M9 26v8M31 26v8M7 20h26" stroke="#1c1a17" stroke-width="2"/><circle cx="14" cy="10" r="3.5" fill="none" stroke="#1c1a17" stroke-width="2"/><circle cx="26" cy="10" r="3.5" fill="none" stroke="#1c1a17" stroke-width="2"/></svg>
+        <h3>Village square</h3>
+        <div class="was">was: who's online</div>
+        <p>Who's on the air, and where. Ask to meet; the network makes the introduction, then steps aside for a real QSO.</p>
+      </div>
+      <div class="stop">
+        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 36C14 26 26 24 32 4" fill="none" stroke="#1c1a17" stroke-width="2"/><path d="M14 36C19 28 29 25 36 6" fill="none" stroke="#1c1a17" stroke-width="2" stroke-dasharray="3 4"/></svg>
+        <h3>Roads</h3>
+        <div class="was">was: BBS forwarding</div>
+        <p>Links between hamlets: HF for the long haul, gateways into the packet BBS networks that already exist.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MODES -->
+<section id="modes" class="dark">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="eyebrow">Any mode in</div><h2>Bring the radio you already have.</h2></div>
+      <p>HAMLET doesn't pick a winner. Each mode is a short, public "binding", and anyone can write the next one.</p>
+    </div>
+    <div class="dial">
+      <div class="scale"><div class="needle" aria-hidden="true"></div></div>
+      <div class="modes">
+        <div class="mode"><b>CW</b>by ear</div>
+        <div class="mode"><b>JS8Call</b>HF keyboard</div>
+        <div class="mode"><b>FSQ · PSK</b>fldigi</div>
+        <div class="mode"><b>Mercury</b>HF ARQ</div>
+        <div class="mode"><b>Packet</b>AX.25</div>
+        <div class="mode"><b>APRS</b>any HT</div>
+        <div class="mode"><b>Meshtastic</b>licensed mode</div>
+        <div class="mode new"><b>your mode</b>write a binding</div>
+      </div>
+    </div>
+    <div class="tiers" aria-label="One page, four sizes">
+      <div class="tier"><div class="k">APRS card · 67 chars</div><div class="v">NEWS: Mercury tests on 40m this week. 0=Menu</div></div>
+      <div class="tier"><div class="k">CW · 12 words</div><div class="v">NEWS MERCURY TESTS ON 40M THIS WK 0=MENU K</div></div>
+      <div class="tier"><div class="k">Menu · terminal</div><div class="v">1 Station news<br>2 Weather<br>3 Leave a message</div></div>
+      <div class="tier"><div class="k">Full page · app</div><div class="v"># Station news<br>Testing Mercury on 40 m…<br>=&gt; /sked Test schedule</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PEOPLE -->
+<section id="people">
+  <div class="wrap split">
+    <div>
+      <div class="eyebrow">People first</div>
+      <p class="big-quote">The network's job is to <em>introduce</em> hams, then get out of the way.</p>
+      <p>Messages are there for when you can't meet: storms, schedules, odd hours. But the point is a contact,
+        by voice, CW or keyboard. Presence is opt-in, plain text, and expires on its own.</p>
+      <p class="mono" style="font-size:14px;color:var(--muted)">CALL &lt;call&gt; · SKED &lt;call&gt; &lt;time&gt; &lt;freq&gt; · QRV &lt;mode&gt; &lt;freq&gt; TIL &lt;time&gt;</p>
+    </div>
+    <table class="log">
+      <caption>Station log · sample</caption>
+      <thead><tr><th>UTC</th><th>From → to</th><th>Text</th></tr></thead>
+      <tbody>
+        <tr><td>1902</td><td>W4ERJ → hamlet</td><td>CALL W3ABC · QRV CW 7.045 TIL 2100Z</td></tr>
+        <tr><td>1902</td><td>hamlet</td><td>WHERE W3ABC → heard 1855Z via K3HUB-7, APRS</td></tr>
+        <tr><td>1903</td><td>K3HUB-7 → W3ABC</td><td>W4ERJ wants a QSO. CW 7.045 til 2100Z. Y/N/SKED</td></tr>
+        <tr><td>1905</td><td>W3ABC → K3HUB-7</td><td>Y</td></tr>
+        <tr><td>1905</td><td>hamlet → W4ERJ</td><td>W3ABC: Y, on the way</td></tr>
+        <tr class="qso"><td>1911</td><td>W4ERJ ⇄ W3ABC</td><td>QSO on 7.045 CW. The network steps out.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- PROTOCOL -->
+<section id="protocol">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="eyebrow">The protocol</div><h2>Thin waist, open edges.</h2></div>
+      <p>HAMLET requires very little. Directories, message formats, page formats and modes are all swappable profiles,
+        so a better idea can move in next door without evicting anyone.</p>
+    </div>
+    <div class="glass">
+      <p class="glass-cap">open: services &amp; formats</p>
+      <div class="band top">
+        <span class="chip">page:gemtext</span><span class="chip">page:menu</span><span class="chip">msg:short</span>
+        <span class="chip">msg:radiogram</span><span class="chip">dir:qrv</span><span class="chip">dir:wp</span>
+        <span class="chip">route:trylive</span><span class="chip x">x-W4ERJ-idea</span>
+      </div>
+      <div class="waist">
+        <h3>The whole required core</h3>
+        <ol>
+          <li>Callsign addressing</li>
+          <li>A human-readable baseline: <span class="mono">? · MSG · R · QRV · WHERE</span></li>
+          <li><span class="mono">CAPS</span>: say what you support</li>
+          <li>Must-ignore: unknown things are skipped, never errors</li>
+          <li>Part 97: plaintext, documented before use, identified</li>
+        </ol>
+      </div>
+      <div class="band bot">
+        <span class="chip">bind:aprs</span><span class="chip">bind:js8</span><span class="chip">bind:ax25</span>
+        <span class="chip">bind:mercury</span><span class="chip">bind:meshtastic</span><span class="chip">bind:cw</span>
+        <span class="chip x">next new mode</span>
+      </div>
+      <p class="glass-cap" style="margin-top:10px">open: mode bindings</p>
+    </div>
+    <p style="max-width:46em;margin:40px auto 0;text-align:center;color:#3a352f">
+      Experiments carry their inventor's callsign (<span class="mono">x-CALL-name</span>), need no permission,
+      and are documented in an open registry <em>before</em> they go on the air, which is also what Part 97 asks for.
+      Two independent implementations working together on the air make an experiment a common profile.
+    </p>
+  </div>
+</section>
+
+<!-- LONG HAUL -->
+<section id="reach" class="dark">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="eyebrow">Off-grid, long haul</div><h2>Use what's local. Reach what isn't.</h2></div>
+      <p>Hamlets tie into whatever an area already has: a packet BBS network, a Winlink gateway, a busy APRS digi,
+        a Meshtastic mesh. HF carries the long haul between them.</p>
+    </div>
+    <div class="figure"><img src="../assets/diagrams/longhaul.svg" alt="HF hop from a Johnston SC hub to a Pittsburgh hub with local 2m APRS delivery at each end"></div>
+    <div class="facts">
+      <div><h3>No internet in the path</h3><p>Forwarding, directory updates and delivery all happen over RF. An internet link is an optional accelerator, like an iGate.</p></div>
+      <div><h3>NVIS into North Carolina</h3><p>From Johnston, Charlotte is ~178 km and Raleigh ~361 km: comfortable 80/40 m NVIS into NC's established BBS networks.</p></div>
+      <div><h3>Low power, no center</h3><p>A Pi and a receiver idle at a few watts. Any hamlet can go dark; the others keep their queues and caches.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- TRY -->
+<section id="try">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="eyebrow">Try it</div><h2>On the air in an afternoon.</h2></div>
+      <p>The starter kit is one small Python app that speaks APRS to the TNC you already have.
+        Visitors need nothing new at all. <span class="soon">in development</span></p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="n">1</div><h3>Pick your radio</h3>
+        <p>Anything that speaks KISS works.</p>
+        <div class="rigs">
+          <span class="chip">TH-D74/D75 · Bluetooth</span><span class="chip">HT + AIOC</span>
+          <span class="chip">FT-991A · USB</span><span class="chip">Mobilinkd</span><span class="chip">Digirig</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="n">2</div><h3>Install</h3>
+        <p>Windows, Mac, Linux or a Raspberry Pi. Or start with no radio at all.</p>
+<pre class="cmd"><span class="p">$</span> pipx install hamlet
+<span class="p">$</span> hamlet          <span style="color:#8d96a1"># setup wizard :8090</span>
+<span class="p">$</span> hamlet --sim    <span style="color:#8d96a1"># no radio needed</span></pre>
+      </div>
+      <div class="step">
+        <div class="n">3</div><h3>Open your hamlet</h3>
+        <p>Write a page or two in <span class="mono">site.txt</span>. Anyone with an APRS radio can visit: send <span class="mono">?</span> to your node.</p>
+        <p class="mono" style="font-size:14px;color:var(--muted)">144.390 · answers only messages addressed to it · never spams beacons</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="wrap about">
+    <div>
+      <div class="eyebrow">About</div>
+      <h2>From a shack in Johnston, South Carolina.</h2>
+      <p>HAMLET is being worked out by <strong>Rich Johnson, W4ERJ</strong>, a ham since 1980. It started as a question:
+        why can't a station near Johnston easily reach the packet BBS networks a couple of hundred kilometres north,
+        or someone near Pittsburgh, without the internet?</p>
+      <p>The answer he's working towards is humble on purpose: conventions any ham can follow, software anyone can write,
+        and a network that helps people find each other on the air rather than replacing the contact itself.</p>
+      <div class="cta" style="margin-top:28px">
+        <a class="btn" href="../">Design notes</a><a class="btn" href="../longhaul/">The long-haul idea</a>
+      </div>
+    </div>
+    <div class="qsl" aria-label="QSL card for W4ERJ">
+      <div class="stamp">HAMLET<br>EM93<br>DRAFT</div>
+      <div class="call">W4<span>E</span>RJ</div>
+      <div class="who">Rich Johnson · Johnston, S.C.</div>
+      <dl>
+        <dt>Grid</dt><dd>EM93</dd>
+        <dt>Licensed</dt><dd>1980</dd>
+        <dt>Rig</dt><dd>Yaesu FT-991A · Raspberry Pi 4</dd>
+        <dt>Hamlet</dt><dd>W4ERJ-7 <span style="color:var(--muted)">(planned)</span></dd>
+        <dt>Visit</dt><dd>send <b>?</b> by APRS, packet or CW</dd>
+      </dl>
+      <div class="sig">73 de W4ERJ</div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><b>HAMLET</b> · HAM Local Exchange &amp; Transport · design mockup</span>
+    <span>plaintext · documented · identified · Part 97</span>
+    <span>example callsigns other than W4ERJ are illustrative</span>
+  </div>
+</footer>
+
+<script>
+  (function(){
+    var tabs=[].slice.call(document.querySelectorAll('.tab'));
+    function show(t){
+      tabs.forEach(function(x){
+        var on=x===t; x.setAttribute('aria-selected',on);
+        document.getElementById(x.getAttribute('aria-controls')).classList.toggle('on',on);
+      });
+    }
+    tabs.forEach(function(t,i){
+      t.addEventListener('click',function(){show(t)});
+      t.addEventListener('keydown',function(e){
+        if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+          var n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length]; show(n); n.focus();
+        }
+      });
+    });
+  })();
+</script>
+</body>
+</html>
