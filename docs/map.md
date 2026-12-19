@@ -51,6 +51,49 @@ flowchart LR
 - **Delivery area:** drawn from the positions of stations actually heard (APRS positions), or a sysop-set radius until there's data.
 - **Only on-air public facts:** calls, times, frequencies, grids. **Never message contents.** Opt-out by sending `NOMAP` to a hamlet.
 
+## What my node hears: the "heard map" *(draft)*
+
+The same map works **locally in the sysop console** (no website needed). The W4ERJ.com report is just this data uploaded.
+Everything comes from passively decoding each channel: APRS 144.390, packet 145.010, and Net 105 on 14.105.
+
+### Direct vs reachable
+
+Every AX.25 frame carries its path. If no digipeater has marked it used (`*`), **I heard it direct**. Otherwise the last used hop is who relayed it.
+
+- **Direct** stations: a solid line from my node.
+- **Via a digi/node:** drawn hanging off that digi (e.g. stations heard through the 8-mile digi). That is exactly "reachable by APRS with `WIDE2-1`".
+- **Known only from a node table** (NET/ROM `NODES` broadcasts list each node's neighbours): dashed, shown only if "direct only" is off.
+
+### What kind of station is it?
+
+| Marker | Recognised from |
+|---|---|
+| APRS station (home / mobile / WX) | APRS position or status packets, symbol |
+| APRS digi / iGate | Digi or iGate symbol, or seen marking paths with `*` |
+| Packet node (NET/ROM, BPQ, JNOS…) | `NODES` broadcasts (PID 0xCF), `ID` frames, `-7` convention, alias |
+| BBS / PBBS | Beacon text, `-1` convention (Net 105) |
+| Winlink RMS / gateway | Beacon text (e.g. "Winlink", "RMS"), `-10` |
+| HAMLET | `HAMLET` in beacons / APRS status, or `CAPS` |
+| Net 105 station | Heard on the 14.105 channel; `Network 105: CALL-7/N GRID` beacons |
+| Packet user | Seen in connected sessions, unknown type |
+
+### Where to put it on the map (best source wins)
+
+1. APRS position (incl. compressed and Mic-E, which most HTs and mobiles send)
+2. A Maidenhead grid in a beacon (Net 105 beacons include one)
+3. A location the sysop entered for a known node
+4. The same base call's APRS position (e.g. W4XYZ-9 places W4XYZ-7, flagged as approximate)
+5. Otherwise listed in an **"unplaced"** table beside the map
+
+### Up / live
+
+- **Live station:** heard in the last 60 min (APRS) or 2 h (packet / HF). Selectable 1 h / 6 h / 24 h.
+- **Node up:** heard within about 2× its usual beacon interval; then it greys out, then drops off.
+
+### Layers
+
+APRS · 145.010 packet · Net 105 (HF, mostly hundreds of miles away, so its own layer) · direct only · node links (from `NODES` tables).
+
 ## Hosting W4ERJ.com (simplest to most self-hosted)
 
 | Option | How | Cost / effort |
@@ -68,5 +111,5 @@ flowchart LR
 ## Open questions
 
 - [ ] Own W4ERJ.com already? Which hosting option?
-- [ ] Also feed the map with non-hamlet nodes (BPQ nodes from their `MH`/beacons, Winlink RMS on 145.010) as a different marker type?
+- [x] Show non-hamlet nodes too (BPQ/NET/ROM nodes, BBSes, Winlink RMS, digis, Net 105 stations), as their own marker types.
 - [ ] Show the website's map inside each hamlet's console too (cached tiles for off-grid use)?
