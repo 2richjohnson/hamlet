@@ -11,11 +11,15 @@ import shutil
 from pathlib import Path
 
 from .config import Config, ConfigError, parse_config
-from .config_edit import set_channel_fields, set_table_fields
+from .config import _CALL
+from .config_edit import append_channel, remove_channel, set_channel_fields, set_table_fields
 from .direwolf import MODEMS, direwolf_conf
 from .rig import MODES, PRESETS
 
 BAUDS = (4800, 9600, 19200, 38400, 57600, 115200)
+ADD_KINDS = {  # what the "Add a radio" form offers -> (channel kind, modem, suggested SSID)
+    "aprs": ("aprs", 1200, 10), "vhf": ("packet", 1200, 7), "hf": ("packet", 300, 7),
+}
 CHANNEL_FIELDS = ("name", "call", "freq", "modem", "audio", "ptt", "path")
 RIG_FIELDS = ("name", "channel", "model", "device", "baud", "max_watts", "options")
 
@@ -31,14 +35,50 @@ def radios_view(cfg: Config) -> dict:
            "device": r.get("device", ""), "baud": r.get("baud", 38400), "max_watts": r.get("max_watts", 100),
            "options": r.get("options", ""), "port": r.get("port", 4532),
            "presets": [{"label": l, "hz": hz, "mode": m} for l, hz, m in (r.get("presets") or PRESETS)]}
-    return {"channels": chans, "rig": rig if r else None, "managed": cfg.system.get("manage") == "systemd-user",
-            "listen_only": cfg.listen_only, "modes": list(MODES), "modems": sorted(MODEMS), "bauds": list(BAUDS)}
+    station = {"call": cfg.call, "grid": cfg.grid, "sysop": cfg.sysop, "lat": cfg.lat, "lon": cfg.lon,
+               "listen_only": cfg.listen_only}
+    return {"station": station, "channels": chans, "rig": rig if r else None, "first_run": cfg.call == "N0CALL", "managed": cfg.system.get("manage") == "systemd-user",
+            "listen_only": cfg.listen_only, "modes": list(MODES), "modems": sorted(MODEMS), "bauds": list(BAUDS),
+            "default_presets": [{"label": l, "hz": hz, "mode": m} for l, hz, m in PRESETS]}
 
 
 def apply_edit(text: str, edit: dict) -> str:
     """Return new hamlet.toml text for an edit from the Radios page. Raises ConfigError if it isn't sound."""
     old = parse_config(text)
+    st = edit.get("station")
+    if st:
+        fields = {}
+        if "call" in st:
+            call = str(st["call"]).strip().upper()
+            if not re.fullmatch(r"[A-Z0-9]{3,7}", call) or not re.search(r"\d", call):
+                raise ConfigError(f"station callsign '{call}' doesn't look right (no SSID here, e.g. W4ERJ)")
+            fields["call"] = call
+        for f in ("grid", "sysop"):
+            if f in st:
+                fields[f] = str(st[f] or "").strip()
+        if fields.get("grid") and not re.fullmatch(r"[A-Ra-r]{2}\d{2}([A-Xa-x]{2})?", fields["grid"]):
+            raise ConfigError(f"grid '{fields['grid']}' isn't a Maidenhead locator (e.g. EM93 or EM93cs)")
+        for f in ("lat", "lon"):
+            if st.get(f) not in (None, ""):
+                fields[f] = float(st[f])
+        if "listen_only" in st:
+            fields["listen_only"] = bool(st["listen_only"])
+        cur = {"call": old.call, "grid": old.grid, "sysop": old.sysop, "lat": old.lat, "lon": old.lon,
+               "listen_only": old.listen_only}
+        fields = {k: v for k, v in fields.items() if cur.get(k) != v}
+        if fields:
+            text = set_table_fields(text, "station", fields)
+        call = fields.get("call", old.call)
+        if call == "N0CALL" and not fields.get("listen_only", old.listen_only):
+            raise ConfigError("set your callsign before turning transmit on")
+    for key in edit.get("remove", []):
+        try:
+            text = remove_channel(text, key)
+        except KeyError:
+            raise ConfigError(f"no channel {key} to remove")
     for c in edit.get("channels", []):
+        if c.get("key") in edit.get("remove", []):
+            continue
         try:
             ch = old.channel(c["key"])
         except KeyError:
@@ -60,9 +100,36 @@ def apply_edit(text: str, edit: dict) -> str:
                 fields[f] = v
         if fields:
             text = set_channel_fields(text, ch.key, fields)
+    mid = parse_config(text)
+    used_ports = {c.port for c in mid.channels}
+    used_keys = {c.key for c in mid.channels}
+    for a in edit.get("add", []):
+        if a.get("kind") not in ADD_KINDS:
+            raise ConfigError(f"new radio: kind must be one of {', '.join(ADD_KINDS)}")
+        kind, modem, _ = ADD_KINDS[a["kind"]]
+        key, n = a["kind"], 2
+        while key in used_keys:
+            key, n = f"{a['kind']}{n}", n + 1
+        port = next(p for p in range(0, 64, 2) if p not in used_ports)
+        used_keys.add(key)
+        used_ports.add(port)
+        name = str(a.get("name") or key).strip()
+        if not a.get("audio"):
+            raise ConfigError(f"{name}: pick the sound card this radio is connected to")
+        call = str(a.get("call") or "").strip().upper()
+        if not _CALL.match(call):
+            raise ConfigError(f"{name}: callsign-SSID '{call}' doesn't look right (e.g. W4ERJ-10)")
+        fields = {"key": key, "name": name, "kind": kind, "port": port, "call": call,
+                  "freq": str(a.get("freq") or "").strip(), "modem": modem,
+                  "audio": str(a["audio"]).strip(), "ptt": str(a.get("ptt") or "").strip()}
+        if kind == "aprs":
+            fields["path"] = [p.strip().upper() for p in a.get("path") or ["WIDE2-1"] if p.strip()]
+        text = append_channel(text, fields)
     r = edit.get("rig")
+    keys = [c.key for c in parse_config(text).channels]
+    if old.rig and old.rig.get("channel") and old.rig["channel"] not in keys and not (r and r.get("channel") in keys):
+        raise ConfigError("that channel is used by radio control: point radio control at another channel first")
     if r is not None:
-        keys = [c.key for c in old.channels]
         if r.get("channel") and r["channel"] not in keys:
             raise ConfigError(f"radio control: channel must be one of {', '.join(keys)}")
         if r.get("baud") and int(r["baud"]) not in BAUDS:
@@ -94,6 +161,10 @@ def apply_edit(text: str, edit: dict) -> str:
         if fields:
             text = set_table_fields(text, "rig", fields)
     new = parse_config(text)  # the whole file must still load
+    if new.call != "N0CALL":
+        for c in new.channels:
+            if c.call.split("-")[0] == "N0CALL":
+                raise ConfigError(f"{c.name}: callsign is still {c.call}; use your own (e.g. {new.call}-{c.call.split('-')[1] if '-' in c.call else '10'})")
     direwolf_conf(new)  # and still make a valid direwolf.conf
     return text
 
@@ -139,7 +210,7 @@ class Applier:
     def _files(self, new_text: str) -> dict[Path, str]:
         new = parse_config(new_text, self.cfg.path)
         files = {self.cfg.path: new_text}
-        if new.system.get("manage") == "systemd-user":
+        if new.system.get("manage") == "systemd-user" and any(c.kind != "js8" for c in new.channels):
             files[Path(new.system.get("direwolf_conf", "~/direwolf.conf")).expanduser()] = direwolf_conf(new)
             unit = rigctld_unit(new.rig)
             if unit:
@@ -171,6 +242,11 @@ class Applier:
             return {"ok": True, "changed": True, "restart_self": False,
                     "message": "Saved hamlet.toml. This station isn't set to manage services, so run "
                                "`hamlet direwolf-conf > direwolf.conf`, restart Direwolf and HAMLET yourself."}
+        new_cfg = parse_config(new_text)
+        if not any(c.kind != "js8" for c in new_cfg.channels):  # no radios (yet): Direwolf has nothing to run
+            await self.sys.run("systemctl", "--user", "stop", "direwolf")
+            return {"ok": True, "changed": True, "restart_self": True,
+                    "message": "Saved. No radios yet, so Direwolf stays off. HAMLET is restarting."}
         err = await self._restart(changed)
         if err is None:
             return {"ok": True, "changed": True, "restart_self": True,
@@ -188,7 +264,9 @@ class Applier:
         unit_changed = any(p.name == "rigctld.service" for p in changed)
         if unit_changed:
             await self.sys.run("systemctl", "--user", "daemon-reload")
+            await self.sys.run("systemctl", "--user", "enable", "rigctld")
             await self.sys.run("systemctl", "--user", "restart", "rigctld")
+        await self.sys.run("systemctl", "--user", "enable", "direwolf")
         await self.sys.run("systemctl", "--user", "restart", "direwolf")
         await asyncio.sleep(self.settle_s)
         rc, out = await self.sys.run("systemctl", "--user", "is-active", "direwolf")
@@ -197,3 +275,25 @@ class Applier:
             hint = " ".join(ln for ln in log.splitlines() if re.search(r"(?i)error|could not|fail", ln))[:300]
             return f"Direwolf didn't come back up{': ' + hint if hint else ''}."
         return None
+
+
+_MODELS: list[dict] | None = None
+
+
+def hamlib_models(query: str, sysrun=None) -> list[dict]:
+    """Search `rigctl -l` (model number, maker, model) so nobody has to read the list in a terminal."""
+    global _MODELS
+    if _MODELS is None:
+        import subprocess
+        try:
+            out = (sysrun or (lambda: subprocess.run(["rigctl", "-l"], capture_output=True, text=True, timeout=10).stdout))()
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        _MODELS = []
+        for ln in out.splitlines():
+            m = re.match(r"\s*(\d+)\s+(\S.*?)\s{2,}(\S.*?)\s{2,}", ln)
+            if m and m[1] not in ("1", "2", "6"):  # skip dummy / netrigctl / dummy-no-vfo
+                _MODELS.append({"model": int(m[1]), "maker": m[2].strip(), "name": m[3].strip()})
+    q = query.lower().replace("-", "").split()
+    hits = [x for x in _MODELS if all(w in (x["maker"] + " " + x["name"]).lower().replace("-", "") for w in q)]
+    return hits[:25]

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from hamlet.config import ConfigError, parse_config
@@ -198,3 +200,80 @@ def test_parse_asound_cards():
 """
     assert parse_asound(t) == [{"device": "plughw:CARD=AllInOneCable,DEV=0", "label": "All-In-One-Cable"},
                                {"device": "plughw:CARD=CODEC,DEV=0", "label": "USB Audio CODEC"}]
+
+
+STARTER = (Path(__file__).parents[1] / "src/hamlet/examples/starter.toml").read_text()
+
+
+def test_wizard_station_and_add_channels():
+    e = {"station": {"call": "w4erj", "grid": "EM93cs", "sysop": "Rich", "listen_only": True},
+         "add": [{"kind": "aprs", "name": "APRS 144.390", "freq": "144.390", "call": "W4ERJ-10",
+                  "audio": "plughw:CARD=AllInOneCable,DEV=0", "ptt": "CM108", "path": ["WIDE2-1"]},
+                 {"kind": "hf", "name": "HF packet", "freq": "14.105 LSB", "call": "W4ERJ-7",
+                  "audio": "plughw:CARD=CODEC,DEV=0", "ptt": "RIG 2 localhost:4532"}],
+         "rig": {"name": "FT-991A", "channel": "hf", "model": 1035, "device": "/dev/ttyUSB0", "baud": 38400,
+                 "max_watts": 100, "presets": []}}
+    cfg = parse_config(apply_edit(STARTER, e))
+    assert cfg.call == "W4ERJ" and cfg.grid == "EM93cs" and cfg.sysop == "Rich"
+    a, h = cfg.channels
+    assert (a.key, a.kind, a.port, a.modem, a.path) == ("aprs", "aprs", 0, 1200, ["WIDE2-1"])
+    assert (h.key, h.kind, h.port, h.modem) == ("hf", "packet", 2, 300)
+    assert cfg.rig["channel"] == "hf" and cfg.rig["model"] == 1035
+    assert a.status == "" and h.beacon_every == 0  # quiet by default: no beacons until the sysop writes one
+
+
+def test_add_and_remove_channels_keep_ports_even_and_unique():
+    text = TOML.format(dw="/x")
+    e = edit_of(text)
+    e["add"] = [{"kind": "vhf", "name": "Packet 145.010", "freq": "145.010", "call": "W4ERJ-7",
+                 "audio": "plughw:CARD=Two,DEV=0", "ptt": "CM108"}]
+    cfg = parse_config(apply_edit(text, e))
+    new = cfg.channels[-1]
+    assert (new.key, new.port, new.modem) == ("vhf", 4, 1200)
+    e = edit_of(text)
+    e["remove"] = ["aprs"]
+    cfg = parse_config(apply_edit(text, e))
+    assert [c.key for c in cfg.channels] == ["net105"]
+
+
+def test_wizard_refuses_transmit_as_n0call_and_removing_rig_channel():
+    with pytest.raises(ConfigError, match="callsign"):
+        apply_edit(STARTER, {"station": {"listen_only": False}})
+    e = edit_of(TOML.format(dw="/x"))
+    e["remove"] = ["net105"]
+    with pytest.raises(ConfigError, match="radio control"):
+        apply_edit(TOML.format(dw="/x"), e)
+
+
+def test_hamlib_model_search():
+    import hamlet.radios as r
+    r._MODELS = None
+    out = """ Rig #  Mfg                    Model                   Version         Status      Macro
+     1  Hamlib                 Dummy                   20240709.0      Stable      RIG_MODEL_DUMMY
+  1035  Yaesu                  FT-991                  20241118.18     Stable      RIG_MODEL_FT991
+  1036  Yaesu                  FT-891                  20231104.13     Stable      RIG_MODEL_FT891
+  2028  Kenwood                TS-590S                 20240119.11     Stable      RIG_MODEL_TS590S
+"""
+    hits = r.hamlib_models("ft991", sysrun=lambda: out)
+    assert hits == [{"model": 1035, "maker": "Yaesu", "name": "FT-991"}]
+    assert [h["model"] for h in r.hamlib_models("yaesu")] == [1035, 1036]
+    r._MODELS = None
+
+
+async def test_apply_with_no_radios_stops_direwolf(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    toml = tmp_path / "hamlet.toml"
+    toml.write_text(STARTER)
+    sysops = FakeSys()
+    res = await Applier(parse_config(STARTER, toml), sysops, unit_dir=tmp_path / "u", settle_s=0).apply(
+        {"station": {"call": "W4ERJ", "grid": "EM93"}})
+    assert res["ok"] and parse_config(toml.read_text()).call == "W4ERJ"
+    assert sysops.cmds == ["systemctl --user stop direwolf"]
+    assert not (tmp_path / "direwolf.conf").exists()
+
+
+def test_refuses_leftover_n0call_radio_once_station_has_a_callsign():
+    e = {"station": {"call": "W4TST"},
+         "add": [{"kind": "aprs", "name": "APRS", "freq": "144.390", "call": "N0CALL-10", "audio": "plughw:1,0"}]}
+    with pytest.raises(ConfigError, match="N0CALL-10"):
+        apply_edit(STARTER, e)

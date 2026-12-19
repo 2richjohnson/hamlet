@@ -95,3 +95,21 @@ def set_table_fields(text: str, table: str, fields: dict) -> str:
     end = next((j for j in range(start + 1, len(lines)) if BLOCK_START.match(lines[j])), len(lines))
     _replace_in_block(lines, start, end, fields)
     return "".join(lines)
+
+
+def remove_channel(text: str, key: str) -> str:
+    lines = text.splitlines(keepends=True)
+    key_re = re.compile(r'\s*key\s*=\s*"' + re.escape(key) + r'"')
+    for i, ln in enumerate(lines):
+        if ln.strip() != "[[channel]]":
+            continue
+        end = next((j for j in range(i + 1, len(lines)) if BLOCK_START.match(lines[j])), len(lines))
+        if any(key_re.match(lines[j]) for j in range(i, end)):
+            del lines[i:end]
+            return "".join(lines)
+    raise KeyError(key)
+
+
+def append_channel(text: str, fields: dict) -> str:
+    block = "\n[[channel]]\n" + "".join(f"{k} = {_toml_value(v)}\n" for k, v in fields.items())
+    return text.rstrip("\n") + "\n" + block

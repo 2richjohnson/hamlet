@@ -4,6 +4,7 @@
     hamlet run  [--data DIR] [--sim]  start the station and the sysop console
     hamlet --sim                      shortcut: run in simulator mode (no radio needed)
     hamlet direwolf-conf              print a direwolf.conf matching hamlet.toml
+    hamlet setup [--dry-run]          Linux: config + background services, then finish in the browser
 """
 from __future__ import annotations
 
@@ -90,12 +91,18 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--sim", action="store_true")
     p.add_argument("--host")
     p.add_argument("--port", type=int)
+    p = sub.add_parser("setup", help="set this machine up as a station (Linux: user services), then use the browser")
+    p.add_argument("--data", type=Path, default=None)
+    p.add_argument("--dry-run", action="store_true", help="show what would be written, change nothing")
     p = sub.add_parser("direwolf-conf", help="print a direwolf.conf for this station")
     p.add_argument("--data", type=Path, default=None)
     a = ap.parse_args(argv)
     data = (a.data or default_data()).expanduser()
     if a.cmd == "init":
         cmd_init(data, a.force)
+    elif a.cmd == "setup":
+        from .setupcmd import Setup
+        Setup(data, dry_run=a.dry_run).run()
     elif a.cmd == "direwolf-conf":
         from .config import load_config
         from .direwolf import direwolf_conf

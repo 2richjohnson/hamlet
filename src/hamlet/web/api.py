@@ -335,6 +335,11 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         from ..radios import radios_view
         return {**radios_view(h.cfg), "devices": detect_devices()}
 
+    @app.get("/api/radios/models", dependencies=A)
+    def radios_models(q: str = ""):
+        from ..radios import hamlib_models
+        return {"models": hamlib_models(q) if len(q) >= 2 else []}
+
     @app.post("/api/radios/apply", dependencies=A)
     async def radios_apply(edit: dict):
         from ..radios import Applier

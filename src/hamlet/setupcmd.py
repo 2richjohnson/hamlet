@@ -1,0 +1,165 @@
+"""`hamlet setup`: turn a fresh Linux install into a running station.
+
+    sudo apt install direwolf libhamlib-utils pipx
+    pipx install hamlet-radio
+    hamlet setup            # then finish in the browser
+
+Writes a starter hamlet.toml (receive-only, N0CALL) if there isn't one, user systemd services for HAMLET
+and Direwolf, starts HAMLET, and prints anything that needs sudo (it never runs sudo itself).
+"""
+from __future__ import annotations
+
+import getpass
+import grp
+import os
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+from .config import load_config
+from .config_edit import set_table_fields
+from .direwolf import direwolf_conf
+
+EXAMPLES = Path(__file__).parent / "examples"
+
+
+class SystemOps:
+    def run(self, *cmd: str) -> tuple[int, str]:
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+            return p.returncode, (p.stdout + p.stderr).strip()
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return 127, str(e)
+
+    def which(self, name: str) -> str | None:
+        return shutil.which(name) or (f"/usr/bin/{name}" if Path(f"/usr/bin/{name}").exists() else None)
+
+
+def hamlet_service(hamlet_bin: str, data: Path) -> str:
+    return f"""[Unit]
+Description=HAMLET station + console
+After=direwolf.service network-online.target
+
+[Service]
+ExecStart={hamlet_bin} run --data {data}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+"""
+
+
+def direwolf_service(direwolf_bin: str, conf: str) -> str:
+    return f"""[Unit]
+Description=Direwolf TNC (HAMLET)
+After=sound.target rigctld.service
+Wants=rigctld.service
+
+[Service]
+ExecStartPre=/bin/mkdir -p %h/direwolf-logs
+ExecStart={direwolf_bin} -t 0 -c {conf} -l %h/direwolf-logs
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+"""
+
+
+def lan_ip() -> str:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("192.0.2.1", 9))  # no packet is sent; just picks the outgoing interface
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "localhost"
+
+
+class Setup:
+    def __init__(self, data: Path, unit_dir: Path | None = None, hamlet_bin: str | None = None, sysops=None,
+                 groups: set[str] | None = None, dry_run: bool = False, out=print):
+        self.data, self.dry_run, self.out = Path(data), dry_run, out
+        self.unit_dir = unit_dir or Path.home() / ".config/systemd/user"
+        self.sys = sysops or SystemOps()
+        self.hamlet_bin = hamlet_bin or self.sys.which("hamlet") or os.path.abspath(sys.argv[0])
+        self.groups = groups if groups is not None else {grp.getgrgid(g).gr_name for g in os.getgroups()}
+        self.todo: list[str] = []
+
+    def _write(self, path: Path, text: str) -> None:
+        if path.exists() and path.read_text() == text:
+            self.out(f"  unchanged  {path}")
+            return
+        self.out(f"  {'would write' if self.dry_run else 'wrote'}  {path}")
+        if self.dry_run:
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            shutil.copyfile(path, path.with_name(path.name + ".bak"))
+        path.write_text(text)
+
+    def run(self) -> str:
+        user = getpass.getuser()
+        self.out("HAMLET setup\n")
+        # 1. prerequisites
+        dw = self.sys.which("direwolf")
+        if not dw:
+            self.todo.append("Install Direwolf (and Hamlib for radio control):\n    sudo apt install direwolf libhamlib-utils")
+        if not self.sys.which("rigctld"):
+            self.out("  note: rigctld (Hamlib) not found; only needed for CAT radio control: sudo apt install libhamlib-utils")
+        missing = {"audio", "dialout"} - self.groups
+        if missing:
+            self.todo.append(f"Let your user reach sound cards and serial ports, then log out and back in:\n"
+                             f"    sudo usermod -aG {','.join(sorted(missing | {'plugdev'}))} {user}")
+        rc, _ = self.sys.run("systemctl", "--user", "show-environment")
+        if rc != 0:
+            self.todo.append("No systemd user session found. Run HAMLET by hand instead: hamlet run")
+        # 2. config
+        toml = self.data / "hamlet.toml"
+        if toml.exists():
+            text = toml.read_text()
+            cfg = load_config(toml)
+            if cfg.system.get("manage") != "systemd-user":
+                self._write(toml, set_table_fields(text, "system", {"manage": "systemd-user",
+                                                                    "direwolf_conf": "~/direwolf.conf"}))
+        else:
+            self._write(toml, (EXAMPLES / "starter.toml").read_text())
+        site = self.data / "site.txt"
+        if not site.exists():
+            self._write(site, (EXAMPLES / "site.txt").read_text())
+        cfg = load_config(toml) if toml.exists() else None
+        conf = (cfg.system.get("direwolf_conf") if cfg else None) or "~/direwolf.conf"
+        has_radios = bool(cfg and any(c.kind != "js8" for c in cfg.channels))
+        if has_radios:
+            self._write(Path(conf).expanduser(), direwolf_conf(cfg))
+        # 3. services
+        self._write(self.unit_dir / "hamlet.service", hamlet_service(self.hamlet_bin, self.data))
+        self._write(self.unit_dir / "direwolf.service",
+                    direwolf_service(dw or "/usr/bin/direwolf", str(Path(conf).expanduser())))
+        if not self.dry_run and rc == 0:
+            self.sys.run("systemctl", "--user", "daemon-reload")
+            if has_radios and dw:
+                self.sys.run("systemctl", "--user", "enable", "--now", "direwolf")
+            else:
+                self.sys.run("systemctl", "--user", "enable", "direwolf")  # starts with the first radio you add
+            self.sys.run("systemctl", "--user", "enable", "--now", "hamlet")
+            self.sys.run("systemctl", "--user", "restart", "hamlet")
+        _, linger = self.sys.run("loginctl", "show-user", user, "-p", "Linger")
+        if "Linger=yes" not in linger:
+            self.todo.append(f"Keep the station running when you're not logged in (and after a reboot):\n"
+                             f"    sudo loginctl enable-linger {user}")
+        # 4. report
+        port = cfg.web_port if cfg else 8090
+        lines = ["", f"Console: http://{lan_ip()}:{port}   (open it from any phone or PC on your network)"]
+        if not has_radios:
+            lines.append("Finish in the browser: callsign, then Radios -> add your radio(s).")
+        if self.todo:
+            lines += ["", "Still to do (these need sudo, so HAMLET leaves them to you):"]
+            lines += [f"  {i}. {t}" for i, t in enumerate(self.todo, 1)]
+        report = "\n".join(lines)
+        self.out(report)
+        return report

@@ -38,16 +38,24 @@ python3 -m venv .venv && .venv/bin/pip install -e .
 
 The **Simulator** tab plays the other hams: send APRS messages, connect as a packet station, page the sysop for a chat.
 
-## Put it on the air
+## Put it on the air (Raspberry Pi OS, Debian, Ubuntu)
 
 ```bash
-sudo apt install direwolf
-hamlet init                      # writes ~/.local/share/hamlet/{hamlet.toml,site.txt}
-nano ~/.local/share/hamlet/hamlet.toml      # your callsign, channels, sound cards
-hamlet direwolf-conf > ~/direwolf.conf      # matching Direwolf config
-direwolf -c ~/direwolf.conf &               # then:
-hamlet run
+sudo apt install direwolf libhamlib-utils pipx
+pipx install hamlet-radio        # the package is hamlet-radio; the command is `hamlet`
+hamlet setup                     # config + background services; prints anything that needs sudo
 ```
+
+Then open the address it prints (e.g. `http://192.168.1.50:8090`) from any phone or PC on your network.
+A first-run banner walks you through it: your callsign and grid, then **Radios -> Add a radio**
+(pick the sound card and push-to-talk from what's plugged in), and optional **radio control** for an
+HF rig (search your model by name). New stations start **receive-only**; tick *Transmit enabled* once
+audio and PTT are working. `hamlet setup --dry-run` shows what it would do without changing anything.
+
+Until the first PyPI release, install from GitHub instead:
+`pipx install git+https://github.com/2richjohnson/hamlet`
+
+Windows: not yet (planned: an installer that bundles Direwolf and Hamlib).
 
 What it does today:
 

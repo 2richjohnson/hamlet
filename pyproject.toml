@@ -3,18 +3,30 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hamlet"
-version = "0.0.1"
+name = "hamlet-radio"
+version = "0.1.0"
 description = "HAMLET: every station is a hamlet. Any-mode amateur radio microsite + messaging (reference implementation)."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Rich Johnson, W4ERJ" }]
+keywords = ["amateur radio", "ham radio", "aprs", "packet", "ax25", "direwolf", "js8call", "bbs"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Communications :: Ham Radio",
+  "Framework :: FastAPI",
+]
+
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.110",
   "uvicorn>=0.27",
   "pyserial>=3.5",
 ]
+
+[project.urls]
+Homepage = "https://github.com/2richjohnson/hamlet"
+Issues = "https://github.com/2richjohnson/hamlet/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27"]

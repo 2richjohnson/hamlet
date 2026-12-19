@@ -1,0 +1,25 @@
+# hamlet.toml: your station. Created by `hamlet setup`; finish setting up in the browser console
+# (Radios tab), or edit by hand. Everything here can be changed later.
+
+[station]
+call = "N0CALL"          # your callsign (no SSID): set it in the console's first-run setup
+grid = ""                # Maidenhead grid, e.g. EM93
+sysop = ""               # your first name, shown when you accept a chat
+site = "site.txt"        # your microsite pages
+listen_only = true       # start receive-only; turn transmit on once your radios are set up and tested
+
+[tnc]                     # Direwolf (or any KISS/AGW TNC)
+host = "127.0.0.1"
+kiss_port = 8001
+agw_port = 8000
+
+[system]
+manage = "systemd-user"  # HAMLET writes direwolf.conf / the rigctld service and restarts them when you Apply
+direwolf_conf = "~/direwolf.conf"
+
+[web]                     # the sysop console
+host = "0.0.0.0"         # 0.0.0.0 = reachable from your LAN; 127.0.0.1 = this machine only
+port = 8090
+password = ""            # set one before exposing beyond your own LAN
+
+# Radios/channels are added from the console (Radios tab). One [[channel]] per radio.

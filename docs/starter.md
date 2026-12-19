@@ -104,7 +104,7 @@ Sources: [Bruninga, ALT-input channel](http://wa8lmf.net/bruninga/aprs/altchanne
 
 | Platform | Steps |
 |---|---|
-| **Raspberry Pi / Linux** | `sudo apt install direwolf pipx` (Direwolf only if no D74/Mobilinkd) → `pipx install hamlet` → `hamlet` → open `http://<pi>:8090` → wizard |
+| **Raspberry Pi / Linux** | `sudo apt install direwolf pipx` (Direwolf only if no D74/Mobilinkd) → `pipx install hamlet-radio` → `hamlet setup` → open `http://<pi>:8090` → wizard |
 | **Windows / macOS** | Same via `pipx`, or a downloadable single-file build later (PyInstaller). Direwolf has Windows builds |
 | **Try without a radio** | `hamlet --sim` |
 
