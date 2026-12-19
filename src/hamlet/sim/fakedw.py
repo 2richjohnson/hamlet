@@ -90,9 +90,10 @@ class FakeDirewolf:
         if m and not m.is_ack and not m.is_rej and m.msgid and self.auto_ack:
             self._later(self.ack_delay, self.rx_raw, port, m.to, "APRS", aprs.build_ack(f.src, m.msgid))
 
-    async def rx_raw(self, port: int, src: str, dst: str, info: bytes, path: list[str] | None = None) -> None:
+    async def rx_raw(self, port: int, src: str, dst: str, info: bytes, path: list[str] | None = None,
+                     pid: int | None = 0xF0, control: int = 0x03) -> None:
         """A simulated station is heard on the air (delivered to every KISS client)."""
-        frame = kiss_wrap(encode(Frame(src=src, dst=dst, path=path or [], info=info)), port)
+        frame = kiss_wrap(encode(Frame(src=src, dst=dst, path=path or [], info=info, pid=pid, control=control)), port)
         self._emit(kind="rx", port=port, src=src, dst=dst, info=info.decode("ascii", "replace"))
         for w in list(self._kiss_clients):
             w.write(frame)

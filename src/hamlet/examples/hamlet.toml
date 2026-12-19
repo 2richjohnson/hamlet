@@ -4,6 +4,8 @@
 [station]
 call = "N0CALL"          # your callsign (no SSID)
 grid = ""                # Maidenhead grid, e.g. EM93
+# lat = 33.83            # optional exact location for the heard map (else the grid centre)
+# lon = -81.80
 sysop = ""               # your first name, shown when you accept a chat
 site = "site.txt"        # your microsite pages
 

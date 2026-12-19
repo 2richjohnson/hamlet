@@ -78,3 +78,14 @@ def test_console_page_served(tmp_path):
     h, c = client(tmp_path)
     r = c.get("/")
     assert r.status_code == 200 and "HAMLET" in r.text
+
+
+def test_map_endpoint_and_manual_location(tmp_path):
+    from hamlet.ax25 import Frame
+    h, c = client(tmp_path)
+    h.heard.observe("aprs", "aprs", Frame("K4ABC", "APRS", [], b">hi"))
+    m = c.get("/api/map?hours=6").json()
+    assert m["home"]["call"] == "W4ERJ" and m["stations"][0]["lat"] is None
+    assert c.post("/api/map/location", json={"call": "K4ABC", "where": "EM93"}).status_code == 200
+    assert c.get("/api/map").json()["stations"][0]["pos_source"] == "manual"
+    assert c.post("/api/map/location", json={"call": "K4ABC", "where": "nowhere"}).status_code == 400

@@ -34,6 +34,11 @@ class ConnectReq(BaseModel):
     call: str
 
 
+class LocReq(BaseModel):
+    call: str
+    where: str  # "EM93ab" or "33.83,-81.80"
+
+
 class SimAprs(BaseModel):
     frm: str
     text: str
@@ -66,12 +71,18 @@ def _token(h: Hamlet) -> str:
 def create_app(h: Hamlet, dw=None, start_station: bool = False) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(app):
+        scen = None
         if dw is not None:
             await dw.start()
             dw.listeners.append(lambda ev: h.bus.publish("sim", **ev))
         if start_station:
             await h.station.start()
+            if dw is not None:
+                from ..sim.scenery import run_scenery
+                scen = asyncio.create_task(run_scenery(dw, h.cfg))
         yield
+        if scen:
+            scen.cancel()
         if start_station:
             await h.station.stop()
         if dw is not None:
@@ -108,6 +119,32 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False) -> FastAPI:
             "events": list(h.bus.history)[-300:],
             "sim": dw is not None,
         }
+
+    @app.get("/api/map", dependencies=A)
+    def heard_map(hours: float = 6):
+        snap = h.heard.snapshot(hours)
+        snap["home"] = dict(snap["home"] or {}, call=h.cfg.call) if snap["home"] else None
+        snap["channels"] = [{"key": c.key, "name": c.name, "band": c.band, "freq": c.freq, "call": c.call}
+                            for c in h.cfg.channels]
+        return snap
+
+    @app.post("/api/map/location", dependencies=A)
+    def set_location(req: LocReq):
+        from ..aprs_pos import find_grid, grid_to_latlon
+        w = req.where.strip()
+        try:
+            if "," in w:
+                lat, lon = (float(x) for x in w.split(","))
+            elif find_grid(w.upper()[:4] + w[4:].lower()):
+                lat, lon = grid_to_latlon(w)
+            else:
+                raise ValueError
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "give a grid (EM93ab) or lat,lon")
+        h.heard.set_location(req.call, lat, lon)
+        return {"ok": True, "lat": lat, "lon": lon}
 
     @app.get("/api/site", dependencies=A)
     def get_site():

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HAMLET console</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <style>
 :root{
   --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
@@ -70,6 +72,15 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .bubble.out{background:#3a2f15;margin-left:auto}
 .bubble.sys{background:none;color:var(--muted);font-size:12px;text-align:center;max-width:100%}
 .chatbox{display:flex;flex-direction:column;min-height:200px;max-height:50vh;overflow:auto;background:#0a131c;border:1px solid var(--line);border-radius:10px;padding:8px}
+#map{height:68vh;min-height:380px;border-radius:12px;border:1px solid var(--line);background:#0a131c}
+.mk{display:flex;align-items:center;justify-content:center;border-radius:50%;font:700 10px/1 system-ui;color:#0b1520;border:2px solid #0b1520;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.mk.old{opacity:.4}
+.mk.approx{border-style:dashed}
+.mk.home{background:var(--amber);font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:5px;margin:2px 10px 2px 0;font-size:12.5px}
+.legend i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.leaflet-popup-content{font:13px/1.4 system-ui}
+.leaflet-popup-content .mono{font-family:var(--mono)}
 .toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid var(--amber);padding:10px 14px;border-radius:10px;max-width:360px;z-index:9;display:none}
 </style>
 </head>
@@ -85,6 +96,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 </header>
 <nav id="nav">
   <button data-t="dash" class="on">Dashboard</button>
+  <button data-t="map">Heard map</button>
   <button data-t="mon">Monitor</button>
   <button data-t="msg">Messages<span class="badge" id="bmsg" style="display:none"></span></button>
   <button data-t="chat">Chat<span class="badge" id="bchat" style="display:none"></span></button>
@@ -107,6 +119,22 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <div class="card"><h3>Recently heard</h3><table><thead><tr><th>Call</th><th>Channel</th><th>When</th></tr></thead><tbody id="heard"></tbody></table></div>
     <div class="card"><h3>Activity</h3><div class="feed" id="activity" style="max-height:360px"></div></div>
   </div>
+</section>
+
+<section id="map-tab">
+  <div class="row" style="margin-bottom:10px">
+    <select id="mhours"><option value="1">last 1 h</option><option value="6" selected>last 6 h</option><option value="24">last 24 h</option><option value="168">last 7 days</option></select>
+    <span id="mchans" class="row"></span>
+    <label class="small"><input type="checkbox" id="mdirect"> direct only</label>
+    <label class="small"><input type="checkbox" id="mlinks" checked> links</label>
+    <button class="btn" id="mlocal">Local</button><button class="btn" id="mall">All</button>
+    <span class="muted small" id="mcount"></span>
+  </div>
+  <div id="map"></div>
+  <div class="legend" id="mlegend" style="margin:8px 0"></div>
+  <div class="small muted">Solid line = heard <b>direct</b>. Dashed = heard <b>via</b> a digipeater. Dotted = known only from a node's routing table. Faded = not heard recently. Dashed ring = approximate position (same callsign, other SSID).</div>
+  <div class="card" style="margin-top:14px"><h3>Heard but not placed</h3>
+    <table><thead><tr><th>Call</th><th>Type</th><th>Channel</th><th>Direct / via</th><th>Last</th><th>Set location</th></tr></thead><tbody id="munplaced"></tbody></table></div>
 </section>
 
 <section id="mon">
@@ -224,8 +252,9 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.displa
 // --- tabs
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
-  document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === b.dataset.t));
+  document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === b.dataset.t || s.id === b.dataset.t + "-tab"));
   if (b.dataset.t === "site" && !$("#sitetext").value) loadSite();
+  if (b.dataset.t === "map") showMap();
 });
 
 // --- state
@@ -409,10 +438,95 @@ $("#spline").onkeydown = async e => {
   $("#spline").value = ""; setTimeout(simScreen, 300);
 };
 
+
+// --- heard map
+const TYPES = {
+  hamlet:["#f2a93b","H","HAMLET"], winlink:["#b58cff","W","Winlink RMS"], bbs:["#ff7eb6","B","BBS"],
+  net105:["#ff9e57","105","Net 105"], node:["#45c4b0","N","Packet node"], digi:["#6cb6ff","D","Digipeater"],
+  igate:["#8fb8de","I","iGate"], wx:["#7ee0ff","WX","Weather"], mobile:["#9be89b","M","Mobile"],
+  station:["#d0d7de","S","APRS station"], packet:["#c9b37e","P","Packet user"]};
+const BANDC = {aprs:"#f2a93b", packet:"#45c4b0", hf:"#ff9e57"};
+let LMAP = null, mLayer = null, mData = null, mFitted = false, mChanOn = {};
+function showMap() {
+  if (!window.L) { $("#map").innerHTML = "<p style='padding:20px'>The map library loads from the internet (unpkg.com). This device seems offline; the table below still works.</p>"; loadMap(); return; }
+  if (!LMAP) {
+    LMAP = L.map("map", {worldCopyJump:true});
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:18, attribution:"&copy; OpenStreetMap"}).addTo(LMAP);
+    mLayer = L.layerGroup().addTo(LMAP);
+    LMAP.setView([33.8, -81.8], 9);
+    $("#mlegend").innerHTML = Object.entries(TYPES).map(([k,[c,,n]]) => `<span><i style="background:${c}"></i>${n}</span>`).join("");
+  }
+  setTimeout(() => LMAP.invalidateSize(), 50);
+  loadMap();
+}
+async function loadMap() {
+  mData = await api("/api/map?hours=" + $("#mhours").value);
+  if (!$("#mchans").children.length) {
+    $("#mchans").innerHTML = mData.channels.map(c => `<label class="small"><input type="checkbox" data-ch="${c.key}" checked> <span style="color:${BANDC[c.band]}">${esc(c.name)}</span></label>`).join("");
+    $("#mchans").querySelectorAll("input").forEach(i => i.onchange = drawMap);
+  }
+  drawMap();
+}
+function chOn(s) {
+  const on = new Set([...$("#mchans").querySelectorAll("input:checked")].map(i => i.dataset.ch));
+  const chans = Object.keys(s.channels);
+  return chans.length === 0 ? true : chans.some(c => on.has(c));
+}
+function bandOf(s) { const c = Object.values(s.channels).sort((a,b) => b.last - a.last)[0]; return c ? c.band : "packet"; }
+function popup(s) {
+  const ch = Object.entries(s.channels).map(([k,c]) => `${esc(k)}: ${c.direct ? "direct" : "via " + esc(c.via || "?")}, ${ago(c.last)} (${c.count}×)`).join("<br>");
+  return `<b class="mono">${esc(s.call)}</b>${s.alias ? " · " + esc(s.alias) : ""}<br>${TYPES[s.type][2]}${s.live ? " · <b class='ok'>live</b>" : ""}<br>${ch || (s.via ? "known via " + esc(s.via) + " node table" : "")}`
+    + (s.comment ? `<br><i>${esc(s.comment)}</i>` : "") + (s.neighbours.length ? `<br>Routes to: ${s.neighbours.map(esc).join(", ")}` : "")
+    + `<br><span class="muted">position: ${esc(s.pos_source || "unknown")}${s.grid ? " (" + esc(s.grid) + ")" : ""}</span>`
+    + ` <a href="#" onclick="sendTo('${esc(s.call)}');return false">message</a>`;
+}
+function sendTo(call) { document.querySelector("nav button[data-t=msg]").click(); $("#mto").value = call; $("#mtext").focus(); }
+function drawMap() {
+  if (!mData) return;
+  const direct = $("#mdirect").checked, links = $("#mlinks").checked;
+  const st = mData.stations.filter(s => chOn(s) && (!direct || s.direct));
+  const pos = {}; st.forEach(s => { if (s.lat != null) pos[s.call] = [s.lat, s.lon]; });
+  const home = mData.home ? [mData.home.lat, mData.home.lon] : null;
+  $("#mcount").textContent = `${st.length} stations · ${st.filter(s => s.live).length} live · ${st.filter(s => s.direct).length} direct`;
+  $("#munplaced").innerHTML = st.filter(s => s.lat == null).map(s => `<tr><td class="mono">${esc(s.call)}</td><td>${TYPES[s.type][2]}${s.alias ? " · " + esc(s.alias) : ""}</td><td>${Object.keys(s.channels).map(esc).join(", ") || "node table"}</td><td>${s.direct ? "direct" : "via " + esc(s.via || "?")}</td><td class="muted small">${ago(s.last)}</td><td><input type="text" placeholder="EM93ab or lat,lon" style="width:140px" onkeydown="if(event.key==='Enter')setLoc('${esc(s.call)}',this.value)"></td></tr>`).join("")
+    || `<tr><td colspan=6 class="muted small">Everything heard has a position.</td></tr>`;
+  if (!LMAP) return;
+  mLayer.clearLayers();
+  if (home) L.marker(home, {icon:L.divIcon({className:"", html:`<div class="mk home" style="width:26px;height:26px">★</div>`, iconSize:[26,26]})}).bindTooltip(mData.home.call + " (this hamlet)").addTo(mLayer);
+  if (links) st.forEach(s => {
+    if (!pos[s.call]) return;
+    const color = BANDC[bandOf(s)];
+    if (s.direct && home) L.polyline([home, pos[s.call]], {color, weight:2, opacity:s.live ? .8 : .3}).addTo(mLayer);
+    else if (s.via && pos[s.via]) {
+      const nodeTable = !Object.keys(s.channels).length;
+      L.polyline([pos[s.via], pos[s.call]], {color, weight:1.5, opacity:s.live || nodeTable ? .7 : .3, dashArray: nodeTable ? "2 6" : "6 6"}).addTo(mLayer);
+    }
+  });
+  st.forEach(s => {
+    if (!pos[s.call]) return;
+    const [c, letter] = TYPES[s.type], sz = s.type === "hamlet" || s.type === "node" ? 24 : 20;
+    L.marker(pos[s.call], {icon:L.divIcon({className:"", html:`<div class="mk ${s.live ? "" : "old"} ${s.approx ? "approx" : ""}" style="width:${sz}px;height:${sz}px;background:${c}">${letter}</div>`, iconSize:[sz,sz]})})
+      .bindPopup(popup(s)).bindTooltip(s.call).addTo(mLayer);
+  });
+  if (!mFitted) { fit(false); mFitted = true; }
+}
+function fit(all) {
+  if (!LMAP || !mData) return;
+  const home = mData.home ? [mData.home.lat, mData.home.lon] : null;
+  const pts = mData.stations.filter(s => s.lat != null && (all || bandOf(s) !== "hf")).map(s => [s.lat, s.lon]);
+  if (home) pts.push(home);
+  if (pts.length > 1) LMAP.fitBounds(pts, {padding:[30,30], maxZoom:12}); else if (home) LMAP.setView(home, 10);
+}
+async function setLoc(call, where) { try { await api("/api/map/location", {json:{call, where}}); loadMap(); toast("Location set for " + call); } catch (e) { toast(e.message); } }
+$("#mhours").onchange = loadMap; $("#mdirect").onchange = drawMap; $("#mlinks").onchange = drawMap;
+$("#mlocal").onclick = () => fit(false); $("#mall").onclick = () => fit(true);
+let mapT; function mapSoon() { if (!$("#map-tab").classList.contains("on")) return; clearTimeout(mapT); mapT = setTimeout(loadMap, 2000); }
+
 // --- live events
 function onEvent(e) {
   switch (e.type) {
     case "monitor": addMonitor(e); return;
+    case "heard": mapSoon(); return;
     case "sim": simAir(e); return;
     case "chat": (chats[e.call] = chats[e.call] || []).push({dir:e.dir, text:e.text}); if (e.call === chatWho) renderChat(); else soon(); return;
     case "term": if (e.call === termCall || !termCall) { termCall = e.call; termOut(e.dir === "out" ? "> " + e.text : e.text + (e.text.endsWith("\n") || e.text.endsWith("\r") ? "" : "\n")); $("#tstate").textContent = e.state ? e.state : $("#tstate").textContent; } return;

@@ -1,5 +1,9 @@
 # Network Map & Reporting (draft)
 
+!!! success "Built 2026-12-19: the local heard map"
+    The console's **Heard map** tab does the section below today (APRS positions incl. Mic-E/compressed, NET/ROM `NODES`, beacon text, direct vs via).
+    The W4ERJ.com upload is still a design.
+
 !!! note "Draft, 2026-12-19"
     An **optional** internet view of the HAMLET network, e.g. at W4ERJ.com: a map of hamlets, their frequencies,
     and who is live in each one's delivery area. RF stays the network; the website is a window onto it.
@@ -80,8 +84,8 @@ Every AX.25 frame carries its path. If no digipeater has marked it used (`*`), *
 ### Where to put it on the map (best source wins)
 
 1. APRS position (incl. compressed and Mic-E, which most HTs and mobiles send)
-2. A Maidenhead grid in a beacon (Net 105 beacons include one)
-3. A location the sysop entered for a known node
+2. A location the sysop entered for a known node (grid or lat,lon, from the console)
+3. A Maidenhead grid in a beacon (Net 105 beacons include one)
 4. The same base call's APRS position (e.g. W4XYZ-9 places W4XYZ-7, flagged as approximate)
 5. Otherwise listed in an **"unplaced"** table beside the map
 

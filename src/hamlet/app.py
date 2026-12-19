@@ -7,6 +7,7 @@ from pathlib import Path
 from .bus import Bus
 from .config import Config
 from .engine import Engine
+from .heardmap import HeardMap
 from .site import Site, parse_site
 from .station import Station
 from .store import Store
@@ -20,6 +21,7 @@ class Hamlet:
     engine: Engine
     bus: Bus
     station: Station
+    heard: HeardMap
 
     @property
     def site_path(self) -> Path:
@@ -47,4 +49,6 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
     site_path = site_path if site_path.is_absolute() else data_dir / site_path
     engine = Engine(cfg.call, parse_site(site_path.read_text()), store)
     bus = Bus()
-    return Hamlet(cfg, data_dir, store, engine, bus, Station(cfg, engine, store, bus))
+    heard = HeardMap(store, home=cfg.home())
+    station = Station(cfg, engine, store, bus, heard)
+    return Hamlet(cfg, data_dir, store, engine, bus, station, heard)

@@ -36,6 +36,11 @@ class Channel:
     ptt: str = ""  # Direwolf PTT, e.g. "/dev/ttyACM0 DTR -RTS" or "CM108"
 
     @property
+    def band(self) -> str:
+        """aprs | packet | hf: used by the heard map's live windows and layers."""
+        return "aprs" if self.kind == "aprs" else ("hf" if self.modem == 300 else "packet")
+
+    @property
     def tier(self) -> str:
         return "aprs" if self.kind == "aprs" else "menu"
 
@@ -45,6 +50,8 @@ class Config:
     call: str
     grid: str = ""
     sysop: str = ""
+    lat: float | None = None
+    lon: float | None = None
     tnc_host: str = "127.0.0.1"
     kiss_port: int = 8001
     agw_port: int = 8000
@@ -64,6 +71,14 @@ class Config:
                 return c
         raise KeyError(key)
 
+    def home(self) -> tuple[float, float] | None:
+        if self.lat is not None and self.lon is not None:
+            return float(self.lat), float(self.lon)
+        if len(self.grid) >= 4:
+            from .aprs_pos import grid_to_latlon
+            return grid_to_latlon(self.grid)
+        return None
+
     def by_port(self, port: int) -> Channel | None:
         return next((c for c in self.channels if c.port == port), None)
 
@@ -78,6 +93,7 @@ def parse_config(text: str, path: Path | None = None) -> Config:
         raise ConfigError("[station] call is required")
     cfg = Config(
         call=st["call"].upper(), grid=st.get("grid", ""), sysop=st.get("sysop", ""),
+        lat=st.get("lat"), lon=st.get("lon"),
         tnc_host=tnc.get("host", "127.0.0.1"), kiss_port=int(tnc.get("kiss_port", 8001)),
         agw_port=int(tnc.get("agw_port", 8000)),
         web_host=web.get("host", "0.0.0.0"), web_port=int(web.get("port", 8090)),

@@ -13,6 +13,23 @@ class Frame:
     dst: str
     path: list[str] = field(default_factory=list)
     info: bytes = b""
+    pid: int | None = NO_L3_PID
+    control: int = UI_CONTROL
+
+    @property
+    def is_ui(self) -> bool:
+        return self.control & 0xEF == UI_CONTROL
+
+    @property
+    def direct(self) -> bool:
+        """Heard straight from the source (no digipeater has repeated it)."""
+        return not any(p.endswith("*") for p in self.path)
+
+    @property
+    def heard_from(self) -> str:
+        """The station whose transmission we actually received: the last used digi, else the source."""
+        used = [p for p in self.path if p.endswith("*")]
+        return used[-1].rstrip("*") if used else self.src
 
 
 def _split(call: str) -> tuple[str, int, bool]:
@@ -41,7 +58,7 @@ def encode(f: Frame) -> bytes:
     out = bytearray()
     for i, c in enumerate(calls):
         out += _addr(c, last=(i == len(calls) - 1), cbit=(i == 0))
-    out += bytes([UI_CONTROL, NO_L3_PID]) + f.info
+    out += bytes([f.control]) + (bytes([f.pid]) if f.pid is not None else b"") + f.info
     return bytes(out)
 
 
@@ -68,5 +85,10 @@ def decode(raw: bytes) -> Frame:
             raise ValueError("too many addresses")
     if len(calls) < 2:
         raise ValueError("need source and destination")
-    info = raw[i + 2:] if len(raw) >= i + 2 else b""
-    return Frame(src=calls[1], dst=calls[0], path=calls[2:], info=info)
+    control = raw[i] if len(raw) > i else 0
+    has_pid = (control & 0x01) == 0 or (control & 0xEF) == UI_CONTROL  # I-frames and UI-frames carry a PID
+    if has_pid and len(raw) > i + 1:
+        pid, info = raw[i + 1], raw[i + 2:]
+    else:
+        pid, info = None, b""
+    return Frame(src=calls[1], dst=calls[0], path=calls[2:], info=info, pid=pid, control=control)

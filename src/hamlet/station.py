@@ -57,8 +57,9 @@ def _txt(b: bytes) -> str:
 
 
 class Station:
-    def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus):
+    def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus, heard=None):
         self.cfg, self.engine, self.store, self.bus = cfg, engine, store, bus
+        self.heard = heard
         self.kiss_up = self.agw_up = False
         self._kw: asyncio.StreamWriter | None = None
         self._aw: asyncio.StreamWriter | None = None
@@ -146,7 +147,13 @@ class Station:
         if ch is None or self._mine(f.src):
             return
         self.store.saw(f.src, ch.key)
-        if ch.kind != "aprs":
+        if self.heard is not None:
+            try:
+                self.heard.observe(ch.key, ch.band, f)
+                self.bus.publish("heard", call=f.src, channel=ch.key)
+            except Exception as e:  # never let a weird frame stop the station
+                self.bus.publish("error", text=f"heard map: {e!r} on frame from {f.src}")
+        if ch.kind != "aprs" or not f.is_ui:
             return
         m = aprs.parse_message(f.src, f.info)
         if m and m.to == ch.call:
