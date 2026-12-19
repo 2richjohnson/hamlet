@@ -99,6 +99,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <button data-t="map">Heard map</button>
   <button data-t="mon">Monitor</button>
   <button data-t="msg">Messages<span class="badge" id="bmsg" style="display:none"></span></button>
+  <button data-t="mail">Mail</button>
   <button data-t="chat">Chat<span class="badge" id="bchat" style="display:none"></span></button>
   <button data-t="term">Terminal</button>
   <button data-t="site">Site editor</button>
@@ -164,6 +165,20 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   </div>
   <div class="card"><h3>All messages</h3>
     <table><thead><tr><th>From</th><th>To</th><th>Via</th><th>Message</th><th>When</th><th></th></tr></thead><tbody id="msgs"></tbody></table></div>
+</section>
+
+<section id="mail">
+  <div class="card">
+    <h3>Mail <span class="chip">coming soon</span></h3>
+    <p>Real mail with subjects, threads and folders, carried only over <b>mail links</b>: connected packet sessions and,
+    later, Winlink-style forwarding. Never over APRS (short live notes stay on the Messages tab).</p>
+    <div class="grid" style="margin-top:6px">
+      <div><b>Folders</b><div class="small muted">Inbox · Outbox · Sent · Waiting pickup · Delivered</div></div>
+      <div><b>Routing</b><div class="small muted">To <span class="mono">CALL</span> or <span class="mono">CALL@GRID</span>. Pick a hub from the map, or Auto.</div></div>
+      <div><b>Status</b><div class="small muted">Queued, handed to a hub, delivered, with receipts</div></div>
+      <div><b>Your own mail app</b><div class="small muted">Optional LAN IMAP/SMTP so Thunderbird or a phone mail app works too</div></div>
+    </div>
+  </div>
 </section>
 
 <section id="chat">
