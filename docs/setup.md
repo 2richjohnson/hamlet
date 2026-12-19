@@ -43,6 +43,41 @@ flowchart LR
 
 Presets are plain files, so a club or region can publish its own pack (e.g. "South Carolina packet nodes").
 
+## Already running Direwolf, JS8Call (or DigiPi)? *(draft)*
+
+**Rule: adopt, don't take over.** HAMLET never edits, restarts or replaces software it didn't install unless you say so, and it always keeps a backup.
+
+### 1. Detect
+
+On first run the wizard looks for what's already there:
+
+- Running programs: `direwolf`, `js8call`, `linbpq`, `rigctld`, `flrig`
+- Open ports: AGW **8000**, KISS **8001**, JS8Call API **2442**, rigctld **4532**, flrig **12345**
+- Config files: `~/direwolf.conf`, `/etc/direwolf.conf`, `~/.config/JS8Call.ini`; services that start them; a DigiPi install
+
+### 2. For each one, you choose
+
+| Choice | What HAMLET does | Best for |
+|---|---|---|
+| **Use as-is** (default when found) | Just **connects** to its ports. Shows a checklist of anything missing, e.g. "Direwolf: add `AGWPORT 8000`" or "JS8Call: Settings → Reporting → *Enable TCP Server API*" | Existing, working stations; DigiPi |
+| **Import** | Reads the existing config to **pre-fill** HAMLET's channels: MYCALL, ADEVICE, CHANNEL, MODEM, PTT, call, grid. Nothing retyped | Moving to HAMLET-managed later |
+| **Let HAMLET manage it** | Generates the config, saving the old one as `direwolf.conf.before-hamlet`, and runs it as a service | Fresh installs |
+
+The dashboard labels each component **external** or **managed**, so it's obvious who owns what.
+
+### 3. Coexist with what's already sharing them
+
+- **Direwolf accepts several clients at once.** HAMLET is just one more beside Xastir/YAAC/APRSIS32 (KISS) or Pat (AGW).
+- **Beacons:** if the existing direwolf.conf already has `PBEACON`/`CBEACON`, HAMLET **doesn't add its own** on that channel. It offers to put "HAMLET" into the existing beacon text.
+- **Digipeater / iGate** settings in Direwolf are left alone.
+- **Callsign/SSID clashes:** if something else (Pat, LinBPQ) already listens as `W4ERJ-7` on AGW, the wizard suggests another SSID.
+- **JS8Call in use by you:** fine. HAMLET only answers messages *directed to your call*, and you can watch it happen in the JS8Call window. Being at the radio also counts as attended.
+- **CAT control:** if JS8Call talks to the radio directly, HAMLET can't change bands. Only needed for the Net 105 / JS8 schedule, and the wizard offers the shared `rigctld` setup for that.
+
+### 4. Anywhere on the network
+
+HAMLET connects over TCP, so Direwolf or JS8Call can be on **another machine**: a DigiPi, or a Windows PC running JS8Call. HAMLET then runs on a laptop, a Pi, or the same box. Ports are configurable, and the console picks a free port if 8090 is taken.
+
 ## Install
 
 ```bash
