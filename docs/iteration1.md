@@ -232,3 +232,19 @@ So **distance helps a lot but may not fully cure it** if an amp is ever used. Wi
 | TD-H3 / UV-K6 + AIOC | By hand on the HT | AIOC (`/dev/ttyACM*` DTR/RTS, or CM108) |
 
 CAT (rigctld) becomes necessary later, for: sharing the FT-991A between Net 105 and JS8 on a schedule, SDRplay "listen wide, QSY to answer", showing the radio's frequency on the dashboard, and letting the setup wizard set the radio's menus.
+
+
+## Troubleshooting: TD-H3 / UV-K6 + AIOC receive audio *(from Rich's earlier mobile-station build, May 2026)*
+
+This bites every time, so here is what worked:
+
+1. **The radio's volume knob is the real gain control.** The accessory path gave a max amplitude around 0.063 (far too low to decode).
+   With the AIOC on the speaker/mic pins and the **radio volume turned well up**, it reached ~0.999 max / ~0.6 RMS.
+   Then back the volume off until Direwolf reports **audio level ≈ 50** (it complained at 192).
+2. **AIOC capture gain:** `amixer -c AllInOneCable cset numid=10 22118` and `cset numid=11 22118` (≈90% of 24576);
+   persist with `sudo alsactl store`. (On the Pi now: both at 24576 = 100%.)
+3. **Squelch low/open, battery save off.** Check with `arecord -D plughw:AllInOneCable,0 -f S16_LE -r 48000 -c 1 -V mono /dev/null`.
+4. **Card number moves between reboots** (card 1 ↔ 3). Direwolf truncates long `/dev/snd/by-id/...` names.
+   Fixes: use the ALSA card *name* (`plughw:AllInOneCable,0`, which HAMLET's direwolf-conf now writes), or a udev rule pinning USB 1209:7388 to a fixed ALSA id.
+5. **Kenwood 2-pin:** 3.5 mm = speaker out (RX audio), 2.5 mm = mic in / PTT. Kit-built AIOCs with separate plugs are easy to get backwards.
+6. **AIOC firmware 1.0** (this unit): no adjustable RX gain in firmware; PTT is DTR-only (`PTT /dev/ttyACM0 DTR`).
