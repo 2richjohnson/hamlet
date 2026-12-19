@@ -90,8 +90,10 @@ class Station:
     # ---------------------------------------------------------------- lifecycle
     async def start(self) -> None:
         now = time.time()
-        for ch in self.cfg.channels:  # first beacon after a minute, like Direwolf's delay=1
-            self._next_beacon[ch.key] = now + 60
+        for ch in self.cfg.channels:  # first beacon after a minute, but never sooner than the interval since the last one
+            every = (ch.status_every or ch.beacon_every) * 60
+            last = self._last_beacon(ch.key)
+            self._next_beacon[ch.key] = max(now + 60, last + every) if last and every else now + 60
         coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop()]
         if any(c.kind in ("aprs", "packet") for c in self.cfg.channels):
             coros += [self._kiss_loop(), self._agw_loop(), self._beacon_loop()]
@@ -669,6 +671,10 @@ class Station:
             if ch.beacon and (ch.beacon_every or manual):
                 self._send_ui(ch, "BEACON", ch.beacon.encode("ascii", "replace"), path=[], kind="beacon")
 
+    def _last_beacon(self, key: str) -> float:
+        rows = self.store._q("SELECT MAX(ts) t FROM log WHERE channel=? AND kind='beacon'", (key,))
+        return rows[0]["t"] or 0.0 if rows else 0.0
+
     async def _beacon_loop(self) -> None:
         while True:
             now = time.time()
@@ -676,5 +682,6 @@ class Station:
                 every = ch.status_every or ch.beacon_every
                 if every and not self.cfg.listen_only and now >= self._next_beacon.get(ch.key, now) and self.kiss_up:
                     await self.beacon_now(ch.key)
+                    self.store.log(ch.key, "beacon", "scheduled beacon sent")
                     self._next_beacon[ch.key] = now + every * 60
             await asyncio.sleep(1)

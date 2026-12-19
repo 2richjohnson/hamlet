@@ -234,3 +234,20 @@ async def test_listen_only_station_never_registers_or_transmits(tmp_path):
     finally:
         await h.station.stop()
         await dw.stop()
+
+
+async def test_restart_does_not_beacon_early(tmp_path):
+    import time
+    dw = FakeDirewolf()
+    await dw.start()
+    (tmp_path / "site.txt").write_text(SITE)
+    cfg = load_config_text(CFG.format(kiss=dw.kiss_port, agw=dw.agw_port))
+    h = build(cfg, data_dir=tmp_path)
+    h.store.log("aprs", "beacon", "scheduled beacon sent")  # beaconed just now, before a restart
+    await h.station.start()
+    try:
+        assert h.station._next_beacon["aprs"] >= time.time() + 29 * 60  # status_every = 30
+        assert h.station._next_beacon["pkt"] <= time.time() + 61  # never beaconed: first one after a minute
+    finally:
+        await h.station.stop()
+        await dw.stop()

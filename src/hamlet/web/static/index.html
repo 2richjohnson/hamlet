@@ -200,6 +200,36 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <button class="btn" id="tdisc">Disconnect</button>
     <span class="muted small" id="tstate"></span>
   </div>
+  <div class="row small" style="margin:-4px 0 10px"><span class="muted">Heard nodes &amp; BBSes on this channel:</span><span id="tquick"></span></div>
+  <div class="card" id="tbuttons" style="margin-bottom:10px;padding:10px">
+    <div class="row small" style="margin-bottom:6px"><b>Node</b>
+      <button class="btn" data-cmd="?" title="List the commands this node offers">Help</button>
+      <button class="btn" data-cmd="N" title="Other nodes this node can reach">Nodes</button>
+      <button class="btn" data-cmd="MH" title="Stations this node has heard recently">Heard list</button>
+      <button class="btn" data-cmd="P" title="The node's radio ports">Ports</button>
+      <button class="btn" data-cmd="I" title="About this node">Info</button>
+      <button class="btn" id="tonward" title="Connect from this node to another station">Connect onward…</button>
+      <button class="btn" data-cmd="BBS" title="Enter this node's mailbox, if it has one">Go to BBS</button>
+    </div>
+    <div class="row small"><b>Mailbox (BBS)</b>
+      <button class="btn" data-cmd="LM" title="List messages addressed to you">My mail</button>
+      <button class="btn" data-cmd="L" title="List the newest messages">List all</button>
+      <button class="btn" id="tread" title="Read a message by number">Read #…</button>
+      <button class="btn pri" id="tsendmail" title="Send a personal message through this BBS">Send mail…</button>
+      <button class="btn" id="tkill" title="Delete one of your messages by number">Delete #…</button>
+      <span class="spacer"></span>
+      <button class="btn warn" data-cmd="B" title="Log off politely (then disconnect)">Bye</button>
+    </div>
+    <div id="tmailform" style="display:none;margin-top:10px">
+      <div class="row"><input type="text" id="tm-to" placeholder="To (e.g. VE3QBZ)" style="max-width:160px;text-transform:uppercase">
+        <input type="text" id="tm-at" placeholder="@ BBS (optional)" style="max-width:180px;text-transform:uppercase">
+        <input type="text" id="tm-subj" placeholder="Subject" class="grow"></div>
+      <textarea id="tm-body" rows="4" style="margin-top:6px" placeholder="Message text (plain text; keep it short on HF)"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn pri" id="tm-go">Send</button><button class="btn" id="tm-cancel">Cancel</button>
+        <span class="small muted">Types <span class="mono">SP CALL</span>, the subject, your text and <span class="mono">/EX</span> for you. Works on BPQ, FBB and JNOS mailboxes.</span></div>
+    </div>
+    <div class="small muted" style="margin-top:6px">Buttons just type the standard command for you; the reply appears in the screen below. Hover for what each does.</div>
+  </div>
   <div class="screen" id="tscreen"></div>
   <div class="row" style="margin-top:8px"><input type="text" id="tline" class="grow mono" placeholder="Type a line, Enter to send"></div>
 </section>
@@ -279,6 +309,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === b.dataset.t || s.id === b.dataset.t + "-tab"));
   if (b.dataset.t === "site" && !$("#sitetext").value) loadSite();
   if (b.dataset.t === "map") showMap();
+  if (b.dataset.t === "term") termQuick();
 });
 
 // --- state
@@ -426,6 +457,34 @@ $("#tconn").onclick = async () => {
   try { await api("/api/term/connect", {json:{port:+$("#tport").value, call:termCall}}); } catch (e) { toast(e.message); }
 };
 $("#tdisc").onclick = () => termCall && api(`/api/term/${termCall}/close`, {method:"POST"});
+async function tsend(text) {
+  if (!termCall) { toast("Connect to a node or BBS first"); return false; }
+  try { await api(`/api/term/${termCall}`, {json:{text}}); return true; } catch (e) { toast(e.message); return false; }
+}
+document.querySelectorAll("#tbuttons [data-cmd]").forEach(b => b.onclick = () => tsend(b.dataset.cmd));
+$("#tonward").onclick = () => { const c = prompt("Connect onward to which call or node alias?"); if (c) tsend("C " + c.trim().toUpperCase()); };
+$("#tread").onclick = () => { const n = prompt("Read message number:"); if (n) tsend("R " + n.trim()); };
+$("#tkill").onclick = () => { const n = prompt("Delete (kill) message number:"); if (n && confirm("Delete message " + n + "?")) tsend("K " + n.trim()); };
+$("#tsendmail").onclick = () => { $("#tmailform").style.display = ""; $("#tm-to").focus(); };
+$("#tm-cancel").onclick = () => { $("#tmailform").style.display = "none"; };
+$("#tm-go").onclick = async () => {
+  const to = $("#tm-to").value.trim().toUpperCase(), at = $("#tm-at").value.trim().toUpperCase();
+  const subj = $("#tm-subj").value.trim(), body = $("#tm-body").value.trim();
+  if (!to || !subj || !body) { toast("To, subject and text are all needed"); return; }
+  const lines = [`SP ${to}${at ? " @ " + at : ""}`, subj, ...body.split(/\r?\n/), "/EX"];
+  for (const l of lines) { if (!(await tsend(l))) return; await new Promise(r => setTimeout(r, 300)); }
+  toast("Mail handed to the BBS. Watch the screen for its confirmation."); $("#tmailform").style.display = "none";
+  $("#tm-subj").value = ""; $("#tm-body").value = "";
+};
+async function termQuick() {
+  try {
+    const port = +$("#tport").value, ch = (S.channels.find(c => c.port === port) || {}).key;
+    const m = await api("/api/map?hours=168");
+    const list = m.stations.filter(s => ["node","bbs","winlink","net105","hamlet"].includes(s.type) && s.channels[ch]);
+    $("#tquick").innerHTML = list.length ? list.map(s => `<button class="btn" style="padding:3px 8px" onclick="$('#tcall').value='${esc(s.call)}'">${esc(s.call)}${s.alias ? " (" + esc(s.alias) + ")" : ""}</button>`).join(" ") : " none heard yet";
+  } catch (e) {}
+}
+$("#tport").onchange = termQuick;
 $("#tline").onkeydown = async e => {
   if (e.key !== "Enter" || !termCall) return;
   try { await api(`/api/term/${termCall}`, {json:{text:$("#tline").value}}); $("#tline").value = ""; } catch (err) { toast(err.message); }
