@@ -64,6 +64,7 @@ class Station:
     def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus, heard=None, guard: Guard | None = None):
         self.cfg, self.engine, self.store, self.bus = cfg, engine, store, bus
         self.heard = heard
+        self.lookup = None  # set by app.build: optional internet callsign lookup
         self.guard = guard or Guard(cfg.attend_minutes, listen_only=cfg.listen_only)
         self.guard.on_audit = self._audit
         self._attended = False
@@ -91,7 +92,7 @@ class Station:
         now = time.time()
         for ch in self.cfg.channels:  # first beacon after a minute, like Direwolf's delay=1
             self._next_beacon[ch.key] = now + 60
-        coros = [self._outbox_loop(), self._guard_loop()]
+        coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop()]
         if any(c.kind in ("aprs", "packet") for c in self.cfg.channels):
             coros += [self._kiss_loop(), self._agw_loop(), self._beacon_loop()]
         coros += [self._js8_loop(c) for c in self.cfg.channels if c.kind == "js8"]
@@ -609,6 +610,28 @@ class Station:
         t = self.terms.get(call)
         if t:
             self._agw(AgwFrame("d", t.port, t.own, call))
+
+    # ---------------------------------------------------------------- callsign lookups (optional, internet)
+    async def lookup_call(self, call: str) -> dict | None:
+        if self.lookup is None or self.heard is None:
+            return None
+        res = await asyncio.to_thread(self.lookup.get, call)
+        if res:
+            self.heard.set_lookup(call, res["grid"], res["source"])
+            self.bus.publish("heard", call=call, channel="lookup")
+        return res
+
+    async def _lookup_loop(self) -> None:
+        while True:
+            await asyncio.sleep(20)
+            if self.cfg.sim or not self.cfg.lookup_auto or self.heard is None:
+                continue  # never look up the simulator's made-up calls
+            for call in self.heard.unplaced(24)[:5]:
+                try:
+                    await self.lookup_call(call)
+                except Exception as e:  # never let a lookup hiccup touch the station
+                    self.bus.publish("error", text=f"lookup {call}: {e!r}")
+                await asyncio.sleep(2)
 
     # ---------------------------------------------------------------- control state
     async def _guard_loop(self) -> None:

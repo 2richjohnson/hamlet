@@ -57,6 +57,7 @@ class Config:
     lat: float | None = None
     lon: float | None = None
     listen_only: bool = False  # M1: receive and map, never transmit
+    lookup_auto: bool = True  # look up grids of unplaced stations online (HamDB/callook) when internet is there
     tnc_host: str = "127.0.0.1"
     kiss_port: int = 8001
     agw_port: int = 8000
@@ -105,7 +106,8 @@ def parse_config(text: str, path: Path | None = None) -> Config:
         agw_port=int(tnc.get("agw_port", 8000)),
         web_host=web.get("host", "0.0.0.0"), web_port=int(web.get("port", 8090)),
         web_password=web.get("password", ""), site_file=st.get("site", "site.txt"), path=path,
-        attend_minutes=float(web.get("attend_minutes", 10)), mail_aprs=d.get("mail", {}).get("aprs", "live"))
+        attend_minutes=float(web.get("attend_minutes", 10)),
+        lookup_auto=bool(d.get("lookup", {}).get("auto", True)), mail_aprs=d.get("mail", {}).get("aprs", "live"))
     if cfg.mail_aprs not in ("live", "notice", "off"):
         raise ConfigError('[mail] aprs must be "live", "notice" or "off"')
     seen = set()

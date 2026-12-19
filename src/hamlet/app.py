@@ -8,6 +8,7 @@ from .bus import Bus
 from .config import Config
 from .engine import Engine
 from .heardmap import HeardMap
+from .lookup import Lookup
 from .site import Site, parse_site
 from .station import Station
 from .store import Store
@@ -54,4 +55,5 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
     bus = Bus()
     heard = HeardMap(store, home=cfg.home())
     station = Station(cfg, engine, store, bus, heard)
+    station.lookup = Lookup(store)
     return Hamlet(cfg, data_dir, store, engine, bus, station, heard)

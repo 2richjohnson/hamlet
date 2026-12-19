@@ -12,7 +12,7 @@ from .netrom import NETROM_PID, parse_nodes
 from .store import Store, base_call
 
 TYPE_ORDER = ["hamlet", "winlink", "bbs", "net105", "js8", "node", "digi", "igate", "wx", "mobile", "station", "packet"]
-POS_RANK = {"aprs": 0, "manual": 1, "grid": 2}
+POS_RANK = {"aprs": 0, "manual": 1, "grid": 2, "lookup": 3}
 LIVE_MIN = {"aprs": 60, "packet": 120, "hf": 120}
 MOBILE_SYMBOLS = set(">kjv<bRuUp[Os'XYfaP")
 TEXT_RULES = [
@@ -68,6 +68,19 @@ class HeardMap:
         s = self._get(call)
         self._place(s, lat, lon, "manual")
         self._save(s)
+
+    def set_lookup(self, call: str, grid: str, source: str) -> None:
+        """Place a station from an internet callsign lookup, at its grid-square centre (privacy)."""
+        s = self._get(call)
+        if s["pos"] is None or POS_RANK.get(s["pos"]["source"], 9) >= POS_RANK["lookup"]:
+            s["grid"] = s["grid"] or grid
+            lat, lon = grid_to_latlon(grid)
+            s["pos"] = {"lat": lat, "lon": lon, "source": "lookup", "via": source}
+            self._save(s)
+
+    def unplaced(self, hours: float = 24) -> list[str]:
+        snap = self.snapshot(hours)
+        return [s["call"] for s in snap["stations"] if s["lat"] is None]
 
     def _text(self, s: dict, text: str) -> None:
         for rx, kind in TEXT_RULES:
@@ -178,7 +191,7 @@ class HeardMap:
                 via = next((c["via"] for c in sorted(chans.values(), key=lambda c: -c["last"]) if c.get("via")),
                            s.get("known_via"))
             live = any(now - c["last"] <= LIVE_MIN.get(c["band"], 120) * 60 for c in chans.values())
-            pos, approx = s["pos"], False
+            pos, approx = s["pos"], bool(s["pos"] and s["pos"]["source"] == "lookup")
             if pos is None:
                 twin = next((o for o in self.st.values() if o is not s and o["pos"] and o["pos"]["source"] == "aprs"
                              and base_call(o["call"]) == base_call(s["call"])), None)
@@ -192,6 +205,7 @@ class HeardMap:
                              for k, c in chans.items()},
                 "lat": pos["lat"] if pos else None, "lon": pos["lon"] if pos else None,
                 "pos_source": pos["source"] if pos else None, "approx": approx,
+                "pos_via": pos.get("via") if pos else None,
             })
         out.sort(key=lambda x: -x["last"])
         home = {"lat": self.home[0], "lon": self.home[1]} if self.home else None

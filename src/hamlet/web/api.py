@@ -158,6 +158,16 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                             for c in h.cfg.channels]
         return snap
 
+    class LookupReq(BaseModel):
+        call: str
+
+    @app.post("/api/map/lookup", dependencies=A)
+    async def map_lookup(req: LookupReq):
+        res = await h.station.lookup_call(req.call)
+        if not res:
+            raise HTTPException(404, f"no grid found for {req.call} (or no internet)")
+        return res
+
     @app.post("/api/map/location", dependencies=A)
     def set_location(req: LocReq):
         from ..aprs_pos import find_grid, grid_to_latlon

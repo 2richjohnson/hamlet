@@ -135,7 +135,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   </div>
   <div id="map"></div>
   <div class="legend" id="mlegend" style="margin:8px 0"></div>
-  <div class="small muted">Solid line = heard <b>direct</b>. Dashed = heard <b>via</b> a digipeater. Dotted = known only from a node's routing table. Faded = not heard recently. Dashed ring = approximate position (same callsign, other SSID).</div>
+  <div class="small muted">Stations with no position on the air are looked up online (HamDB / callook.info, grid-square centre only) when internet is available. Solid line = heard <b>direct</b>. Dashed = heard <b>via</b> a digipeater. Dotted = known only from a node's routing table. Faded = not heard recently. Dashed ring = approximate position (same callsign, other SSID).</div>
   <div class="card" style="margin-top:14px"><h3>Heard but not placed</h3>
     <table><thead><tr><th>Call</th><th>Type</th><th>Channel</th><th>Direct / via</th><th>Last</th><th>Set location</th></tr></thead><tbody id="munplaced"></tbody></table></div>
 </section>
@@ -512,7 +512,7 @@ function popup(s) {
   const ch = Object.entries(s.channels).map(([k,c]) => `${esc(k)}: ${c.direct ? "direct" : "via " + esc(c.via || "?")}, ${ago(c.last)} (${c.count}×)`).join("<br>");
   return `<b class="mono">${esc(s.call)}</b>${s.alias ? " · " + esc(s.alias) : ""}<br>${TYPES[s.type][2]}${s.live ? " · <b class='ok'>live</b>" : ""}<br>${ch || (s.via ? "known via " + esc(s.via) + " node table" : "")}`
     + (s.comment ? `<br><i>${esc(s.comment)}</i>` : "") + (s.neighbours.length ? `<br>Routes to: ${s.neighbours.map(esc).join(", ")}` : "")
-    + `<br><span class="muted">position: ${esc(s.pos_source || "unknown")}${s.grid ? " (" + esc(s.grid) + ")" : ""}</span>`
+    + `<br><span class="muted">position: ${s.pos_source === "lookup" ? "licence grid via " + esc(s.pos_via || "lookup") + ", square centre" : esc(s.pos_source || "unknown")}${s.grid ? " (" + esc(s.grid) + ")" : ""}</span>`
     + ` <a href="#" onclick="sendTo('${esc(s.call)}');return false">message</a>`;
 }
 function sendTo(call) { document.querySelector("nav button[data-t=msg]").click(); $("#mto").value = call; $("#mtext").focus(); }
@@ -523,7 +523,7 @@ function drawMap() {
   const pos = {}; st.forEach(s => { if (s.lat != null) pos[s.call] = [s.lat, s.lon]; });
   const home = mData.home ? [mData.home.lat, mData.home.lon] : null;
   $("#mcount").textContent = `${st.length} stations · ${st.filter(s => s.live).length} live · ${st.filter(s => s.direct).length} direct`;
-  $("#munplaced").innerHTML = st.filter(s => s.lat == null).map(s => `<tr><td class="mono">${esc(s.call)}</td><td>${TYPES[s.type][2]}${s.alias ? " · " + esc(s.alias) : ""}</td><td>${Object.keys(s.channels).map(esc).join(", ") || "node table"}</td><td>${s.direct ? "direct" : "via " + esc(s.via || "?")}</td><td class="muted small">${ago(s.last)}</td><td><input type="text" placeholder="EM93ab or lat,lon" style="width:140px" onkeydown="if(event.key==='Enter')setLoc('${esc(s.call)}',this.value)"></td></tr>`).join("")
+  $("#munplaced").innerHTML = st.filter(s => s.lat == null).map(s => `<tr><td class="mono">${esc(s.call)}</td><td>${TYPES[s.type][2]}${s.alias ? " · " + esc(s.alias) : ""}</td><td>${Object.keys(s.channels).map(esc).join(", ") || "node table"}</td><td>${s.direct ? "direct" : "via " + esc(s.via || "?")}</td><td class="muted small">${ago(s.last)}</td><td><input type="text" placeholder="EM93ab or lat,lon" style="width:140px" onkeydown="if(event.key==='Enter')setLoc('${esc(s.call)}',this.value)"> <button class="btn" onclick="lookupCall('${esc(s.call)}')">Look up</button></td></tr>`).join("")
     || `<tr><td colspan=6 class="muted small">Everything heard has a position.</td></tr>`;
   if (!LMAP) return;
   mLayer.clearLayers();
@@ -552,6 +552,7 @@ function fit(all) {
   if (home) pts.push(home);
   if (pts.length > 1) LMAP.fitBounds(pts, {padding:[30,30], maxZoom:12}); else if (home) LMAP.setView(home, 10);
 }
+async function lookupCall(call) { try { const r = await api("/api/map/lookup", {json:{call}}); toast(`${call}: ${r.grid} (${r.source})`); loadMap(); } catch (e) { toast(e.message); } }
 async function setLoc(call, where) { try { await api("/api/map/location", {json:{call, where}}); loadMap(); toast("Location set for " + call); } catch (e) { toast(e.message); } }
 $("#mhours").onchange = loadMap; $("#mdirect").onchange = drawMap; $("#mlinks").onchange = drawMap;
 $("#mlocal").onclick = () => fit(false); $("#mall").onclick = () => fit(true);
