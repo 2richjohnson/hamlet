@@ -191,3 +191,20 @@ Notes:
 - [ ] Directory: start with just **HEARD + QRV** caches per hub (cheap), add HOME/HUB records later?
 - [ ] Signatures: worth it in v1, or later?
 - [ ] Name for the directory (`RFDIR`? `HAMDNS`?)
+
+
+## Several HF modems on one radio *(draft, 2026-12-19)*
+
+**Listening:** one receiver's audio can feed several modems at once (ALSA `dsnoop` / PipeWire), *as long as they share one dial frequency and passband*.
+Each connected-mode modem (packet via Direwolf, ARDOP, Mercury, VARA or XARA) listens for a connect request **to my call**, and **the one that hears it answers in kind**.
+
+**Transmitting:** one PTT, so a **TX arbiter** in HAMLET (the `rig_arbiter` from the original spec): while one modem has a session, the others are told *busy / not listening* (ARDOP `LISTEN FALSE`, VARA `LISTEN OFF`, and the equivalents) until it ends.
+
+| Constraint | Consequence |
+|---|---|
+| One dial frequency per receiver | Modems on *different* frequencies (Net 105 on 14.105 vs a Winlink/ARDOP frequency elsewhere) need a **schedule** (CAT QSY) or **another receiver**: the **SDRplay** can watch several HF frequencies at once and the FT-991A QSYs to answer (the original spec's T/R-switch design, iteration 2) |
+| Shared passband | Wide modems (VARA 2300, ARDOP 2000) overlap packet's 1600/1800 Hz tones. Each modem's busy detector has to hold off for the others' signals |
+| Pi 4 1 GB | Direwolf ×3 + JS8Call + ARDOP is plausible; **Mercury** (OFDM) and **VARA** (Windows-only: Wine/box86 on ARM) are too heavy. HF multi-modem belongs on Pi B or a small PC |
+| Part 97 | 14.105 is inside the §97.221(b) segment: auto-answering any of them is fine there, within the 2.8 kHz HF data bandwidth. HAMLET profiles prefer **open, documented modems** (packet, ARDOP, Mercury, XARA) |
+
+HAMLET sits above all of them through their TCP interfaces (Direwolf AGW/KISS, ARDOP host ports, VARA/XARA 8300/8301, Mercury's TNC interface), so each is just another binding.

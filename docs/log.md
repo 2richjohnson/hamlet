@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-18
 - Sysop console spec: dashboard, live monitor, unified inbox, DMs with route choice (APRS/packet/HF), sysop chat (`CHAT` page), connect-out browser terminal, APRS chat, tiered site editor, presence, log, settings. LAN-only with a password; WebSocket live updates.
+- **Multi-modem HF:** one radio can *listen* with several modems on the same dial frequency (audio split), and whichever hears the connect request answers. A TX arbiter gives one modem the PTT and marks the others busy. Different frequencies need a schedule or another receiver (SDRplay multi-slice RX plus FT-991A QSY to answer: iteration 2). Mercury and VARA are too heavy for a 1 GB Pi. Prefer open modems. See [Pluggable Node](pluggable.md).
 - **Delivery is best-effort.** The sender's confirmation is the receiving station's ACK (JS8Call ACK, APRS ack, packet reply). No push read-receipts for now. Possible later, pull-only and at no extra airtime: the hamlet already records delivered/read, so a sender's next `R` or `STATUS` could show "your msg to W3XYZ: delivered 1902Z".
 - APRS delivery rule (`[mail] aprs = "live"`, the default): a waiting message that fits one APRS message (≤67 incl. sender) is sent live and marked delivered on ack; longer mail gets only a notice and waits for pickup. Other settings: `notice`, `off`.
 - Clarified: **message text on APRS is fine** (`R` over APRS stays as is). It's *mail* (long, subject/body) that belongs on mail links. Rich: "position reporting only is a waste", which is the APRS-as-messaging spirit HAMLET builds on.
