@@ -94,6 +94,14 @@ class SimJs8(BaseModel):
     cmd: str = ""
 
 
+def parse_asound(text: str) -> list[dict]:
+    """/proc/asound/cards -> radio-worthy cards (skips the Pi's headphone jack and HDMI)."""
+    import re as _re
+    return [{"device": f"plughw:CARD={m[1]},DEV=0", "label": m[2].strip()}
+            for m in _re.finditer(r"^\s*\d+ \[(\w+)\s*\]: .+? - (.+)$", text, _re.M)
+            if not _re.match(r"(Headphones|vc4hdmi)", m[1])]
+
+
 def detect_devices() -> dict:
     """What's plugged in: serial ports by stable name, and ALSA sound cards."""
     import re as _re
@@ -102,9 +110,7 @@ def detect_devices() -> dict:
     if by_id.is_dir():
         serial = sorted(str(p) for p in by_id.iterdir())
     try:
-        for m in _re.finditer(r"^\s*\d+ \[(\w+)\s*\]: [^-]+- (.+)$", Path("/proc/asound/cards").read_text(), _re.M):
-            if not _re.match(r"(Headphones|vc4hdmi)", m[1]):
-                audio.append({"device": f"plughw:CARD={m[1]},DEV=0", "label": m[2].strip()})
+        audio = parse_asound(Path("/proc/asound/cards").read_text())
     except OSError:
         pass
     return {"serial": serial, "audio": audio}

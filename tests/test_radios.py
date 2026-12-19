@@ -185,3 +185,16 @@ def test_api_radios_view_and_refuse_when_unattended(tmp_path):
     h.station.guard.state = lambda: "attended"
     r = c.post("/api/radios/apply", json=e).json()
     assert r["ok"] and parse_config(toml.read_text()).channel("aprs").name == "APRS"
+
+
+def test_parse_asound_cards():
+    from hamlet.web.api import parse_asound
+    t = """ 0 [Headphones     ]: bcm2835_headpho - bcm2835 Headphones
+                      bcm2835 Headphones
+ 1 [AllInOneCable  ]: USB-Audio - All-In-One-Cable
+                      AIOC All-In-One-Cable at usb-0000:01:00.0-1.4, full speed
+ 2 [CODEC          ]: USB-Audio - USB Audio CODEC
+ 3 [vc4hdmi0       ]: vc4-hdmi - vc4-hdmi-0
+"""
+    assert parse_asound(t) == [{"device": "plughw:CARD=AllInOneCable,DEV=0", "label": "All-In-One-Cable"},
+                               {"device": "plughw:CARD=CODEC,DEV=0", "label": "USB Audio CODEC"}]
