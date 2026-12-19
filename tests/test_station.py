@@ -117,22 +117,31 @@ async def test_ignores_messages_for_other_stations_and_plain_beacons(rig):
     assert not aprs_msgs_to(dw, "K4ABC")
 
 
-async def test_mail_is_never_sent_over_aprs_only_a_notice(rig):
+async def test_short_message_is_delivered_live_over_aprs(rig):
     h, dw = rig
     await dw.rx_raw(0, "N0XYZ-9", "APRS", b">mobile")  # N0XYZ heard on APRS
     await dw.rx_aprs(0, "K4ABC", "W4ERJ-10", "MSG N0XYZ meet on 145.010", msgid="7")
+    await until(lambda: any(b"K4ABC: meet on 145.010" in f.info for _, f in aprs_msgs_to(dw, "N0XYZ-9")))
+    await until(lambda: h.store.unread_count("N0XYZ") == 0)  # fake auto-acks => delivered
+
+
+async def test_long_mail_gets_only_a_notice(rig):
+    h, dw = rig
+    long = "x " * 40
+    h.store.add_message("K4ABC", "N0XYZ", long.strip(), "pkt")
+    await dw.rx_raw(0, "N0XYZ-9", "APRS", b">mobile")
     await until(lambda: aprs_msgs_to(dw, "N0XYZ-9"))
     infos = [f.info for _, f in aprs_msgs_to(dw, "N0XYZ-9")]
-    assert not any(b"meet on 145.010" in i for i in infos)
     assert any(b"1 msg for you at W4ERJ-10. R=read or C W4ERJ-7" in i for i in infos)
+    assert not any(b"x x x" in i for i in infos)
     await asyncio.sleep(0.5)
-    assert h.store.unread_count("N0XYZ") == 1  # still waiting for pickup
+    assert h.store.unread_count("N0XYZ") == 1
 
 
 async def test_notice_not_repeated_for_same_mail(rig):
     h, dw = rig
+    h.store.add_message("K4ABC", "N0XYZ", "y " * 40, "pkt")
     await dw.rx_raw(0, "N0XYZ-9", "APRS", b">mobile")
-    await dw.rx_aprs(0, "K4ABC", "W4ERJ-10", "MSG N0XYZ one", msgid="8")
     await until(lambda: aprs_msgs_to(dw, "N0XYZ-9"))
     await dw.rx_raw(0, "N0XYZ-9", "APRS", b">mobile again")
     await asyncio.sleep(0.6)

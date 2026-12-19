@@ -53,7 +53,7 @@ What it does today:
 
 - **APRS:** answers messages to your APRS call with the right page as a ≤67-char card. Acks, retries, de-duplication, multi-part replies.
 - **Packet (connected mode via Direwolf AGW):** visitors `C YOURCALL-7` and browse the full menu, leave mail, read mail, page you to chat.
-- **Mail:** `MSG <call> <text>` is held for pickup (`R`). Mail itself never goes over APRS; if the addressee was heard on APRS recently, they get a short notice that mail is waiting.
+- **Messages & mail:** `MSG <call> <text>` is held for pickup (`R`). If the addressee was heard on APRS recently, short messages (≤67 chars) are delivered live; longer mail gets only a "mail waiting" notice.
 - **JS8Call as a modem:** answers directed JS8 messages through JS8Call's API; JS8 stations appear on the heard map.
 - **Compliance guard:** every transmission passes one Part 97 gate (attended/unattended with timeouts, §97.221 HF segments, plain text only).
 - **Heard map:** everything your radios decode, direct vs via, by station type.

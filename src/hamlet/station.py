@@ -305,21 +305,47 @@ class Station:
         return (best[0], best[1]) if best else None
 
     def try_live(self, call: str) -> bool:
-        """Mail never travels over APRS. If the addressee was heard on APRS recently, send a short
-        *notice* that mail is waiting (unless [mail] aprs = "off"); the mail itself waits for pickup."""
+        """Delivery over APRS when the addressee was heard there recently:
+        - a message that fits one APRS message (<= 67 chars incl. sender) is sent live and marked delivered on ack;
+        - anything longer stays for pickup, and APRS carries only a short notice that mail is waiting.
+        [mail] aprs = "live" (default) | "notice" (notices only) | "off" (nothing on APRS)."""
         if self.cfg.mail_aprs == "off":
             self.bus.publish("held", call=base_call(call))
             return False
         contact = self._aprs_contact(call)
-        n = self.store.unread_count(call)
-        if not contact or not n:
+        if not contact:
             self.bus.publish("held", call=base_call(call))
             return False
         ch, dest = contact
+        waiting = []
+        for msg in reversed(self.store.inbox(call, unread_only=True)):
+            text = f"{msg['frm']}: {msg['text']}"
+            if self.cfg.mail_aprs == "live" and len(text) <= aprs.MAX_TEXT:
+                if msg["id"] in self._live_inflight:
+                    continue
+                self._live_inflight.add(msg["id"])
+
+                def done(mid=msg["id"]):
+                    self.store.mark_read(mid, "live aprs")
+                    self._live_inflight.discard(mid)
+                    self.bus.publish("delivered", id=mid, call=dest)
+
+                def failed(mid=msg["id"]):
+                    self._live_inflight.discard(mid)
+                    self.bus.publish("held", call=base_call(call))
+
+                self.queue_aprs(ch, dest, text, on_ack=done, on_fail=failed, kind="unprompted")
+            else:
+                waiting.append(msg)
+        if waiting:
+            self._notice(ch, dest, call, len(waiting))
+        return True
+
+    def _notice(self, ch: Channel, dest: str, call: str, n: int) -> None:
         b = base_call(call)
         last_n, last_t = self._noticed.get(b, (0, 0.0))
         if n <= last_n and time.time() - last_t < NOTICE_EVERY_S:
-            return False
+            return
         self._noticed[b] = (n, time.time())
         pkt = next((c for c in self.cfg.channels if c.kind == "packet" and c.band != "hf"), None)
         where = f" or C {pkt.call}{' ' + pkt.freq if pkt.freq else ''}" if pkt else ""
@@ -327,7 +353,6 @@ class Station:
         self.queue_aprs(ch, dest, text, kind="unprompted",
                         on_ack=lambda: self.bus.publish("notified", call=dest, text=text))
         self.bus.publish("held", call=b, text="notice sent over APRS")
-        return True
 
     def _maybe_notify(self, ch: Channel, src: str) -> None:
         b = base_call(src)

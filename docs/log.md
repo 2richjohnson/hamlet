@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-18
 - Sysop console spec: dashboard, live monitor, unified inbox, DMs with route choice (APRS/packet/HF), sysop chat (`CHAT` page), connect-out browser terminal, APRS chat, tiered site editor, presence, log, settings. LAN-only with a password; WebSocket live updates.
+- APRS delivery rule (`[mail] aprs = "live"`, the default): a waiting message that fits one APRS message (≤67 incl. sender) is sent live and marked delivered on ack; longer mail gets only a notice and waits for pickup. Other settings: `notice`, `off`.
 - Clarified: **message text on APRS is fine** (`R` over APRS stays as is). It's *mail* (long, subject/body) that belongs on mail links. Rich: "position reporting only is a waste", which is the APRS-as-messaging spirit HAMLET builds on.
 - **Compliance guard built** (`guard.py`): every APRS, packet and JS8 transmission is checked. Attended means console activity within 10 min (`[web] attend_minutes`) **and** a browser heartbeat within 90 s (inside the §97.213 3-minute rule). HF outside the §97.221(b) segments, unattended: replies only, ≤500 Hz. Live chats end with "stepped away" when attendance lapses. Audit goes to the station log; the console has an ATTENDED/UNATTENDED switch.
 - **Mail no longer goes over APRS:** stored messages wait for pickup, and APRS carries only a notice (`1 msg for you at W4ERJ-10. R=read or C W4ERJ-7 145.010`), once per new mail. `[mail] aprs = "notice" | "off"`.
