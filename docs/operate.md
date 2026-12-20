@@ -1,4 +1,4 @@
-# Operate: One Chat Window for Every Mode (idea, not built)
+# Operate: One Chat Window for Every Mode (built: v1, JS8 + fldigi)
 
 **Idea (Rich):** a place in the console to *operate*, not just watch HAMLET answer: send calls and chat on JS8, PSK31 and
 the rest, in a cut-down version of each program's own interface.
@@ -51,3 +51,11 @@ the rest, in a cut-down version of each program's own interface.
 
 - A simple contact log with ADIF export, filled in from conversations.
 - Linked hamlets (HELLOs) shown in the heard list with a "hamlet" badge.
+
+## Built (2026-12-20, v1)
+
+- **Operate tab:** a channel picker that follows the radio, a heard list (click to address), the conversation, and for fldigi a clean or raw view. It has fill-in macros (CQ, SNR?, Name/QTH, HAMLET, 73), STOP TX, and "Tune to" with a warning when that takes the radio off another channel.
+- **Sends count as attended.** JS8 goes through JF8Call: blank To = @ALLCALL. fldigi: addressed sends are framed `K1ABC DE W4ERJ ... K`; blank To sends the text as typed, with our call added if missing.
+- **STOP TX:** fldigi `main.abort` plus rigctld `T 0`. JF8Call has no stop command, so PTT is dropped at the radio.
+- **API:** `GET /api/operate/{key}`, `POST /api/operate/{key}/send`, `POST /api/operate/{key}/stop`.
+- **Later:** threads per callsign across modes, and a simple log.
