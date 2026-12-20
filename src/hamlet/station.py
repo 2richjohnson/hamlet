@@ -441,12 +441,21 @@ class Station:
         def state(up: bool) -> None:
             self.js8_up = any(l.up for l in self.links.values()) or up
             self.bus.publish("link", link="js8", up=up, channel=ch.key, program=prof.name)
+            rig = self.cfg.rig
+            if up and rig and not (ch.receive_only or self.cfg.listen_only) and ch.key in self.links:
+                self.links[ch.key].command("rig", rig=f"127.0.0.1:{int(rig.get('port', 4532))}")
 
         return MessageLink(prof, lambda ev: self._on_text(ch, ev), host=ch.host, port=ch.api_port, url=ch.url,
                            on_state=state, receive_only=ch.receive_only or self.cfg.listen_only)
 
     def _js8_send(self, ch: Channel, to: str, text: str, kind: str = "reply") -> bool:
         text = " ".join(text.upper().replace("\n", " ").split())[:200]
+        from .js8 import on_js8_dial
+        real = self.guard.actual_mhz(ch)
+        if real is not None and not on_js8_dial(real):  # the radio is off doing something else (VARA, packet)
+            self.bus.publish("guard", channel=ch.key, kind=kind, state=self.guard.state(),
+                             text=f"radio is on {real:.4f} MHz, not a JS8 frequency: JS8 not sent")
+            return False
         if not self._allowed(ch, kind, f"{to} {text}".encode("utf-8", "replace")):
             return False
         link = self.links.get(ch.key)
@@ -982,6 +991,10 @@ class Station:
             if ch.kind == "vara":
                 if ch.beacon_every or manual:
                     self._vara_cq(ch)
+                continue
+            if ch.kind == "js8":  # an @ALLCALL announcement, sent from the console (JS8 frequencies: attended only)
+                if manual and ch.beacon:
+                    self._js8_send(ch, "@ALLCALL", ch.beacon, kind="beacon")
                 continue
             if ch.beacon and (ch.beacon_every or manual):
                 self._send_ui(ch, "BEACON", ch.beacon.encode("ascii", "replace"), path=[], kind="beacon")

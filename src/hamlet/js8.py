@@ -38,3 +38,11 @@ def parse_directed(p: dict) -> Directed:
 
 def api_msg(type_: str, value: str = "", **params) -> bytes:
     return (json.dumps({"type": type_, "value": value, "params": params}) + "\n").encode()
+
+
+# Standard JS8 dial frequencies (MHz, USB). HAMLET only transmits JS8 with the radio on one of them.
+JS8_DIALS = (1.842, 3.578, 7.078, 10.130, 14.078, 18.104, 21.078, 24.922, 28.078, 50.318)
+
+
+def on_js8_dial(mhz: float, tol: float = 0.003) -> bool:
+    return any(abs(mhz - d) <= tol for d in JS8_DIALS)

@@ -480,6 +480,14 @@ function renderChans() {
           <button class="btn" onclick="api('/api/vara/${c.key}/id',{method:'POST'}).then(()=>toast('CW ID sent'))">Send CW ID</button></div>
         <div class="small muted" style="margin-top:4px">A VARA CQ carries only your callsign and bandwidth: VarAC users see you calling and anyone who connects gets your menu. A CW ID follows each CQ, and long sessions get one every 9 minutes. Unattended CQs only go out inside the §97.221(b) segments.</div>
       </details>` : ""}
+      ${c.kind === "js8" ? `<details style="margin-top:8px"><summary class="small">@ALLCALL announcement</summary>
+        <textarea id="bt-${c.key}" rows="2" style="margin-top:6px;text-transform:uppercase" oninput="bcount('${c.key}', 80)">${esc(btext || "")}</textarea>
+        <input id="be-${c.key}" type="hidden" value="0">
+        <div class="row small"><span id="bc-${c.key}" class="muted"></span></div>
+        <div class="row" style="margin-top:6px"><button class="btn pri" onclick="saveBeacon('${c.key}')">Save</button>
+          <button class="btn" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('Announcement queued on ${esc(c.name)}'))">Send now</button></div>
+        <div class="small muted" style="margin-top:4px">Sent to @ALLCALL when you press Send now (the JS8 frequencies are outside the automatic-control segments, so announcements need you here). Keep it short: JS8 sends about 1 character a second. Callers send <span class="mono">${esc(c.call)} MENU</span> to get your menu.</div>
+      </details>` : ""}
       ${c.kind !== "js8" && c.kind !== "vara" ? `<details style="margin-top:8px"><summary class="small">Edit beacon</summary>
         <textarea id="bt-${c.key}" rows="2" style="margin-top:6px" oninput="bcount('${c.key}', ${c.kind === "aprs" ? 62 : 128})">${esc(btext || "")}</textarea>
         <div class="row small"><span id="bc-${c.key}" class="muted"></span><span class="spacer"></span>
