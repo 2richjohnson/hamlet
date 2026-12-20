@@ -21,7 +21,7 @@ The trail on the left shows where you are, and every screen has its own link (`#
 
 ## Logo options
 
-Six radio-flavoured marks, shown large, at night, beside the wordmark and at favicon size. Each one has a *Try it in the mockup* button.
-Mockup 2 takes `?logo=bars|mast|signal-h|dial|handheld|morse`.
+Seven radio-flavoured marks (A, three radios, is the current pick), shown large, at night, beside the wordmark and at favicon size. Each one has a *Try it in the mockup* button.
+Mockup 2 takes `?logo=radios|bars|mast|signal-h|dial|handheld|morse`.
 
 [**Open the logo options →**](mockup/logos/index.html){ target=_blank }

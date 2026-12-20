@@ -16,6 +16,21 @@
   function svg(body) { return "<svg viewBox='0 0 64 64' width='100%' height='100%' aria-hidden='true'>" + body + "</svg>"; }
 
   window.HAMLET_LOGOS = [
+    { id: "radios", name: "Three radios",
+      idea: "Three handhelds standing together like a hamlet, with the tall one in the middle on the air. It's a little village of stations talking.",
+      draw: function (c) {
+        function ht(x, y, w, h, ant, fill, scr) {
+          var cx = x + w / 2;
+          return "<rect x='" + (cx - 1.6) + "' y='" + (y - ant) + "' width='3.2' height='" + (ant + 2) + "' rx='1.6' fill='" + fill + "'/>" +
+            "<rect x='" + x + "' y='" + y + "' width='" + w + "' height='" + h + "' rx='2.6' fill='" + fill + "'/>" +
+            "<rect x='" + (x + 2.6) + "' y='" + (y + 3) + "' width='" + (w - 5.2) + "' height='" + scr + "' rx='1' fill='" + c.bg + "'/>";
+        }
+        return svg(
+          ht(5, 35, 15, 23, 9, c.ink, 6) + ht(44, 35, 15, 23, 9, c.ink, 6) + ht(23.5, 23, 17, 35, 12, c.acc, 8) +
+          [7, 12.5].map(function (r) {
+            return "<path d='" + arc(32, 10, r, 25, 70) + "' fill='none' stroke='" + c.acc + "' stroke-width='2.4' stroke-linecap='round'/>" +
+                   "<path d='" + arc(32, 10, r, 110, 155) + "' fill='none' stroke='" + c.acc + "' stroke-width='2.4' stroke-linecap='round'/>"; }).join(""));
+      } },
     { id: "bars", name: "Signal bars",
       idea: "Three little houses that double as signal-strength bars, with an antenna on the tallest. It still says hamlet, but it reads as radio first.",
       draw: function (c) {

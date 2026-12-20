@@ -20,7 +20,7 @@
   .draft{background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:12px;text-align:center;padding:6px 12px}
   .draft b{color:var(--lcd)}
 
-  .shell{max-width:1080px;margin:0 auto;padding:40px 28px 60px;display:grid;grid-template-columns:300px 1fr;gap:56px}
+  .shell{max-width:1260px;margin:0 auto;padding:40px 28px 60px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:48px}
   @media (max-width:860px){.shell{grid-template-columns:1fr;gap:22px;padding:22px 18px 40px}}
 
   /* left: identity */
@@ -104,7 +104,7 @@
   .qsl dt{color:var(--muted)} .qsl dd{margin:0}
 
   /* illustrations */
-  .art{max-width:640px;margin:22px 0 4px}
+  .art{max-width:960px;margin:24px 0 6px}
   .art svg{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 22px 44px -30px rgba(28,26,23,.6)}
   .art .ping{transform-box:fill-box;transform-origin:center;animation:ping 2.6s ease-out infinite}
   .art .p2{animation-delay:1.3s}
@@ -127,7 +127,7 @@
     <p class="tag">Every station is a hamlet.</p>
     <nav class="trail" id="trail" aria-label="You are here"></nav>
     <div class="hint">This site works like a hamlet on the air.<br>
-      Press <kbd>1</kbd>–<kbd>5</kbd> to choose, <kbd>0</kbd> to go back.</div>
+      Press a number to choose, <kbd>0</kbd> to go back.</div>
   </aside>
 
   <main id="screen" class="screen" aria-live="polite"></main>
@@ -140,9 +140,10 @@
   var REL = "https://github.com/2richjohnson/hamlet/releases/latest";
   var S = {
     home:{t:"Home", eyebrow:"An open protocol for amateur radio",
-      h:"Put a little <em>website</em> on the air.",
-      b:"<p>HAMLET turns your station into a small microsite: a notice board, a mailbox and a way to page you. Other hams visit with whatever they already run, from an APRS handheld to VARA on HF. No internet needed.</p>",
+      h:"Any mode in. <em>Any mode out.</em>",
+      b:"<p>HAMLET turns your station into a small microsite with a notice board, a mailbox and a way to page you. Hams visit with whatever they already run. A message left by JS8 can reach a ham on an APRS handheld, and one left over VARA can be read on packet. No internet needed.</p>",
       m:[["what","What is HAMLET?","The idea in one minute"],
+         ["across","Talk across modes","JS8 to APRS, VARA to packet"],
          ["visit","Visit a hamlet","Try W4ERJ's from your radio"],
          ["run","Run your own","Windows, Raspberry Pi or Linux"],
          ["download","Download","Version 0.2.0"],
@@ -152,8 +153,14 @@
       h:"A modern BBS, for every mode.",
       b:"<p>Packet bulletin boards gave hams a place to visit. HAMLET keeps that spirit: you write a few pages once, and HAMLET serves them at whatever size each visitor's mode can carry. That might be a 67-character card on APRS, a menu on packet, or a page on VARA.</p><p>It's plain text, open and documented, so anyone can build a compatible station.</p>",
       m:[["looks","What a visitor sees","The same hamlet in four modes"],
+         ["across","Talk across modes","Send in one, read in another"],
          ["inside","What's in a hamlet","Pages, messages, paging"],
          ["rules","How it stays legal","Part 97 built in"]]},
+
+    across:{t:"Talk across modes", eyebrow:"Cross-mode",
+      h:"Send in one mode. Read in another.",
+      b:"<p>The hamlet keeps the messages, so the two hams never need the same mode, band or time. When the other ham is heard, by APRS for instance, a short message goes out live. A longer one waits, and they get a note to pick it up with <span class='mono'>R</span> on whatever they run.</p>",
+      m:[["visit","Try it on W4ERJ","Leave a message by any mode"]]},
 
     looks:{t:"What a visitor sees", eyebrow:"One hamlet, four modes",
       h:"Same pages, sized to the mode.", b:"<p>Pick a mode to see a visit to W4ERJ.</p>", demo:true},
@@ -225,7 +232,7 @@
 
   // parent of each screen, for the back button and the trail
   var parent = {home:null};
-  Object.keys(S).forEach(function(k){ (S[k].m||[]).forEach(function(c){ parent[c[0]] = k; }); });
+  Object.keys(S).forEach(function(k){ (S[k].m||[]).forEach(function(c){ if(!(c[0] in parent)) parent[c[0]] = k; }); });
   parent.looks = "what";
 
   var DEMO = {
@@ -285,8 +292,10 @@
     else if(/^[1-9]$/.test(e.key) && s.m && s.m[+e.key-1]){ render(s.m[+e.key-1][0]); }
   });
   window.addEventListener("popstate", function(){ render(location.hash.slice(1) || "home"); });
-  var logo = (location.search.match(/logo=([\w-]+)/) || [])[1] || "bars";
+  var logo = (location.search.match(/logo=([\w-]+)/) || [])[1] || "radios";
   document.getElementById("mark").innerHTML = window.hamletLogo ? hamletLogo(logo) : "";
+  if(window.hamletLogo){ var fav=document.createElement("link"); fav.rel="icon";
+    fav.href="data:image/svg+xml,"+encodeURIComponent(hamletLogo(logo).replace("<svg ","<svg xmlns='http://www.w3.org/2000/svg' ")); document.head.appendChild(fav); }
   render(location.hash.slice(1) || "home");
 })();
 </script>

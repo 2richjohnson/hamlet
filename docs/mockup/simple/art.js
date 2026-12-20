@@ -123,7 +123,7 @@
 
   var ART = {};
 
-  ART.home = function () {
+  ART.homeOld = function () {
     var s = g(42, 40, 0.98, HT(["To:W4ERJ-10", "?", "W4ERJ hamlet,", "1=News 2=Stn"]));
     s += RF(76, 44, 288, 52, 34);
     s += cap(74, 228, "A visitor", "any APRS radio");
@@ -250,6 +250,136 @@
     s += cap(535, 200, "Interfaces", "for any other radio");
     return wrap(640, 244, s, "Radios and interfaces that work with HAMLET");
   };
+
+
+  // ---------- cross-mode ----------
+  var MOTION = !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  function KEY() {   // a straight key, 120 x 60
+    return `<rect x="0" y="44" width="120" height="14" rx="3" fill="#2a2f37" stroke="${C.edge}"/>
+      <path d="M14 40L104 30" stroke="#c9a227" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="104" cy="26" r="9" fill="#14171b" stroke="${C.edge}" stroke-width="1.5"/>
+      <rect x="54" y="32" width="10" height="13" fill="#9aa3ad"/><circle cx="20" cy="40" r="4" fill="#9aa3ad"/>`;
+  }
+  function TERM() {  // small packet terminal + TNC, 130 x 90
+    return `<rect x="0" y="0" width="130" height="72" rx="5" fill="${C.panel}" stroke="${C.edge}" stroke-width="1.5"/>
+      <rect x="6" y="6" width="118" height="60" rx="2" fill="#0b0d10"/>` +
+      lines(11, 19, ["cmd: C W4ERJ-7", { t: "*** CONNECTED", c: C.lcd }, " 1 News  2 Station", "W4ERJ-7> R"], 11, 7.4) +
+      `<rect x="36" y="76" width="58" height="14" rx="3" fill="#2a2f37" stroke="${C.edge}"/>` + T(65, 86, "TNC", { size: 7.5, fill: C.dim, anchor: "middle" });
+  }
+  function hubBox(cx, cy, w, h) {
+    var mark = window.hamletLogo ? hamletLogo("radios", { ink: "#e9e4da", acc: C.lcd, bg: C.panel }).replace("<svg ", `<svg x="${cx - 26}" y="${cy - h / 2 + 12}" width="52" height="52" `) : "";
+    return `<rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="14" fill="${C.panel}" stroke="${C.lcd}" stroke-width="2"/>` + mark +
+      T(cx, cy + 22, "W4ERJ's HAMLET", { size: 14, weight: 700, fill: C.lcd, anchor: "middle" }) +
+      T(cx, cy + 40, "one mailbox · every mode", { size: 10.5, fill: C.dim, anchor: "middle" });
+  }
+  function bubble(x, y, w, txt, col, anchor) {
+    var bx = anchor === "end" ? x - w : x;
+    return `<rect x="${bx}" y="${y}" width="${w}" height="24" rx="12" fill="#0b0d10" stroke="${col}" stroke-width="1.3"/>` +
+      T(bx + w / 2, y + 16, txt, { size: 10, fill: col, anchor: "middle" });
+  }
+  function traveller(d, col, dur, begin) {
+    if (!MOTION) return "";
+    return `<circle r="6" fill="${col}"><animateMotion dur="${dur}s" begin="${begin}s" repeatCount="indefinite" path="${d}" keyPoints="0;1;1" keyTimes="0;.7;1" calcMode="linear"/></circle>`;
+  }
+
+  ART.home = function () {
+    var W = 900, H = 450, hx = 450, hy = 225, s = "";
+    var link = {
+      aprs: "M150 150 C 250 150, 300 200, 450 225",
+      cw:   "M150 345 C 250 345, 300 260, 450 225",
+      js8:  "M750 150 C 650 150, 600 200, 450 225",
+      vara: "M750 345 C 650 345, 600 260, 450 225",
+      pkt:  "M450 395 L 450 225"
+    };
+    var col = { aprs: C.lcd, cw: "#c9a227", js8: C.cyan, vara: C.rust, pkt: C.phos };
+    Object.keys(link).forEach(function (k) {
+      s += `<path d="${link[k]}" fill="none" stroke="${col[k]}" stroke-width="2.5" ${k === "cw" ? 'stroke-dasharray="4 7"' : 'stroke-dasharray="10 6" class="flow"'} opacity=".85"/>`;
+    });
+    // message dots: JS8 -> hamlet -> APRS, VARA -> hamlet -> packet
+    s += traveller("M750 150 C 650 150, 600 200, 450 225 C 300 200, 250 150, 150 150", C.cyan, 5, 0);
+    s += traveller("M750 345 C 650 345, 600 260, 450 225 L 450 395", C.rust, 5, 2.5);
+    s += hubBox(hx, hy, 230, 132);
+    // nodes
+    s += g(70, 40, 0.78, HT(["To:W4ERJ-10", "R", "N3XYZ: SEE", "YOU ON 7.105"]));
+    s += cap(98, 175, "APRS", "144.390 · any HT", "middle");
+    s += g(42, 318, 0.95, KEY());
+    s += cap(98, 395, "CW", "by ear · coming", "middle");
+    s += g(735, 82, 0.66, LAPTOP("JS8Call", waterfall(8, 21, 184, 24, [[.2, .1, 6, .8], [.55, .2, 8, .7, C.cyan], [.78, .05, 5, .9]]) +
+      lines(14, 60, ["W4ERJ MSG K4ABC", "SEE YOU ON 7.105", { t: "STORED FOR K4ABC", c: C.lcd }], 11)));
+    s += cap(801, 190, "JS8", "7.078 · HF keyboard");
+    s += g(735, 282, 0.66, LAPTOP("VarAC", lines(14, 34, [{ t: "*** connected W4ERJ", c: C.dim }, "> MSG W1AW tnx for", "  the QSO, 73", { t: "Stored for W1AW at", c: C.lcd }, { t: "W4ERJ.", c: C.lcd }], 11.5)));
+    s += cap(801, 390, "VARA", "7.105 · HF ARQ");
+    s += g(385, 352, 1, TERM());
+    s += T(560, 380, "Packet", { size: 12, weight: 700 }) + T(560, 395, "W1AW reads it: R", { size: 10, fill: C.dim });
+    // the story
+    s += bubble(712, 104, 165, "JS8: MSG K4ABC …", C.cyan, "end");
+    s += bubble(176, 104, 185, "→ APRS: N3XYZ: see you…", C.lcd);
+    s += bubble(712, 300, 160, "VARA: MSG W1AW …", C.rust, "end");
+    s += T(W / 2, 30, "SEND IN ONE MODE · READ IN ANOTHER", { size: 13, weight: 700, fill: C.text, anchor: "middle" });
+    s += T(W / 2, 48, "messages wait at the hamlet until the other ham shows up, on whatever they run", { size: 10.5, fill: C.dim, anchor: "middle" });
+    s += T(W - 16, H - 12, "example calls", { size: 8.5, fill: "#5b636e", anchor: "end" });
+    return wrap(W, H, s, "Cross-mode: a JS8 station leaves a message that an APRS station receives, and a VARA station leaves one that a packet user reads, all through W4ERJ's hamlet");
+  };
+
+  ART.across = function () {
+    var W = 900, H = 470, lanes = [[150, "N3XYZ", "JS8 · 40 m", C.cyan], [450, "W4ERJ's hamlet", "stores and forwards", C.lcd], [750, "K4ABC-9", "APRS · 2 m mobile", C.lcd]];
+    var s = "";
+    lanes.forEach(function (l) {
+      s += `<rect x="${l[0] - 110}" y="20" width="220" height="50" rx="10" fill="${C.panel}" stroke="${l[3]}" stroke-width="1.5"/>`;
+      s += T(l[0], 42, l[1], { size: 13, weight: 700, fill: l[3], anchor: "middle" }) + T(l[0], 59, l[2], { size: 10, fill: C.dim, anchor: "middle" });
+      s += `<path d="M${l[0]} 70V${H - 50}" stroke="${C.line}" stroke-width="2" stroke-dasharray="3 6"/>`;
+    });
+    function arrow(y, from, to, time, text, col, note) {
+      var x1 = lanes[from][0], x2 = lanes[to][0], dir = x2 > x1 ? 1 : -1;
+      var r = `<path d="M${x1 + dir * 6} ${y}L${x2 - dir * 12} ${y}" stroke="${col}" stroke-width="2.2"/>` +
+        `<path d="M${x2 - dir * 4} ${y}l${-dir * 11} -6v12z" fill="${col}"/>` +
+        T((x1 + x2) / 2, y - 9, text, { size: 11, fill: C.text, anchor: "middle" }) +
+        T(24, y + 4, time, { size: 10, fill: C.dim });
+      if (note) r += T((x1 + x2) / 2, y + 17, note, { size: 9.5, fill: C.dim, anchor: "middle" });
+      return r;
+    }
+    function mark(y, lane, text, col) {
+      return `<rect x="${lanes[lane][0] - 120}" y="${y - 14}" width="240" height="26" rx="13" fill="#0b0d10" stroke="${col}"/>` +
+        T(lanes[lane][0], y + 3, text, { size: 10.5, fill: col, anchor: "middle" });
+    }
+    s += arrow(110, 0, 1, "1902Z", "W4ERJ MSG K4ABC SEE YOU ON 7.105 AT 2100Z", C.cyan, "a directed JS8 message");
+    s += arrow(160, 1, 0, "1903Z", "STORED FOR K4ABC AT W4ERJ.", C.lcd);
+    s += mark(212, 1, "waiting for K4ABC…", C.dim);
+    s += arrow(268, 2, 1, "1940Z", "K4ABC-9 position beacon", C.lcd, "heard on 144.390: K4ABC is around");
+    s += arrow(330, 1, 2, "1940Z", "N3XYZ: SEE YOU ON 7.105 AT 2100Z", C.lcd, "fits one APRS message, so it goes out live");
+    s += arrow(384, 2, 1, "1940Z", "ack", C.lcd);
+    s += mark(424, 1, "delivered", C.ok);
+    s += T(W / 2, H - 18, "Too long for APRS? K4ABC gets “1 msg for you at W4ERJ-10. R=read” and reads it in any mode.", { size: 10.5, fill: C.dim, anchor: "middle" });
+    return wrap(W, H, s, "Sequence: a JS8 station leaves a message for an APRS mobile; the hamlet holds it and delivers it over APRS when the mobile is heard");
+  };
+
+  ART.inside = function () {
+    var W = 900, H = 300, s = "";
+    function col(x, title, sub) { return T(x, 268, title, { size: 13, weight: 700, anchor: "middle" }) + T(x, 284, sub, { size: 10, fill: C.dim, anchor: "middle" }); }
+    // pages: one file, many sizes
+    s += `<rect x="40" y="40" width="120" height="150" rx="4" fill="#efe9de"/><path d="M130 40v30h30" fill="#cfc6b6"/>`;
+    s += ["=== news", "NEWS: Hamlet", "testing on APRS…", "", "=== station", "STN: FT-991A…"].map(function (l, i) { return T(50, 64 + i * 15, l, { size: 9, fill: "#1c1a17" }); }).join("");
+    s += T(100, 210, "site.txt", { size: 10.5, fill: C.dim, anchor: "middle" });
+    [["APRS card", 70], ["JS8 line", 112], ["menu", 154], ["full page", 196]].forEach(function (t, i) {
+      s += `<path d="M162 ${115}C190 115 190 ${t[1]} 214 ${t[1]}" fill="none" stroke="${[C.lcd, C.cyan, C.phos, C.rust][i]}" stroke-width="2"/>`;
+      s += `<rect x="214" y="${t[1] - 12}" width="${60 + i * 14}" height="24" rx="5" fill="${C.panel}" stroke="${[C.lcd, C.cyan, C.phos, C.rust][i]}"/>` + T(222, t[1] + 4, t[0], { size: 10 });
+    });
+    s += col(170, "Pages", "written once, sized per mode");
+    // mailbox
+    s += `<path d="M420 110a50 50 0 0 1 100 0v80h-100z" fill="${C.panel}" stroke="${C.lcd}" stroke-width="2"/>`;
+    s += `<path d="M470 190v60" stroke="#7a6a55" stroke-width="6"/><path d="M528 160V92" stroke="#9aa3ad" stroke-width="3"/><rect x="528" y="92" width="22" height="13" fill="${C.rust}"/>`;
+    s += `<rect x="436" y="126" width="68" height="42" rx="3" fill="#efe9de"/><path d="M436 126l34 24 34-24" fill="none" stroke="#1c1a17" stroke-width="1.5"/>`;
+    s += T(470, 92, "MSG · R", { size: 10.5, fill: C.lcd, anchor: "middle" });
+    s += col(470, "Messages", "for you, or for any ham who stops by");
+    // paging
+    s += g(700, 54, 1.2, PHONE(["CHAT K4ABC", "Answer", "Later"]));
+    s += `<circle cx="780" cy="66" r="15" fill="${C.rust}"/>` + T(780, 71, "!", { size: 15, weight: 700, anchor: "middle" });
+    s += `<circle class="ping p1" cx="780" cy="66" r="16" fill="none" stroke="${C.rust}" stroke-width="1.5"/>`;
+    s += col(735, "Paging", "CHAT rings your console");
+    return wrap(W, H, s, "Inside a hamlet: one page file served at four sizes, a mailbox, and paging to your phone");
+  };
+
+  ART.run = function () { return wrap(640, 256, stationRow(false), "Your radio, HAMLET on a Pi or PC, and the console on your phone"); };
 
   window.HAMLET_ART = ART;
 })();
