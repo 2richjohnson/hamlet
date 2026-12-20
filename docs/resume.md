@@ -4,10 +4,15 @@ Session handoff: where everything stands, what's running, and what's next. Read 
 
 ## Where we are
 
-**Released:** HAMLET **0.2.0** on PyPI (`hamlet-radio`) and on GitHub Releases. It includes the Windows installer,
-`HAMLET-0.2.0-windows-setup.exe`, which bundles Direwolf 1.8.1 and Hamlib 4.7.2.
+**Released (2026-12-20):** HAMLET **0.3.0** on PyPI and GitHub Releases, with `HAMLET-0.3.0-windows-setup.exe`.
+CI is green on Linux and Windows. The Pi runs 0.3.0 from PyPI. 0.3.0 adds everything below, plus:
+PSK31 and the fldigi modes, the Operate tab, HELLO v1 (`docs/linking.md`), "talking now" on the map,
+coexistence with the user's own fldigi or JS8Call, the Yaesu-CR APRS fix, and FT-991A sideband-on-band-change.
+**Next:** first HELLO test with the second hamlet node (both on 0.3.0, same JS8 frequency).
+Pi upgrade tip: `pip install --no-cache-dir --index-url https://pypi.org/simple hamlet-radio==X`,
+because piwheels or pip's cache can lag a new release.
 
-**On `main`, not released yet** (9 commits after v0.2.0):
+**Background:** what 0.3.0 brought over 0.2.0, as first written:
 
 - **VARA channels** (`kind = "vara"`): HAMLET drives XARA (or VARA) over the VARA TCP host interface.
     - Callers get the microsite menu. The Terminal tab can call out.
