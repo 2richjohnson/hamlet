@@ -811,6 +811,7 @@ function drawMap() {
   if (links) st.forEach(s => {
     if (!pos[s.call]) return;
     const color = BANDC[bandOf(s)];
+    if (s.talk_only) return;
     if (s.direct && home) L.polyline([home, pos[s.call]], {color, weight:2, opacity:s.live ? .8 : .3}).addTo(mLayer);
     else if (s.via && pos[s.via]) {
       const nodeTable = !Object.keys(s.channels).length;

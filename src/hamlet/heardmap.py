@@ -210,6 +210,7 @@ class HeardMap:
         m = APRS_MSG.match(str(ev.get("info") or ""))
         if m:  # APRS message: the real addressee is inside the text
             dst = m[1]
+            ev = dict(ev, info=re.sub(r"\{[A-Za-z0-9}]{1,6}$", "", str(ev.get("info"))[m.end():]).strip())
         if not (is_call(base_call(src)) and is_call(base_call(dst))) or dst in BEACON_DESTS or src == dst:
             return
         if base_call(src) == base_call(dst):
@@ -314,7 +315,7 @@ class HeardMap:
             return None
         return {"call": call, "type": next((k for k in TYPE_ORDER if k in s["kinds"]), "station"), "kinds": sorted(s["kinds"]),
                 "modes": [], "alias": s["alias"], "comment": s["comment"], "symbol": s["symbol"], "grid": s["grid"],
-                "neighbours": s["neighbours"], "direct": True, "via": None, "live": True,
+                "neighbours": s["neighbours"], "direct": False, "via": None, "live": True, "talk_only": True,
                 "last": max([c["last"] for c in s["channels"].values()] + [0]), "channels": {},
                 "lat": s["pos"]["lat"], "lon": s["pos"]["lon"], "pos_source": s["pos"]["source"],
                 "approx": s["pos"]["source"] == "lookup", "pos_via": s["pos"].get("via")}

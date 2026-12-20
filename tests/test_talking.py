@@ -58,6 +58,7 @@ def test_aprs_message_addressee_comes_from_the_text(tmp_path):
     mon(bus, "K1ABC-9", "APRS", ":N3XYZ    :see you at the hamfest{12", ch="aprs")
     t = h.talking()
     assert len(t) == 1 and {t[0]["a"], t[0]["b"]} == {"K1ABC-9", "N3XYZ"} and t[0]["band"] == "aprs"
+    assert t[0]["text"] == "see you at the hamfest"
 
 
 def test_exchanges_go_quiet_then_drop_off(tmp_path):
