@@ -90,7 +90,7 @@ If the node knows nothing about W2ABC: `W2ABC NOT HEARD HERE. ASKING NEARBY HAML
 | Introduce first or relay first | **Introduce first.** Relay only when the two hams share no mode or band |
 | Who may start a relay | **Anyone**: no sign-up, the same as everything else in HAMLET |
 | One relay at a time | **Yes**, with a 20-minute limit (Rich) |
-| CW/RTTY decoder | fldigi has no headless mode (it's a desktop program, so it would need Xvfb). Instead: **minimodem** for RTTY (a command-line program, a Debian package, text in and out). For CW, ggmorse or our own decoder, **deferred** |
+| Keyboard modes (RTTY, PSK, Olivia, FSQ, CW...) | **fldigi through its XML-RPC API** (port 7362). One integration covers every fldigi mode, including its CW decoder. fldigi needs a display, so it runs under `xvfb-run`; that's the method fldigi's own manual documents. This replaces the earlier minimodem idea |
 
 **Low risk:**
 
@@ -103,7 +103,7 @@ It reuses the heard list, the guard and the mailbox, and adds one short exchange
 **Medium risk:**
 
 - live relay, only between channels on **different radios**, with the time limit and one relay at a time;
-- RTTY through minimodem.
+- an fldigi channel: one fldigi mode per channel, starting with PSK31 and Olivia; RTTY comes with it.
 
 **High risk, build only once there are real users:**
 
@@ -112,4 +112,16 @@ It reuses the heard list, the guard and the mailbox, and adds one short exchange
 - **Multi-hop live relays.**
 - **Network-wide `WHERE` queries:** start with the passive "heard lately" lists that ride on sessions the hamlets already have.
 
-Suggested order: (1) `CALL` + check + introduce/store, (2) neighbour `WHERE` from those passive lists, (3) live relay across radios, (4) RTTY, (5) CW.
+Suggested order: (1) `CALL` + check + introduce/store, (2) neighbour `WHERE` from those passive lists, (3) live relay across radios, (4) the fldigi channel (PSK31, Olivia, RTTY), (5) CW, via fldigi's decoder.
+
+## fldigi modes worth offering
+
+| Mode | Width | Why |
+|---|---|---|
+| **PSK31** | about 60 Hz | The most-used fldigi keyboard mode, and quick to type with. Weak in deep fading |
+| **Olivia 8/250 or 16/500** | 250 or 500 Hz | Very robust and slow. Used for HF nets. Within the ≤500 Hz reply limit |
+| **FSQ** | about 300 Hz | Built for messaging: directed calls, queries, relay. Closest in spirit to JS8 and HAMLET; a smaller user base |
+| **RTTY 45** | about 250 Hz shift | The largest legacy user base |
+| **THOR / MT63** | THOR narrow; MT63-2K too wide | Popular with ARES/emcomm. MT63-2K is attended-only outside the segments |
+
+fldigi's **RSID** can recognise which mode a caller is using. A later option is to listen with RSID on and answer in whatever mode the caller used. That's more complex, so it isn't the first step.
