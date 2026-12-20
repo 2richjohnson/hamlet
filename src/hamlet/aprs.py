@@ -24,14 +24,14 @@ def parse_message(src: str, info: bytes) -> Message | None:
     if len(s) < 11 or s[0] != ":" or s[10] != ":":
         return None
     to = s[1:10].strip().upper()
-    body = s[11:]
+    body = s[11:].strip()  # Yaesu radios end messages and acks with CR (ack816\r): not part of the text or msgid
     for kind in ("ack", "rej"):
         if body.startswith(kind) and 0 < len(body) - 3 <= 5 and " " not in body:
             return Message(src, to, "", body[3:].split("}")[0], is_ack=kind == "ack", is_rej=kind == "rej")
     text, msgid = body, None
     if "{" in body:
         text, _, tail = body.rpartition("{")
-        msgid = tail.split("}")[0] or None
+        msgid = tail.split("}")[0].strip() or None
     return Message(src, to, text.strip(), msgid)
 
 

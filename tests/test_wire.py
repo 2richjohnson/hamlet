@@ -63,3 +63,15 @@ def test_chunk_splits_on_words_and_numbers_parts():
 
 def test_short_text_is_one_unnumbered_chunk():
     assert aprs.chunk("1=News 2=WX") == ["1=News 2=WX"]
+
+
+
+def test_yaesu_trailing_cr_is_not_part_of_the_msgid():
+    """Yaesu (FT1D, FT5D...) end messages and acks with CR: ack816\\r must match 816, 1{02\\r is id 02."""
+    a = aprs.parse_message("W4ERJ", b":W4ERJ-10 :ack816\r")
+    assert a.is_ack and a.msgid == "816"
+    m = aprs.parse_message("W4ERJ", b":W4ERJ-10 :1{02\r")
+    assert (m.text, m.msgid) == ("1", "02")
+    m = aprs.parse_message("W4ERJ", b":W4ERJ-10 :NEWS\r\n")
+    assert (m.text, m.msgid) == ("NEWS", None)
+    assert aprs.build_ack("W4ERJ", m.msgid or "02") == b":W4ERJ    :ack02"
