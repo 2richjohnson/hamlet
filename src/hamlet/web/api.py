@@ -137,6 +137,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             await js8.stop()
         if h.rig is not None:
             await h.rig.stop()
+        await app.state.taps.stop()
         if start_station:
             await h.station.stop()
         if dw is not None:
@@ -165,7 +166,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "station": {"call": c.call, "grid": c.grid, "sysop": c.sysop},
             "channels": [{"key": x.key, "name": x.name, "kind": x.kind, "port": x.port, "call": x.call,
                           "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
-                          "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key)}
+                          "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key),
+                          "modem": x.modem, "waterfall": monitor_ok(x)}
                          for x in c.channels],
             "status": h.station.status(),
             "heard": h.store.heard(300),
@@ -176,6 +178,10 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "sim_js8": js8 is not None,
             "rig": rig_info(),
         }
+
+    def monitor_ok(ch) -> bool:
+        from ..audio_share import monitor_device
+        return bool(getattr(app.state, "monitor_override", None) or monitor_device(h.cfg, ch))
 
     def rig_info():
         if h.rig is None:
@@ -458,6 +464,56 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         return {"text": dw.screen(call)}
 
     # ------------------------------------------------------------- live events
+    from ..audiomon import AudioTaps
+    taps = AudioTaps()
+    app.state.taps = taps
+
+    @app.websocket("/ws/audio/{key}")
+    async def ws_audio(sock: WebSocket, key: str):
+        """Raw 8 kHz 16-bit mono receive audio for the waterfall (binary frames)."""
+        from ..audio_share import monitor_device
+        if h.cfg.web_password and not (_authorized(h, sock.headers.get("authorization"))
+                                       or secrets.compare_digest(sock.cookies.get("hamlet", ""), _token(h))):
+            await sock.close(code=4401)
+            return
+        try:
+            ch = h.cfg.channel(key)
+        except KeyError:
+            await sock.close(code=4404)
+            return
+        dev = getattr(app.state, "monitor_override", None) or monitor_device(h.cfg, ch)
+        await sock.accept()
+        if dev is None:
+            await sock.send_json({"error": "This radio's sound card isn't shared, so the waterfall can't listen "
+                                           "while Direwolf does. Shared audio needs [system] manage = \"systemd-user\"."})
+            await sock.close()
+            return
+        tap = taps.tap(key, dev)
+        q = await tap.join()
+
+        async def pump():
+            while True:
+                data = await q.get()
+                if data is None:
+                    await sock.send_json({"error": tap.error or "audio stopped"})
+                    return
+                await sock.send_bytes(data)
+
+        async def watch():  # returns when the browser goes away
+            while (await sock.receive())["type"] != "websocket.disconnect":
+                pass
+
+        tasks = [asyncio.create_task(pump()), asyncio.create_task(watch())]
+        try:
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        except (WebSocketDisconnect, RuntimeError, asyncio.CancelledError):
+            pass
+        finally:
+            for t in tasks:
+                t.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            await tap.leave(q)
+
     @app.websocket("/ws")
     async def ws(sock: WebSocket):
         if h.cfg.web_password and not (_authorized(h, sock.headers.get("authorization"))

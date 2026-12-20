@@ -25,7 +25,14 @@ header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:lin
 .pill.down{border-color:var(--red);color:var(--red)}
 .pill.sim{border-color:var(--amber);color:var(--amber)}
 .spacer{flex:1}
-#rigcard .freq{font-family:var(--mono);font-size:34px;font-weight:700;letter-spacing:.02em}
+#rigcard .freq{cursor:ns-resize;user-select:none;outline:none}
+#rigcard .freq:focus{text-decoration:underline dotted var(--amber)}
+.dial button{padding:4px 9px;font-family:var(--mono)}
+#wfwrap{position:relative;margin-top:8px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#000}
+#wf{display:block;width:100%;height:220px;cursor:crosshair}
+#wfscale{display:block;width:100%;height:22px;background:#0b1520}
+#wftip{position:absolute;pointer-events:none;background:#0b1520e0;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font:12px var(--mono);display:none}
+#rigcard .freqfont-family:var(--mono);font-size:34px;font-weight:700;letter-spacing:.02em}
 #rigcard .tx{background:var(--red);color:#fff;border-radius:6px;padding:2px 10px;font-weight:800;font-family:var(--mono)}
 #rigcard .rx{border:1px solid var(--green);color:var(--green);border-radius:6px;padding:2px 10px;font-family:var(--mono)}
 #rigcard .meter{display:inline-block;min-width:92px;margin-right:10px}
@@ -125,8 +132,15 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <div class="row"><h3 style="margin:0" id="rigname">Radio</h3><span class="spacer"></span><span class="small muted" id="rigseen"></span></div>
     <div id="rigwarn"></div>
     <div class="row" style="align-items:baseline;gap:14px;margin-top:6px">
-      <span class="freq" id="rigfreq">—</span><span class="mono" id="rigmode"></span><span id="rigptt"></span>
+      <span class="freq" id="rigfreq" tabindex="0" title="Scroll or ↑/↓ to tune">—</span><span class="mono" id="rigmode"></span><span id="rigptt"></span>
       <span class="small muted" id="rigpwr"></span>
+    </div>
+    <div class="row small dial" style="margin-top:6px;gap:4px">
+      <button class="btn" data-step="-1000">−1k</button><button class="btn" data-step="-100">−100</button><button class="btn" data-step="-10">−10</button>
+      <button class="btn" data-step="10">+10</button><button class="btn" data-step="100">+100</button><button class="btn" data-step="1000">+1k</button>
+      <span class="muted" style="margin-left:8px">wheel/arrows step</span>
+      <select id="rigstep"><option value="10">10 Hz</option><option value="100" selected>100 Hz</option><option value="500">500 Hz</option><option value="1000">1 kHz</option><option value="5000">5 kHz</option></select>
+      <span class="muted">· scroll on the frequency, or click it and use ↑ ↓</span>
     </div>
     <div class="small" id="rigmeters" style="margin-top:6px"></div>
     <div class="row small" style="margin-top:10px;flex-wrap:wrap" id="rigpresets"></div>
@@ -139,6 +153,17 @@ button.warn{border-color:var(--amber);color:var(--amber)}
       <button class="btn" id="rigsetw">Set power</button>
     </div>
     <div class="small muted" style="margin-top:6px">Live from the radio over CAT (rigctld). The transmit gate uses the radio's <i>actual</i> frequency: if it's moved off the channel, unattended beacons and sends wait until it's back.</div>
+  </div>
+  <div class="card" id="wfcard" style="display:none;margin-bottom:14px">
+    <div class="row"><h3 style="margin:0">Waterfall</h3>
+      <select id="wfch" class="small"></select>
+      <button class="btn" id="wfgo">▶ Start</button>
+      <span class="small muted" id="wflevel"></span><span class="spacer"></span>
+      <label class="small">contrast <input type="range" id="wfrange" min="20" max="70" value="45" style="width:90px"></label>
+    </div>
+    <div id="wfwrap"><canvas id="wf"></canvas><canvas id="wfscale"></canvas><div id="wftip"></div></div>
+    <div class="small muted" style="margin-top:6px" id="wfhelp">Receive audio from the radio, live. Dashed lines are where Direwolf listens (its two tones).
+      On the HF rig, <b>click a signal</b> to tune it onto Direwolf's tones. Streams only while open (about 16 kB/s).</div>
   </div>
   <div class="grid" id="chans"></div>
   <div class="grid" style="margin-top:14px">
@@ -374,6 +399,7 @@ async function refresh() {
   if (S.sim_js8) $("#simjs8").style.display = "";
   if (S.sim) { $("#psim").style.display = ""; $("#tsim").style.display = ""; }
   if (S.rig) renderRig(S.rig);
+  wfChannels();
   $("#firstrun").style.display = S.station.call === "N0CALL" ? "" : "none";
   renderChans(); renderSessions(); renderHeard(); renderMsgs(); renderQrv(); renderChatWho(); fillPorts();
 }
@@ -738,6 +764,121 @@ $("#pctl").onclick = async () => {
   toast(here ? "Attended: you're the control operator at the console." : "Unattended: the station follows automatic-control rules.");
 };
 
+// --- waterfall
+const WF = {ws: null, buf: new Float32Array(0), N: 1024, ch: null, rows: 0, floor: -90, maxHz: 3500, peak: 0, sumsq: 0, n: 0};
+const WFRATE = 8000;
+const fftTw = (() => { const t = {}; return N => t[N] || (t[N] = Array.from({length: N / 2}, (_, k) => [Math.cos(-2 * Math.PI * k / N), Math.sin(-2 * Math.PI * k / N)])); })();
+const hann = (() => { const t = {}; return N => t[N] || (t[N] = Float32Array.from({length: N}, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)))); })();
+function fftMag(x) {  // radix-2 in place, returns dB magnitudes of bins 0..N/2
+  const N = x.length, re = Float64Array.from(x), im = new Float64Array(N), tw = fftTw(N);
+  for (let i = 1, j = 0; i < N; i++) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; } }
+  for (let len = 2; len <= N; len <<= 1) {
+    const step = N / len;
+    for (let i = 0; i < N; i += len) for (let k = 0; k < len / 2; k++) {
+      const [c, s] = tw[k * step], a = i + k, b = a + len / 2;
+      const tr = re[b] * c - im[b] * s, ti = re[b] * s + im[b] * c;
+      re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+    }
+  }
+  const out = new Float32Array(N / 2);
+  for (let k = 0; k < N / 2; k++) out[k] = 10 * Math.log10((re[k] * re[k] + im[k] * im[k]) / (N * N) + 1e-14);
+  return out;
+}
+function wfColor(v) {  // 0..1 -> dark blue, cyan, yellow, red
+  const stops = [[0, 0, 0, 20], [0.3, 0, 60, 160], [0.55, 0, 200, 200], [0.75, 240, 230, 0], [1, 255, 40, 0]];
+  v = Math.max(0, Math.min(1, v));
+  for (let i = 1; i < stops.length; i++) if (v <= stops[i][0]) {
+    const [a, b] = [stops[i - 1], stops[i]], t = (v - a[0]) / (b[0] - a[0]);
+    return [0, 1, 2].map(j => a[j + 1] + (b[j + 1] - a[j + 1]) * t);
+  }
+  return stops[stops.length - 1].slice(1);
+}
+function wfChannels() {
+  const list = (S.channels || []).filter(c => c.waterfall);
+  $("#wfcard").style.display = list.length ? "" : "none";
+  const sel = $("#wfch"), cur = sel.value;
+  sel.innerHTML = list.map(c => `<option value="${c.key}">${esc(c.name)}${c.net ? " · " + esc(c.net) : ""}</option>`).join("");
+  if (cur) sel.value = cur; else if (RIG && RIG.channel && list.some(c => c.key === RIG.channel)) sel.value = RIG.channel;
+}
+function wfChan() { return (S.channels || []).find(c => c.key === $("#wfch").value); }
+function wfStart() {
+  wfStop(); const ch = wfChan(); if (!ch) return;
+  WF.ch = ch; WF.maxHz = ch.modem === 300 ? 3200 : 3800; WF.buf = new Float32Array(0);
+  const cv = $("#wf"); cv.width = cv.clientWidth || 800; cv.height = 220;
+  const ctx = cv.getContext && cv.getContext("2d"); if (ctx) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cv.width, cv.height); }
+  wfScale();
+  WF.ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/audio/" + ch.key);
+  WF.ws.binaryType = "arraybuffer";
+  WF.ws.onmessage = ev => {
+    if (typeof ev.data === "string") { const m = JSON.parse(ev.data); if (m.error) { toast(m.error); $("#wflevel").textContent = m.error; wfStop(); } return; }
+    const s = new Int16Array(ev.data), f = new Float32Array(s.length);
+    for (let i = 0; i < s.length; i++) { f[i] = s[i] / 32768; WF.sumsq += f[i] * f[i]; WF.peak = Math.max(WF.peak, Math.abs(f[i])); }
+    WF.n += s.length;
+    const nb = new Float32Array(WF.buf.length + f.length); nb.set(WF.buf); nb.set(f, WF.buf.length); WF.buf = nb;
+    while (WF.buf.length >= WF.N) { wfRow(WF.buf.subarray(0, WF.N)); WF.buf = WF.buf.slice(WF.N / 2); }
+    if (WF.n >= WFRATE) { wfLevel(); }
+  };
+  WF.ws.onclose = () => { if (WF.ws) { $("#wfgo").textContent = "▶ Start"; WF.ws = null; } };
+  $("#wfgo").textContent = "■ Stop";
+}
+function wfStop() { if (WF.ws) { const w = WF.ws; WF.ws = null; w.close(); } $("#wfgo").textContent = "▶ Start"; }
+function wfLevel() {
+  const rms = Math.sqrt(WF.sumsq / WF.n), db = 20 * Math.log10(rms + 1e-9), pk = WF.peak;
+  const verdict = pk > 0.98 ? '<b class="bad">clipping: turn the radio audio down</b>' : db < -45 ? '<span class="warnc">quiet: more audio would help</span>' : '<span class="ok">good level</span>';
+  $("#wflevel").innerHTML = `audio ${db.toFixed(0)} dBFS · peak ${(pk * 100).toFixed(0)}% · ${verdict}`;
+  WF.sumsq = 0; WF.n = 0; WF.peak = 0;
+}
+function wfRow(x) {
+  const cv = $("#wf"), ctx = cv.getContext && cv.getContext("2d"); if (!ctx) return;
+  const w = hann(WF.N), y = new Float32Array(WF.N); for (let i = 0; i < WF.N; i++) y[i] = x[i] * w[i];
+  const mag = fftMag(y), binHz = WFRATE / WF.N, maxBin = Math.floor(WF.maxHz / binHz);
+  const sorted = Array.from(mag.slice(3, maxBin)).sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)];
+  WF.floor = WF.floor * 0.95 + med * 0.05;
+  const range = +$("#wfrange").value, lo = WF.floor - 3;
+  ctx.drawImage(cv, 0, 0, cv.width, cv.height - 1, 0, 1, cv.width, cv.height - 1);  // scroll down one line
+  const img = ctx.createImageData(cv.width, 1);
+  for (let px = 0; px < cv.width; px++) {
+    const k = Math.min(maxBin, Math.floor(px / cv.width * maxBin));
+    const [r, g, b] = wfColor((mag[k] - lo) / range);
+    img.data.set([r, g, b, 255], px * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function wfTones() { const c = WF.ch || wfChan(); return !c ? [] : c.modem === 300 ? [1600, 1800] : c.modem === 1200 ? [1200, 2200] : []; }
+function wfRigHere() { const c = WF.ch || wfChan(); return RIG && RIG.up && c && RIG.channel === c.key && /LSB|USB/.test(RIG.mode || ""); }
+function wfRF(audio) { return /LSB/.test(RIG.mode) ? RIG.freq - audio : RIG.freq + audio; }
+function wfScale() {
+  const cv = $("#wfscale"); if (!cv.getContext) return; const ctx = cv.getContext("2d"); if (!ctx) return;
+  cv.width = cv.clientWidth || 800; cv.height = 22; ctx.fillStyle = "#0b1520"; ctx.fillRect(0, 0, cv.width, 22);
+  ctx.fillStyle = "#8aa0b4"; ctx.font = "11px monospace";
+  for (let hz = 0; hz <= WF.maxHz; hz += 500) {
+    const x = hz / WF.maxHz * cv.width; ctx.fillRect(x, 0, 1, hz % 1000 ? 4 : 7);
+    if (hz % 1000 === 0 && hz) ctx.fillText(wfRigHere() ? (wfRF(hz) / 1e3).toFixed(1) : hz + "", x + 2, 17);
+  }
+  ctx.fillStyle = "#f2a93b";
+  wfTones().forEach(t => { const x = t / WF.maxHz * cv.width; ctx.fillRect(x, 0, 1, 22); });
+  const wrap = $("#wfwrap"); wrap.querySelectorAll(".tone").forEach(e => e.remove());
+  wfTones().forEach(t => { const d = document.createElement("div"); d.className = "tone";
+    d.style.cssText = `position:absolute;top:0;height:220px;left:${t / WF.maxHz * 100}%;border-left:1px dashed #f2a93b88;pointer-events:none`; wrap.appendChild(d); });
+}
+$("#wfgo").onclick = () => WF.ws ? wfStop() : wfStart();
+$("#wfch").onchange = () => { if (WF.ws) wfStart(); else { WF.ch = wfChan(); wfScale(); } };
+$("#wf").onmousemove = e => {
+  const r = e.target.getBoundingClientRect(), a = Math.round((e.clientX - r.left) / r.width * WF.maxHz);
+  const tip = $("#wftip"); tip.style.display = "block"; tip.style.left = Math.min(e.clientX - r.left + 10, r.width - 170) + "px"; tip.style.top = (e.clientY - r.top + 10) + "px";
+  tip.textContent = `${a} Hz` + (wfRigHere() ? ` · ${(wfRF(a) / 1e6).toFixed(5)} MHz · click to tune` : "");
+};
+$("#wf").onmouseleave = () => { $("#wftip").style.display = "none"; };
+$("#wf").onclick = e => {
+  if (!wfRigHere()) { toast("Click-to-tune works on the HF rig channel in a sideband data mode"); return; }
+  if (RIG.ptt) { toast("Radio is transmitting"); return; }
+  const r = e.target.getBoundingClientRect(), a = (e.clientX - r.left) / r.width * WF.maxHz;
+  const t = wfTones(), centre = t.length ? (t[0] + t[1]) / 2 : 1500;
+  const hz = Math.round((/LSB/.test(RIG.mode) ? RIG.freq - a + centre : RIG.freq + a - centre) / 10) * 10;
+  rigSet({hz});
+};
+window.addEventListener("resize", () => { if (WF.ch) wfScale(); });
+
 // --- radio (rigctld)
 let RIG = null, rigBuilt = false;
 const fmtHz = hz => { const s = String(hz).padStart(7, "0"); const m = s.slice(0, -6), k = s.slice(-6, -3), h = s.slice(-3); return `${m}.${k}.${h}`; };
@@ -756,7 +897,7 @@ function renderRig(r) {
     $("#rigwarn").innerHTML = `<div class="alert" style="margin-top:8px">Can't reach the radio through rigctld${r.error ? ": " + esc(r.error) : ""}. Is the FT-991A on and rigctld running?</div>`;
     return;
   }
-  $("#rigfreq").textContent = fmtHz(r.freq);
+  if (dialHz == null) $("#rigfreq").textContent = fmtHz(r.freq);
   $("#rigmode").textContent = r.mode;
   $("#rigptt").innerHTML = r.ptt ? '<span class="tx">TX</span>' : '<span class="rx">RX</span>';
   $("#rigpwr").textContent = r.power_set_w != null ? `power set ${r.power_set_w} W` : "";
@@ -776,9 +917,22 @@ function renderRig(r) {
 function rigAgo(ts) { const s = Math.round(Date.now() / 1000 - ts); return s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago"; }
 async function rigSet(body) {
   try { const r = await api("/api/rig", {json: body}); renderRig(r);
-        toast(body.hz ? `Tuned to ${fmtHz(body.hz)} ${body.mode || ""}` : `Power set to ${body.watts} W`); }
+        toast(body.hz ? `Tuned to ${fmtHz(body.hz)} ${body.mode || ""}` : `Power set to ${body.watts} W`); if (WF.ch) wfScale(); }
   catch (e) { toast(e.message); }
 }
+let dialT = null, dialHz = null;
+function dialMove(delta) {
+  if (!RIG || !RIG.up) return;
+  if (RIG.ptt) { toast("Radio is transmitting"); return; }
+  dialHz = Math.round(((dialHz ?? RIG.freq) + delta) / Math.abs(delta || 1)) * Math.abs(delta || 1);
+  $("#rigfreq").textContent = fmtHz(dialHz); $("#rigfreq").style.color = "var(--amber)";
+  clearTimeout(dialT);
+  dialT = setTimeout(async () => { const hz = dialHz; dialHz = null; $("#rigfreq").style.color = "";
+    try { renderRig(await api("/api/rig", {json: {hz}})); if (WF.ch) wfScale(); } catch (e) { toast(e.message); renderRig(RIG); } }, 250);
+}
+document.querySelectorAll(".dial [data-step]").forEach(b => b.onclick = () => dialMove(+b.dataset.step));
+$("#rigfreq").addEventListener("wheel", e => { e.preventDefault(); dialMove((e.deltaY < 0 ? 1 : -1) * +$("#rigstep").value); }, {passive: false});
+$("#rigfreq").onkeydown = e => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); dialMove((e.key === "ArrowUp" ? 1 : -1) * +$("#rigstep").value); } };
 $("#rigtune").onclick = () => { const mhz = parseFloat($("#righz").value); if (!mhz) { toast("Enter a frequency in MHz"); return; }
   rigSet({hz: Math.round(mhz * 1e6), mode: $("#rigmodesel").value}); };
 $("#rigsetw").onclick = () => { const w = +$("#rigw").value; if (!w) { toast("Enter watts"); return; } rigSet({watts: w}); };

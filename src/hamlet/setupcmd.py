@@ -135,6 +135,11 @@ class Setup:
         conf = (cfg.system.get("direwolf_conf") if cfg else None) or "~/direwolf.conf"
         has_radios = bool(cfg and any(c.kind != "js8" for c in cfg.channels))
         if has_radios:
+            from .audio_share import asound_block, merge_asoundrc, shared
+            if shared(cfg):
+                asoundrc = Path("~/.asoundrc").expanduser()
+                self._write(asoundrc, merge_asoundrc(asoundrc.read_text() if asoundrc.exists() else "",
+                                                     asound_block(cfg)))
             self._write(Path(conf).expanduser(), direwolf_conf(cfg))
         # 3. services
         self._write(self.unit_dir / "hamlet.service", hamlet_service(self.hamlet_bin, self.data))

@@ -212,6 +212,10 @@ class Applier:
         files = {self.cfg.path: new_text}
         if new.system.get("manage") == "systemd-user" and any(c.kind != "js8" for c in new.channels):
             files[Path(new.system.get("direwolf_conf", "~/direwolf.conf")).expanduser()] = direwolf_conf(new)
+            from .audio_share import asound_block, merge_asoundrc, shared
+            if shared(new):
+                rc = Path("~/.asoundrc").expanduser()
+                files[rc] = merge_asoundrc(rc.read_text() if rc.exists() else "", asound_block(new))
             unit = rigctld_unit(new.rig)
             if unit:
                 files[self.unit_dir / "rigctld.service"] = unit

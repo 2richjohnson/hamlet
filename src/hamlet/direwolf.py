@@ -30,9 +30,14 @@ def direwolf_conf(cfg: Config) -> str:
         if ch.modem not in MODEMS:
             raise ConfigError(f"channel {ch.key}: modem must be one of {sorted(MODEMS)}")
         n = ch.port // 2
+        from .audio_share import card_of, device_for, shared
+        share = shared(cfg) and card_of(ch.audio) is not None
+        dev = device_for(ch) if share else (_alsa(ch.audio) if ch.audio else 'plughw:CHANGE_ME,0')
         out += [
-            f"# --- {ch.name}{' · ' + ch.freq if ch.freq else ''}",
-            f"ADEVICE{n} {_alsa(ch.audio) if ch.audio else 'plughw:CHANGE_ME,0'}",
+            f"# --- {ch.name}{' · ' + ch.freq if ch.freq else ''}"
+            + (f"  (shared sound card {ch.audio}: see ~/.asoundrc)" if share else ""),
+            f"ADEVICE{n} {dev}",
+            *(["ARATE 48000"] if share else []),
             "ACHANNELS 1",
             f"CHANNEL {ch.port}",
             f"MYCALL {ch.call}",
