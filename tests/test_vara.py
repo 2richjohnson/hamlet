@@ -159,7 +159,7 @@ def test_xara_command_line_from_the_channel():
     from hamlet.config import parse_config
     from hamlet.radios import xara_unit
     from hamlet.supervisor import programs_for, xara_args, xara_ptt
-    assert xara_ptt("RIG 2 localhost:4532") == "rigctld:localhost:4532"
+    assert xara_ptt("RIG 2 localhost:4532") == "rigctld:127.0.0.1:4532"
     assert xara_ptt("/dev/ttyUSB1 RTS") == "rts:/dev/ttyUSB1" and xara_ptt("COM5 DTR") == "dtr:COM5"
     assert xara_ptt("cm108:/dev/hidraw0") == "cm108:/dev/hidraw0" and xara_ptt("") is None
     with pytest.raises(ValueError):
@@ -170,7 +170,7 @@ def test_xara_command_line_from_the_channel():
     cfg = parse_config(text)
     a = xara_args(cfg, cfg.channel("vara"))
     assert a[:2] == ["--call", "W4ERJ"] and "--hf" in a and a[a.index("--hf") + 1] == "2300"
-    assert a[a.index("--capture") + 1] == "hamlet_vara" and a[a.index("--ptt") + 1] == "rigctld:localhost:4532"
+    assert a[a.index("--capture") + 1] == "hamlet_vara" and a[a.index("--ptt") + 1] == "rigctld:127.0.0.1:4532"
     assert "--radio" in a and a[a.index("--kiss-port") + 1] == "off"
     lo = parse_config(text.replace("grid = \"EM93\"", "grid = \"EM93\"\nlisten_only = true"))
     assert "--radio" not in xara_args(lo, lo.channel("vara"))  # listen-only: XARA can't key the radio at all

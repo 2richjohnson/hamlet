@@ -50,7 +50,8 @@ def xara_ptt(ptt: str) -> str | None:
         return p
     m = re.match(r"^RIG\s+\d+\s+(\S+?)(?::(\d+))?$", p, re.I)
     if m:
-        return f"rigctld:{m[1]}:{m[2] or 4532}"
+        host = "127.0.0.1" if m[1].lower() == "localhost" else m[1]  # rigctld listens on IPv4; localhost may be ::1
+        return f"rigctld:{host}:{m[2] or 4532}"
     m = re.match(r"^(\S+)\s+(-?)(RTS|DTR)\b", p, re.I)
     if m and not m[2]:
         return f"{m[3].lower()}:{m[1]}"
