@@ -76,6 +76,7 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
             except KeyError:
                 return False
             return bool(ch.audio and rc.audio and (card_of(ch.audio) or ch.audio) == (card_of(rc.audio) or rc.audio))
+        rig.on_rig = on_rig
         station.guard.actual_mhz = lambda ch: rig.actual_mhz() if on_rig(ch) else None
         station.actual_mode = lambda ch: rig.actual_mode() if on_rig(ch) else None
     heard.mode_of = {c.key: c.mode for c in cfg.channels}

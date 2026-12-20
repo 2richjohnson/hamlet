@@ -979,6 +979,20 @@ function rigBuild(r) {
   $("#rigmodesel").innerHTML = r.modes.map(m => `<option>${m}</option>`).join("");
   $("#rigw").max = r.max_watts;
 }
+// One radio, several channels: say which channel the radio is serving right now.
+// Only warn when it's on none of them (then every channel on it holds unattended sends).
+function rigWhere(r) {
+  const mine = S ? S.channels.filter(c => c.on_rig || c.key === r.channel) : [];
+  if (!mine.length) return "";
+  const mhz = r.freq / 1e6, near = c => Math.abs(mhz - parseFloat(c.freq)) <= 0.002;
+  const live = mine.filter(near);
+  if (live.length) {
+    const rest = mine.filter(c => !near(c));
+    return `<div class="small" style="margin-top:8px"><span class="ok">●</span> On <b>${live.map(c => esc(c.name)).join(", ")}</b>`
+      + (rest.length ? `<span class="muted">. ${rest.map(c => esc(c.name)).join(", ")} ${rest.length > 1 ? "wait" : "waits"} until you tune there.</span>` : "") + `</div>`;
+  }
+  return `<div class="alert" style="margin-top:8px">Radio is on ${(mhz).toFixed(3)} MHz, which isn't any channel's frequency (${mine.map(c => esc(c.name) + " " + esc(c.freq)).join(", ")}). Unattended beacons and sends on those channels are held until you tune to one.</div>`;
+}
 function renderRig(r) {
   if (!r) return; RIG = r; $("#rigcard").style.display = ""; if (r.presets) rigBuild(r);
   $("#rigname").textContent = r.name || "Radio";
@@ -991,10 +1005,7 @@ function renderRig(r) {
   $("#rigmode").textContent = r.mode;
   $("#rigptt").innerHTML = r.ptt ? '<span class="tx">TX</span>' : '<span class="rx">RX</span>';
   $("#rigpwr").textContent = r.power_set_w != null ? `power set ${r.power_set_w} W` : "";
-  const ch = S && S.channels.find(c => c.key === r.channel);
-  const want = ch && parseFloat(ch.freq);
-  $("#rigwarn").innerHTML = want && Math.abs(r.freq / 1e6 - want) > 0.002
-    ? `<div class="alert" style="margin-top:8px">Radio is off the ${esc(ch.name)} frequency (${want} MHz). Unattended beacons and sends on that channel are held until it's back.</div>` : "";
+  $("#rigwarn").innerHTML = rigWhere(r);
   const cls = (v, ok, warn) => v == null ? "" : v <= ok ? "ok" : v <= warn ? "warnc" : "bad";
   const m = r.ptt ? r : (r.last_tx || null);
   $("#rigmeters").innerHTML = m ? `<span class="muted">${r.ptt ? "Transmitting:" : "Last transmission (" + rigAgo(m.ts) + "):"}</span>
