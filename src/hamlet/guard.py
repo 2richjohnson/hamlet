@@ -114,6 +114,8 @@ class Guard:
         state = self.state()
         if self.listen_only:
             ok, rule = False, "listen-only station ([station] listen_only = true)"
+        elif getattr(ch, "receive_only", False):
+            ok, rule = False, f"receive-only channel ({ch.key}: receive_only = true)"
         elif payload is not None and not plain_text(payload):
             ok, rule = False, "not plain text (§97.113(a)(4))"
         else:

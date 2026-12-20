@@ -153,3 +153,22 @@ def test_profile_errors_and_render():
     with pytest.raises(ProfileError, match="no link profile"):
         load_profile("nonesuch")
     assert render({"a": "{on}", "b": "x {to}"}, {"on": False, "to": "K4ABC"}) == {"a": False, "b": "x K4ABC"}
+
+
+async def test_receive_only_channel_turns_program_automation_off_and_never_sends(tmp_path):
+    fake = FakeJF8Call()
+    await fake.start()
+    (tmp_path / "site.txt").write_text(SITE)
+    (tmp_path / "hamlet.toml").write_text(CFG.format(driver="jf8call", url=fake.url, port=0) + "receive_only = true\n")
+    h = build(load_config(tmp_path / "hamlet.toml"), data_dir=tmp_path)
+    h.station.guard.state = lambda: "attended"  # even attended
+    await h.station.start()
+    try:
+        await until(lambda: h.station.js8_up and fake.config["autoReply"] is False and fake.config["heartbeatEnabled"] is False)
+        await fake.decoded("K4ABC", "W4ERJ", "MENU")
+        await until(lambda: h.heard.st.get("K4ABC"))  # still hears and maps
+        await asyncio.sleep(0.3)
+        assert fake.sent_text() == [] and h.station.js8_heartbeat(h.cfg.channel("js8")) is False
+    finally:
+        await h.station.stop()
+        await fake.stop()

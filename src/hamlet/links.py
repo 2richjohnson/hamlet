@@ -144,7 +144,8 @@ class MessageLink:
     """One connection to one program. Reconnects forever; hands TextEvents to `on_event`."""
 
     def __init__(self, profile: Profile, on_event, host: str = "127.0.0.1", port: int = 0, url: str = "",
-                 on_state=None):
+                 on_state=None, receive_only: bool = False):
+        self.receive_only = receive_only
         self.p, self.on_event, self.on_state = profile, on_event, on_state
         self.host, self.port = host, port or profile.port
         self.url = url or profile.url
@@ -189,7 +190,7 @@ class MessageLink:
     def _state(self, up: bool) -> None:
         if up and not self.up:
             for name, on in self.p.on_connect.items():  # e.g. app's own heartbeat off: HAMLET's guard decides
-                self.command(name, on=on)
+                self.command(name, on=False if self.receive_only else on)  # receive-only: everything automatic off
         if up != self.up:
             self.up = up
             if self.on_state:

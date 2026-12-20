@@ -420,7 +420,7 @@ class Station:
             self.bus.publish("link", link="js8", up=up, channel=ch.key, program=prof.name)
 
         return MessageLink(prof, lambda ev: self._on_text(ch, ev), host=ch.host, port=ch.api_port, url=ch.url,
-                           on_state=state)
+                           on_state=state, receive_only=ch.receive_only or self.cfg.listen_only)
 
     def _js8_send(self, ch: Channel, to: str, text: str, kind: str = "reply") -> bool:
         text = " ".join(text.upper().replace("\n", " ").split())[:200]

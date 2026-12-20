@@ -59,6 +59,7 @@ def asound_block(cfg: Config, chans=capture_channels) -> str:
         out += [
             f"pcm.hamlet_{ch.key}_snoop {{",
             f"  type dsnoop",
+            f"  hint {{ show on description \"HAMLET shared input: {ch.name}\" }}",
             f"  ipc_key {key}",
             f"  ipc_perm 0660",
             f"  slave {{ pcm \"hw:{card},{dev}\" rate {RATE} channels {chans(card)} format S16_LE"
@@ -66,6 +67,7 @@ def asound_block(cfg: Config, chans=capture_channels) -> str:
             "}",
             f"pcm.hamlet_{ch.key} {{",
             "  type asym",
+            f"  hint {{ show on description \"HAMLET: {ch.name}\" }}",
             f"  capture.pcm \"plug:hamlet_{ch.key}_snoop\"",
             f"  playback.pcm \"plughw:{card},{dev}\"",
             "}",
