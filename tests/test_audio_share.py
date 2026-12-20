@@ -71,6 +71,9 @@ audio = "plughw:CARD=CODEC,DEV=0"
     for key in ("net105", "vara"):
         assert f"pcm.hamlet_{key} {{" in blk and f"pcm.hamlet_{key}_snoop {{" in blk
     assert len({ln for ln in blk.splitlines() if "ipc_key" in ln}) == 4  # aprs in/out, CODEC in/out
+    import zlib
+    old_key = 4100 + zlib.crc32(b"net105") % 50000  # what the per-channel layout used for net105's dsnoop
+    assert f"ipc_key {old_key}\n" in blk  # so programs still on the old layout keep sharing the card
 
 
 def test_merge_keeps_user_content_and_replaces_old_block():

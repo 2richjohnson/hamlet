@@ -77,7 +77,11 @@ def asound_block(cfg: Config, chans=capture_channels, pchans=playback_channels) 
             cards.setdefault(c, []).append(ch)
     for (card, dev), chs in cards.items():
         base = f"hamlet_card_{re.sub(r'[^A-Za-z0-9]', '_', card)}" + (f"_{dev}" if dev else "")
-        key = 4100 + zlib.crc32(f"{card},{dev}".encode()) % 50000  # stable ipc keys per card
+        # ipc keys: programs share a dsnoop/dmix only if they use the same key. The capture key comes from the
+        # card's first channel (what earlier versions used per channel), so programs still running with the
+        # old layout (JF8Call, the waterfall) keep sharing the card while this one is put in place.
+        key = 4100 + zlib.crc32(chs[0].key.encode()) % 50000
+        out_key = 4100 + zlib.crc32((chs[0].key + ":out").encode()) % 50000
         names = ", ".join(c.name for c in chs)
         out += [
             f"pcm.{base}_in {{",
@@ -89,7 +93,7 @@ def asound_block(cfg: Config, chans=capture_channels, pchans=playback_channels) 
             "}",
             f"pcm.{base}_out {{",
             "  type dmix",
-            f"  ipc_key {key + 1}",
+            f"  ipc_key {out_key}",
             "  ipc_perm 0660",
             f"  slave {{ pcm \"hw:{card},{dev}\" rate {RATE} channels {pchans(card)} format S16_LE"
             f" period_size 1024 buffer_size 8192 }}",

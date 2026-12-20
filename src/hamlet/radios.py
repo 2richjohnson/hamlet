@@ -337,6 +337,10 @@ class Applier:
             for u in xara:
                 await self.sys.run("systemctl", "--user", "enable", u)
                 await self.sys.run("systemctl", "--user", "restart", u)
+        if any(p.name == ".asoundrc" for p in changed):  # other programs on the shared cards pick up the new layout
+            for u in ("jf8call",):
+                if (self.unit_dir / f"{u}.service").exists():
+                    await self.sys.run("systemctl", "--user", "try-restart", u)
         unit_changed = any(p.name == "rigctld.service" for p in changed)
         if unit_changed:
             await self.sys.run("systemctl", "--user", "daemon-reload")
