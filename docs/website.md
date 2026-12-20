@@ -25,3 +25,10 @@ Seven radio-flavoured marks (A, three radios, is the current pick), shown large,
 Mockup 2 takes `?logo=radios|bars|mast|signal-h|dial|handheld|morse`.
 
 [**Open the logo options →**](mockup/logos/index.html){ target=_blank }
+
+## Site outline (wireframe)
+
+The whole w4erj.com site, mainly about HAMLET, with room for other projects later. Pages: Home, What is HAMLET (mockup 2 goes here), Download, Wiki, Map, News, Projects, About.
+It's a plain wireframe: yellow notes explain each block. Agree on the structure first, then polish.
+
+[**Open the site outline →**](mockup/outline/index.html){ target=_blank }

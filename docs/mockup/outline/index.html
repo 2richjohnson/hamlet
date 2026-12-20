@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>w4erj.com · site outline</title>
+<style>
+  :root{--paper:#f5f0e6;--paper-2:#ece5d7;--ink:#1c1a17;--muted:#655e53;--rule:#cfc6b6;--accent:#b8401a;--teal:#0f5257;--note:#fff4c2;
+        --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:Charter,"Bitstream Charter",Cambria,Georgia,serif;font-size:17px;line-height:1.5}
+  a{color:var(--accent)}
+  :focus-visible{outline:3px solid var(--teal);outline-offset:2px;border-radius:3px}
+  .ribbon{background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:12px;text-align:center;padding:6px 10px}
+  .ribbon b{color:#ffb547}
+  header{border-bottom:1.5px solid var(--ink);background:var(--paper)}
+  .bar{max-width:1180px;margin:0 auto;padding:0 22px;display:flex;align-items:center;gap:26px;min-height:64px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:700;font-size:22px;letter-spacing:.08em;cursor:pointer;background:none;border:0;color:var(--ink)}
+  .brand span{width:34px;height:34px;display:block}
+  nav{display:flex;gap:4px;flex-wrap:wrap}
+  nav button{background:none;border:0;font:inherit;font-size:15.5px;padding:10px 12px;border-radius:6px;cursor:pointer;color:var(--ink)}
+  nav button[aria-current="page"]{background:var(--ink);color:var(--paper)}
+  nav button:hover{background:var(--paper-2)}
+  nav button[aria-current="page"]:hover{background:var(--ink)}
+  .ver{margin-left:auto;font-family:var(--mono);font-size:12.5px;border:1.5px solid var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer;background:none}
+  main{max-width:1180px;margin:0 auto;padding:30px 22px 60px}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(30px,4vw,44px);line-height:1.1;margin:4px 0 6px}
+  .crumb{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+  .lede{color:#3a352f;max-width:44em;margin:0 0 22px}
+  /* wireframe blocks */
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:2fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g12{grid-template-columns:260px 1fr}
+  @media (max-width:860px){.g2,.g3,.g12{grid-template-columns:1fr}}
+  .blk{border:1.5px dashed #9c927f;border-radius:10px;padding:16px 18px;background:#fbf8f2;position:relative}
+  .blk.solid{border-style:solid;border-color:var(--ink)}
+  .blk h3{font-family:var(--serif);font-size:20px;margin:0 0 6px}
+  .blk p{margin:0 0 8px;font-size:15.5px;color:#3a352f}
+  .blk .tag{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .blk.tall{min-height:220px}.blk.mid{min-height:140px}
+  .ph{display:grid;place-items:center;min-height:180px;border-radius:8px;background:repeating-linear-gradient(45deg,#ebe4d6 0 10px,#f3eee4 10px 20px);
+      font-family:var(--mono);font-size:13px;color:var(--muted);text-align:center;padding:10px}
+  .note{background:var(--note);border:1px solid #e6d58a;border-radius:8px;padding:8px 12px;font-family:var(--mono);font-size:12.5px;color:#5a4a10;margin-top:10px}
+  .note b{color:#3d3208}
+  .go{display:inline-block;margin-top:6px;font-family:var(--mono);font-size:13px;border:1.5px solid var(--ink);border-radius:6px;padding:7px 12px;cursor:pointer;background:none;color:var(--ink);text-decoration:none}
+  .go:hover{border-color:var(--accent);color:var(--accent)}
+  .go.pri{background:var(--ink);color:var(--paper)}
+  ul.list{list-style:none;margin:0;padding:0}
+  ul.list li{border-top:1px solid var(--rule);padding:10px 0}
+  ul.list li:first-child{border-top:0}
+  .meta{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .tree{font-size:15.5px}
+  .tree b{display:block;font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+  .tree b:first-child{margin-top:0}
+  .tree button{display:block;width:100%;text-align:left;background:none;border:0;font:inherit;padding:5px 8px;border-radius:5px;cursor:pointer;color:var(--ink)}
+  .tree button:hover{background:var(--paper-2)}
+  .tree button.on{background:var(--ink);color:var(--paper)}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule)}
+  th{font-family:var(--mono);font-size:12px;color:var(--muted);font-weight:600}
+  footer{border-top:1.5px solid var(--ink);font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+  footer .bar{min-height:56px;justify-content:space-between}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;margin-top:8px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c)}
+  .shownotes{font-family:var(--mono);font-size:12px;background:none;border:1px solid var(--rule);border-radius:6px;padding:5px 10px;cursor:pointer}
+  body.nonotes .note{display:none}
+</style>
+</head>
+<body>
+<div class="ribbon">SITE OUTLINE (WIREFRAME) · <b>structure first, polish later</b> · yellow notes explain each block · <button class="shownotes" onclick="document.body.classList.toggle('nonotes')" style="color:inherit;border-color:#555">hide/show notes</button></div>
+<header>
+  <div class="bar">
+    <button class="brand" data-go="home"><span id="mark"></span>HAMLET</button>
+    <nav id="nav" aria-label="Site"></nav>
+    <button class="ver" data-go="download" title="Latest release">v0.2.0 · Dec 20, 2026</button>
+  </div>
+</header>
+<main id="page"></main>
+<footer><div class="bar"><span>HAMLET · an open any-mode microsite &amp; messaging protocol · W4ERJ</span><span>GitHub · PyPI · RSS · Contact</span></div></footer>
+
+<script src="../logos/logos.js"></script>
+<script>
+(function(){
+  var NAV=[["home","Home"],["hamlet","What is HAMLET"],["download","Download"],["wiki","Wiki"],["map","Map"],["news","News"],["projects","Projects"],["about","About"]];
+  function note(t){return "<div class='note'>"+t+"</div>"}
+  function blk(tag,title,body,cls){return "<div class='blk "+(cls||"")+"'><div class='tag'>"+tag+"</div>"+(title?"<h3>"+title+"</h3>":"")+body+"</div>"}
+  function go(k,t,pri){return "<button class='go"+(pri?" pri":"")+"' data-go='"+k+"'>"+t+" →</button>"}
+  var WIKI={
+    "Getting started":["What HAMLET is","Choose your setup","Your first hour on the air"],
+    "Install":["Windows","Raspberry Pi","Linux","Simulator (no radio)","Upgrading"],
+    "Radios":["Yaesu FT-991A","HT + AIOC cable","Digirig / Mobilinkd / KISS TNCs","Sound levels and ALC"],
+    "Modes":["APRS","Packet (VHF and Net 105)","JS8 (JF8Call)","VARA (XARA)","fldigi modes (planned)"],
+    "Operating":["The console tour","Your pages (site.txt)","Messages and mail","MODES, CALL and cross-mode","Beacons and IDs"],
+    "Reference":["Protocol","Part 97 and the guard","Config file reference","Interfaces for programs","FAQ","Troubleshooting"]
+  };
+  var POSTS=[["Dec 20, 2026","HAMLET 0.2.0: now on Windows","Release"],["Dec 19, 2026","VARA comes to HAMLET with XARA","HAMLET"],["Dec 12, 2026","First APRS visitors to W4ERJ-10","Station"]];
+  var P={
+    home:{t:"Home",h:"Every station is a hamlet.",render:function(){
+      return "<p class='lede'>Above-the-fold pitch: one sentence on HAMLET (any mode in, any mode out).</p>"
+      +"<div class='grid g2'>"
+      +blk("hero","Any mode in. Any mode out.","<div class='ph'>Big cross-mode diagram<br>(from mockup 2)</div>"+go("hamlet","What is HAMLET?",1)+" "+go("download","Download v0.2.0")+note("<b>Hero</b>: the cross-mode hub diagram and two buttons. No carousel."),"solid tall")
+      +"<div class='grid'>"
+      +blk("latest release","v0.2.0","<p class='meta'>Dec 20, 2026 · Windows installer, PyPI</p><p>Two-line summary of what's new.</p>"+go("download","Get it")+note("<b>Updates by itself</b>: read from GitHub Releases each time the site is built, so it never goes stale."))
+      +blk("on the air now","Hamlets up: n","<p class='meta'>n hamlets · APRS · packet · JS8 · VARA</p>"+go("map","See the map")+note("A tiny live count from the map feed."))
+      +"</div></div>"
+      +"<div class='grid g3' style='margin-top:16px'>"
+      +blk("news","Latest posts","<ul class='list'>"+POSTS.map(function(p){return "<li><span class='meta'>"+p[0]+"</span><br><a href='#' data-go='post'>"+p[1]+"</a></li>"}).join("")+"</ul>"+note("Newest 3 posts, from the News section."))
+      +blk("wiki","Start here","<ul class='list'><li><a href='#' data-go='wiki'>Install on Windows</a></li><li><a href='#' data-go='wiki'>Install on a Raspberry Pi</a></li><li><a href='#' data-go='wiki'>Your first hour on the air</a></li></ul>"+note("Hand-picked wiki pages for new users."))
+      +blk("try it","Visit W4ERJ now","<p>Send <span class='meta'>?</span> to W4ERJ-10 on 144.390, or <span class='meta'>W4ERJ MENU</span> on JS8.</p>"+go("hamlet","All the ways")+note("A live example: Rich's own hamlet."))
+      +"</div>";}},
+    hamlet:{t:"What is HAMLET",h:"What is HAMLET?",render:function(){
+      return "<p class='lede'>The drill-down section you're still designing (mockup 2) lives here, unchanged.</p>"
+      +"<div class='grid g2'>"+blk("section","Mockup 2 goes here","<div class='ph'>The numbered-menu drill-down:<br>What is it · Talk across modes · Visit · Run your own · Download · About</div><a class='go pri' href='../simple/index.html' target='_blank'>Open mockup 2 →</a>"+note("<b>No change needed</b>: mockup 2 drops into this slot. Its own Download and About items link to the site-wide pages."),"solid tall")
+      +blk("sidebar","Go deeper","<ul class='list'><li><a href='#' data-go='wiki'>Protocol (wiki)</a></li><li><a href='#' data-go='wiki'>Part 97 and the guard</a></li><li><a href='#' data-go='map'>Who's on the air</a></li></ul>","mid")+"</div>";}},
+    download:{t:"Download",h:"Download HAMLET",render:function(){
+      return "<p class='lede'>The latest version, chosen for your computer, with install steps one click away.</p>"
+      +"<div class='grid g2'>"
+      +blk("latest","HAMLET 0.2.0 <span class='meta'>· Dec 20, 2026</span>","<table><tr><th>For</th><th>Get it</th><th>Then</th></tr>"
+        +"<tr><td>Windows 10/11</td><td><b>HAMLET-0.2.0-windows-setup.exe</b> (37 MB)</td><td><a href='#' data-go='wiki'>Install guide</a></td></tr>"
+        +"<tr><td>Raspberry Pi / Linux</td><td><span class='meta'>pipx install hamlet-radio</span></td><td><a href='#' data-go='wiki'>Install guide</a></td></tr>"
+        +"<tr><td>No radio yet</td><td><span class='meta'>hamlet --sim</span></td><td><a href='#' data-go='wiki'>Simulator</a></td></tr></table>"
+        +note("<b>Automatic</b>: version, date, file name and size come from GitHub Releases at build time. The page also detects Windows vs. other systems and highlights the right row."),"solid")
+      +blk("what's new","Release notes","<ul class='list'><li>Windows installer with Direwolf and Hamlib</li><li>Built-in supervisor</li><li>Mobile console</li></ul><a href='#' class='go' data-go='news'>Full changelog</a>"+note("From the GitHub release text."),"mid")
+      +"</div><div class='grid g3' style='margin-top:16px'>"
+      +blk("older versions","Previous releases","<ul class='list'><li>0.1.2 · Dec 2026</li><li>0.1.1</li><li>0.1.0</li></ul>"+note("Every release, with links to GitHub."))
+      +blk("check","Verify your download","<p>SHA-256 checksums for each file.</p>"+note("The Windows installer isn't signed yet; explain the SmartScreen warning here."))
+      +blk("source","Source code","<p>github.com/2richjohnson/hamlet · open source</p>")
+      +"</div>";}},
+    wiki:{t:"Wiki",h:"HAMLET Wiki",render:function(){
+      var tree="<div class='tree'>"+Object.keys(WIKI).map(function(g){return "<b>"+g+"</b>"+WIKI[g].map(function(x,i){return "<button"+(g==="Install"&&i===0?" class='on'":"")+">"+x+"</button>"}).join("")}).join("")+"</div>";
+      return "<p class='lede'>How-to guides and reference. Searchable, with an <i>Edit this page</i> link on every page.</p>"
+      +"<div class='grid g12'>"+blk("pages","",tree+note("<b>The sections</b>: an outline built from what we already have in the notes site and README."))
+      +blk("page","Install on Windows","<div class='meta'>Wiki / Install / Windows · updated Dec 20, 2026 · for HAMLET 0.2.0</div><div class='ph' style='margin-top:10px'>Steps with screenshots:<br>download · SmartScreen · first run · setup page · test a beacon</div>"
+        +"<p style='margin-top:10px'>⟵ Prev: Choose your setup &nbsp; · &nbsp; Next: Raspberry Pi ⟶</p>"
+        +note("<b>Search</b> at the top. <b>Edit this page</b> opens it on GitHub, so other hams can suggest fixes. Each page says which HAMLET version it was written for."),"solid tall")+"</div>";}},
+    map:{t:"Map",h:"Hamlets on the air",render:function(){
+      return "<p class='lede'>Like Winlink's map: every hamlet that reports in, what modes it runs, and whether it's up.</p>"
+      +"<div class='grid g2'>"+blk("map","","<div class='ph' style='min-height:360px'>Leaflet map of the US<br>markers = hamlets, colour = up / quiet / down</div>"
+        +"<div class='legend'><span style='--c:#2f9e44'>up (reported &lt; 30 min)</span><span style='--c:#e0a100'>quiet (&lt; 24 h)</span><span style='--c:#9aa3ad'>down</span><span style='--c:#7a5cc4'>heard via another hamlet</span></div>"
+        +note("<b>Data</b>: map.json from the collector (Bluehost PHP + MySQL). Grid squares only, never street addresses."),"solid")
+      +"<div class='grid'>"+blk("filters","Show","<p>☑ APRS ☑ Packet ☑ JS8 ☑ VARA ☐ fldigi<br>☑ 2 m ☑ 40 m ☑ 20 m …<br>☐ only hamlets up now</p>")
+      +blk("selected","W4ERJ · EM93","<p class='meta'>up · reported 4 min ago · v0.2.0</p><p>APRS 144.390 · PKT 14.105 · JS8 7.078 · <b>VARA 7.105 (on now)</b></p>"+note("The same text a <b>MODES</b> query returns over the air."))
+      +blk("list","Table view","<p>Sortable list of every hamlet (for screen readers and phones).</p>")+"</div></div>";}},
+    news:{t:"News",h:"News",render:function(){
+      return "<p class='lede'>Releases, station updates and on-the-air reports. RSS feed for anyone who wants to follow.</p>"
+      +"<div class='grid g2'>"+blk("posts","","<ul class='list'>"+POSTS.map(function(p){return "<li><span class='meta'>"+p[0]+" · "+p[2]+"</span><br><a href='#' data-go='post' style='font-family:var(--serif);font-size:21px'>"+p[1]+"</a><br><span style='font-size:15px;color:#3a352f'>First two lines of the post…</span></li>"}).join("")+"</ul>"+note("<b>Samples</b>: these titles are placeholders. Newest first, 10 per page."),"solid")
+      +blk("filter","Topics","<p>Release · HAMLET · Station · Events · Other projects</p><p class='meta'>Archive by month</p>"+note("<b>Tags</b>: 'Other projects' leaves room for future work."),"mid")+"</div>";}},
+    post:{t:"Post",h:"HAMLET 0.2.0: now on Windows",parent:"news",render:function(){
+      return "<div class='meta'>Dec 20, 2026 · Release · by W4ERJ</div>"
+      +"<div class='grid g2' style='margin-top:14px'>"+blk("post","","<div class='ph' style='min-height:280px'>Post body: text, pictures, diagrams</div>"+note("<b>Written as</b>: a text file (Markdown) or in a browser, depending on what Rich picks."),"solid")
+      +blk("next","More","<p>⟵ Older: VARA comes to HAMLET</p><p>Related: Install on Windows (wiki)</p>","mid")+"</div>";}},
+    projects:{t:"Projects",h:"Projects",render:function(){
+      return "<p class='lede'>HAMLET first. Room for whatever's next.</p>"
+      +"<div class='grid g3'>"+blk("project","HAMLET","<p>Open any-mode microsite and messaging protocol.</p>"+go("hamlet","Open"),"solid mid")
+      +blk("project","Next project","<p>Placeholder.</p>"+note("<b>Future</b>: each new project gets its own section like HAMLET (overview, downloads, wiki pages, news tag)."),"mid")
+      +blk("project","…","<p>Placeholder.</p>","mid")+"</div>";}},
+    about:{t:"About",h:"About W4ERJ",render:function(){
+      return "<div class='grid g2'>"+blk("about","Rich Johnson, W4ERJ","<p>Licensed since 1980. Johnston, South Carolina (EM93).</p><div class='ph'>QSL-card block and the station picture (FT-991A, Pi)</div>","solid")
+      +blk("contact","Contact","<p>Email · on the air: send W4ERJ a message by any mode</p>"+note("No street address on the site."),"mid")+"</div>";}}
+  };
+  var cur="home";
+  function render(k){
+    if(!P[k])k="home"; cur=k; var p=P[k], top=p.parent||k;
+    document.getElementById("nav").innerHTML=NAV.map(function(n){return "<button data-go='"+n[0]+"'"+(n[0]===top?" aria-current='page'":"")+">"+n[1]+"</button>"}).join("");
+    document.getElementById("page").innerHTML="<div class='crumb'>w4erj.com/"+(k==="home"?"":(p.parent?p.parent+"/":"")+k)+"</div><h1>"+p.h+"</h1>"+p.render();
+    if(location.hash.slice(1)!==(k==="home"?"":k)) history.pushState(null,"",k==="home"?location.pathname:"#"+k);
+    document.title=(k==="home"?"":p.t+" · ")+"w4erj.com outline"; window.scrollTo(0,0);
+  }
+  document.addEventListener("click",function(e){var g=e.target.closest("[data-go]"); if(g){e.preventDefault(); render(g.getAttribute("data-go"));}});
+  window.addEventListener("popstate",function(){render(location.hash.slice(1)||"home")});
+  document.getElementById("mark").innerHTML=window.hamletLogo?hamletLogo("radios"):"";
+  render(location.hash.slice(1)||"home");
+})();
+</script>
+</body>
+</html>
