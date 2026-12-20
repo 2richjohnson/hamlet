@@ -196,7 +196,7 @@ class KeyboardLink:
                                f"{', '.join(self.p.modes.get(self.preset, [])) or 'nothing in the profile'})")
         await self.call("set_modem", modem)
         for name, args in (("set_carrier", (int(self.carrier),)), ("set_rsid", (False,)), ("set_txid", (False,)),
-                           ("set_squelch", (True,))):
+                           ("set_squelch", (True,)), ("set_afc", (True,))):  # AFC: callers a little off still decode
             if name in self.p.methods:
                 with contextlib.suppress(Exception):
                     await self.call(name, *args)

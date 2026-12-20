@@ -21,6 +21,7 @@ class FakeFldigi:
         self.names = list(names or NAMES)
         self.cps = chars_per_s
         self.modem, self.carrier, self.rsid, self.txid, self.squelch = "BPSK31", 1000, True, True, False
+        self.afc = False
         self.rx_queue = ""
         self.tx_buffer = ""
         self.sent: list[str] = []  # each completed transmission's text
@@ -38,6 +39,7 @@ class FakeFldigi:
         reg(self._setter("rsid"), "main.set_rsid")
         reg(self._setter("txid"), "main.set_txid")
         reg(self._setter("squelch"), "main.set_squelch")
+        reg(self._setter("afc"), "main.set_afc")
         reg(self._rx, "rx.get_data")
         reg(self._clear_tx, "text.clear_tx")
         reg(self._add_tx, "text.add_tx")

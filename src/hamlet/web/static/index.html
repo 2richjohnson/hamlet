@@ -465,7 +465,7 @@ function renderChans() {
     const ks = c.kind === "keyboard" ? ((S.status.keyboard || {})[c.key] || {}) : null;
     const bk = vs ? (vs.remote ? `<b class="ok">connected with ${esc(vs.remote)}</b>${vs.ptt ? " · <b class='warnc'>TX</b>" : ""}`
                     : vs.listening ? `<b class="ok">answering VARA calls</b>` : `<span class="warnc">not answering</span>: ${esc(vs.why || "")}`)
-             : ks ? (ks.up ? `<b class="ok">fldigi up</b> · ${esc(ks.modem)}${ks.tx ? " · <b class='warnc'>TX</b>" : ""} · answers <span class="mono">${esc(c.call)} DE &lt;call&gt; … K</span>`
+             : ks ? (ks.up ? `<b class="ok">fldigi up</b> · ${esc(ks.modem)}${ks.tx ? " · <b class='warnc'>TX</b>" : ""} · answers <span class="mono">${esc(c.call)} DE &lt;call&gt; … K</span> at ${(parseFloat(c.freq) + (c.carrier || 1500) / 1e6).toFixed(4)} MHz (dial ${esc(c.freq)}, ${c.carrier || 1500} Hz)`
                        : `<span class="warnc">fldigi not connected</span>${ks.error ? ": " + esc(ks.error) : ""}`)
              : c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");

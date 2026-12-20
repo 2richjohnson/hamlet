@@ -21,6 +21,7 @@ set_carrier = "modem.set_carrier"
 set_rsid = "main.set_rsid"
 set_txid = "main.set_txid"
 set_squelch = "main.set_squelch"
+set_afc = "main.set_afc"
 version = "fldigi.version"
 
 # Preset -> fldigi's modem name. Several spellings, because they differ between fldigi versions;

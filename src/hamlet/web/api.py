@@ -187,7 +187,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "channels": [{"key": x.key, "name": x.name, "kind": x.kind, "port": x.port, "call": x.call,
                           "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
                           "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key),
-                          "modem": x.modem, "waterfall": monitor_ok(x),
+                          "modem": x.modem, "waterfall": monitor_ok(x), "carrier": x.carrier, "preset": x.preset,
                           "on_rig": bool(h.rig and getattr(h.rig, "on_rig", None) and h.rig.on_rig(x))}
                          for x in c.channels],
             "status": h.station.status(),

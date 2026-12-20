@@ -93,7 +93,7 @@ async def test_link_applies_the_preset_and_hands_over_overs(fake):
     try:
         await until(lambda: link.up)
         assert fake.modem == "OLIVIA-8/250" and fake.carrier == 1200
-        assert fake.rsid is False and fake.txid is False and fake.squelch is True
+        assert fake.rsid is False and fake.txid is False and fake.squelch is True and fake.afc is True
         fake.hear("W4ERJ DE K1ABC MENU K ")
         await until(lambda: overs)
         assert (overs[0].frm, overs[0].text) == ("K1ABC", "MENU")
