@@ -31,6 +31,8 @@ def net_label(mhz: float | None) -> str:
 
 
 MODES = ("PKTLSB", "PKTUSB", "LSB", "USB", "CW", "FM", "PKTFM", "AM")
+PASSBAND = {"PKTUSB": 3000, "USB": 3000, "LSB": 3000, "PKTLSB": 500, "CW": 500}  # Hz; JS8/VARA need the
+# full 3 kHz, 300-baud packet is happier narrow. Radios otherwise pick their own default (often 500 in DATA).
 STALE_S = 10  # older readings are not trusted by the guard
 
 
@@ -119,7 +121,7 @@ class Rig:
             raise RigError("radio is transmitting; try again in a moment")
         await self._cmd(f"F {hz}")
         if mode:
-            await self._cmd(f"M {mode} 0")
+            await self._cmd(f"M {mode} {PASSBAND.get(mode, 0)}")
         return await self.refresh()
 
     async def set_power(self, watts: float) -> dict:

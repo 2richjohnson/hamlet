@@ -59,7 +59,9 @@ async def test_reads_and_tunes(rigd):
     assert st["freq"] == 14_104_900 and st["mode"] == "PKTLSB" and st["ptt"] is False and st["power_set_w"] == 20
     assert abs(rig.actual_mhz() - 14.1049) < 1e-9
     st = await rig.tune(14_105_000, "PKTLSB")
-    assert st["freq"] == 14_105_000 and "F 14105000" in rigd.log
+    assert st["freq"] == 14_105_000 and "F 14105000" in rigd.log and "M PKTLSB 500" in rigd.log
+    await rig.tune(14_078_000, "PKTUSB")
+    assert "M PKTUSB 3000" in rigd.log  # JS8 needs the full 3 kHz
     st = await rig.set_power(25)
     assert st["power_set_w"] == 25
 
