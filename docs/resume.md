@@ -105,7 +105,11 @@ Tests: **231 pass** (Linux; the Windows CI job runs the same suite).
     1. phone notifications (ntfy, webhook, then APRS-IS);
     2. Pause / Back with a catch-up HELLO;
     3. message ID, TTL and "mail for" in HELLO;
-    4. Winlink escalation through Pat, VHF first. Rich has a Winlink account; check the password and find a 2 m gateway first;
+    4. Winlink escalation through Pat: **internet route built 2026-12-20** (`eb8d887`). Pat 1.1.0 is in `~/bin/pat` on the Pi,
+       with `[winlink]` in hamlet.toml (backup `hamlet.toml.pre-winlink`). Unread messages for W4ERJ go to W4ERJ@winlink.org after
+       120 min, sent with send-only over telnet. **Rich sets his password** (`EDITOR=nano ~/bin/pat configure`), then presses
+       *Send a test* (Messages tab). Radio routes come later and must go through the guard. The UV-K6 has no CAT, so it can't reach a
+       2 m gateway: that needs a second VHF radio, or the FT-991A on 2 m, or VARA HF while he's attended;
     5. neighbour pull;
     6. Meshtastic.
 15. ~~Console Workflow tab~~: built 2026-12-20 (`57d2084`, `10fd72a`). It's the first tab: radios, long-haul mode, direct links,
