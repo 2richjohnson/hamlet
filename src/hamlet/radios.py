@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import re
 import shutil
+import sys
 from pathlib import Path
 
 from .config import Config, ConfigError, parse_config
@@ -37,7 +38,8 @@ def radios_view(cfg: Config) -> dict:
            "presets": [{"label": l, "hz": hz, "mode": m} for l, hz, m in (r.get("presets") or PRESETS)]}
     station = {"call": cfg.call, "grid": cfg.grid, "sysop": cfg.sysop, "lat": cfg.lat, "lon": cfg.lon,
                "listen_only": cfg.listen_only}
-    return {"station": station, "channels": chans, "rig": rig if r else None, "first_run": cfg.call == "N0CALL", "managed": cfg.system.get("manage") == "systemd-user",
+    return {"station": station, "channels": chans, "rig": rig if r else None, "first_run": cfg.call == "N0CALL",
+            "managed": cfg.system.get("manage") in ("systemd-user", "supervisor"), "platform": sys.platform,
             "listen_only": cfg.listen_only, "modes": list(MODES), "modems": sorted(MODEMS), "bauds": list(BAUDS),
             "default_presets": [{"label": l, "hz": hz, "mode": m} for l, hz, m in PRESETS]}
 

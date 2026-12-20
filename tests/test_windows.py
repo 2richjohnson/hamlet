@@ -224,3 +224,10 @@ def test_shutdown_endpoint_only_from_this_computer(tmp_path):
 def test_cli_stop_when_nothing_running(tmp_path, capsys):
     from hamlet.cli import cmd_stop
     assert cmd_stop(tmp_path) == 1 and "doesn't seem to be running" in capsys.readouterr().out
+
+
+def test_radios_view_reports_platform_and_supervisor_is_managed():
+    import sys as _sys
+    from hamlet.radios import radios_view
+    v = radios_view(parse_config(WIN.format(dw="x")))
+    assert v["platform"] == _sys.platform and v["managed"] is True
