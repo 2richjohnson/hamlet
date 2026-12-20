@@ -172,3 +172,26 @@ async def test_receive_only_channel_turns_program_automation_off_and_never_sends
     finally:
         await h.station.stop()
         await fake.stop()
+
+
+async def test_a_failing_handler_does_not_drop_the_link():
+    fake = FakeJF8Call()
+    await fake.start()
+    seen = []
+
+    def handler(ev):
+        seen.append(ev)
+        raise RuntimeError("boom")
+
+    from hamlet.links import MessageLink
+    link = MessageLink(load_profile("jf8call"), handler, url=fake.url)
+    link.start()
+    try:
+        await until(lambda: link.up)
+        await fake.decoded("K4ABC", "W4ERJ", "MENU")
+        await fake.decoded("K4ABC", "W4ERJ", "1")
+        await until(lambda: len(seen) >= 2)
+        assert link.up
+    finally:
+        await link.stop()
+        await fake.stop()

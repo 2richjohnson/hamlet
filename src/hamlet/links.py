@@ -185,7 +185,11 @@ class MessageLink:
         except Exception as e:  # a strange message must never kill the link
             ev = TextEvent("error", text=f"{self.p.name}: could not read message: {e!r}")
         if ev is not None:
-            self.on_event(ev)
+            try:
+                self.on_event(ev)
+            except Exception as e:  # HAMLET's own handling failed: report it, keep the link (spec 2.5)
+                import sys
+                print(f"hamlet: {self.p.name} event handler failed: {e!r}", file=sys.stderr, flush=True)
 
     def _state(self, up: bool) -> None:
         if up and not self.up:
