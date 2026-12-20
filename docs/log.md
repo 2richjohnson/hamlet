@@ -115,3 +115,18 @@ Newest first.
 - **Fix:** HAMLET now spots any fldigi that isn't its own (it recognises its own by its settings folder), and any JS8Call window while the JS8 channel uses JF8Call. A JS8Call channel set to use JS8Call is fine and isn't flagged.
 - **Dashboard banner:** [Close it and let HAMLET take over] [Leave it]. Closing is gentle (SIGTERM or taskkill without /F, so the program can save its settings) and targets one process id, re-checked first. Force close is offered only if it won't go. HAMLET then restarts its own copy.
 - **Tested on the Pi:** a throwaway fldigi was spotted, closed from the dashboard, and HAMLET's PSK31 channel came back up.
+
+## 2026-12-20 Workflow tab, Winlink last hop, website draft, 0.4.0 (paused here: see [Pick Up Here](resume.md))
+
+- **Workflow diagrams 1–7** (`mockup/workflows/`): last hop to Winlink, the handoff swimlane, one radio taking turns, pause and
+  catch-up, a message's life, the missed call (to do), and the APRS → JS8 bridge (idea).
+- **Console Workflow tab**, mocked up first (`mockup/console-workflow/`), then built as the first tab, with an opening-tab setting.
+- **Winlink last hop through Pat**, internet only and send-only. Found that Pat with no password offers to activate a *new*
+  account and loops on its prompt, so HAMLET never connects without one. The UV-K6 has no CAT, so the radio route needs a
+  second HT parked on 145.010 (KP2L-10 / KQ4YZA-3 near Aiken).
+- **Net 40 / Net 30 presets** had no channel, which caused the "No channel is set up" warning. The defaults and the Pi config
+  are fixed, with a test.
+- **Logo:** antennas moved to the left, used in the console and the icons.
+- **w4erj.com draft** (Zensical): on GitHub Pages, and at w4erj.com/preview/ on Bluehost behind Cloudflare. HAMLET is spelled
+  out as *HAM Local Exchange & Transport*.
+- **Released 0.4.0.**

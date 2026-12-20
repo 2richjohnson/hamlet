@@ -156,7 +156,7 @@ def test_winlink_last_hop_through_the_api(tmp_path):
     assert w["ready"] is False and "password" in w["why"]
     assert c.post("/api/winlink/test", json={}).json()["ok"] is False   # never connects without a password
     pc = tmp_path / "sim-pat" / "config.json"
-    conf = json.loads(pc.read_text())
+    conf = json.loads(pc.read_text(encoding="utf-8"))
     assert conf["mycall"] == h.cfg.call.split("-")[0]
     conf["secure_login_password"] = "x"
     pc.write_text(json.dumps(conf))

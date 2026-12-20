@@ -1,73 +1,69 @@
-# Pick Up Here (paused 2026-12-20)
+# Pick Up Here (paused 2026-12-20, after 0.4.0)
 
 Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
 
 ## Where we are
 
-**Released (2026-12-20):** HAMLET **0.3.0** on PyPI and GitHub Releases, with `HAMLET-0.3.0-windows-setup.exe`.
-CI is green on Linux and Windows. The Pi runs 0.3.0 from PyPI. 0.3.0 adds everything below, plus:
-PSK31 and the fldigi modes, the Operate tab, HELLO v1 (`docs/linking.md`), "talking now" on the map,
-coexistence with the user's own fldigi or JS8Call, the Yaesu-CR APRS fix, and FT-991A sideband-on-band-change.
-**Next:** first HELLO test with the second hamlet node (both on 0.3.0, same JS8 frequency).
-Pi upgrade tip: `pip install --no-cache-dir --index-url https://pypi.org/simple hamlet-radio==X`,
-because piwheels or pip's cache can lag a new release.
+**Released (2026-12-20):** HAMLET **0.4.0** on PyPI and GitHub Releases, with `HAMLET-0.4.0-windows-setup.exe`.
+0.4.0 adds, over 0.3.0:
 
-**Background:** what 0.3.0 brought over 0.2.0, as first written:
+- the **Workflow tab** as the first screen (three steps plus a status strip), and **Open HAMLET on** (`[console] start_tab`);
+- the **Winlink last hop** through Pat (`winlink.py`): internet/telnet only, send-only, never connects without a password,
+  radio transports refused until guarded;
+- the **three-radios logo** in the console, the favicon, phone icons and the Windows .ico;
+- HF packet defaults covering **Net 105/40/30**, the example JS8 channel on 7.078 and 14.078, and a test that every rig preset
+  lands on a default channel.
 
-- **VARA channels** (`kind = "vara"`): HAMLET drives XARA (or VARA) over the VARA TCP host interface.
-    - Callers get the microsite menu. The Terminal tab can call out.
-    - `LISTEN ON` is sent only when all of these hold:
-        - the guard allows an unattended reply for the *whole occupied span*;
-        - the radio is on the channel's frequency **and sideband** (USB);
-        - no other channel on the same radio (sound card) has a session.
-    - While VARA has a session, Direwolf's calls on that radio are unregistered.
-- **CW ID**: HAMLET plays CW into the radio's audio, with PTT through rigctld.
-    - During VARA sessions it IDs every 9 minutes (XARA itself only IDs at the end of a session).
-    - It also IDs after every VARA CQ.
-    - If PTT isn't via rigctld, HAMLET instead tells the caller and ends the session at the ID time.
-- **VARA CQ beacon** (`CQFRAME`): carries only the callsign and bandwidth. It's an interval or "Send CQ now" setting on the
-  VARA card. Unattended CQs only go out inside the §97.221(b) segments.
-- **JS8 transmit**:
-    - an @ALLCALL announcement, sent from the console ("Send now", attended only);
-    - JF8Call keys through rigctld (`radio.connect` rig_model 2) when the channel may transmit;
-    - JS8 is refused unless the radio is on a JS8 dial frequency.
-- **Shared audio, per card**:
-    - one dsnoop and one **dmix** per sound card, with per-channel names on top;
-    - the capture ipc key is kept from the old per-channel layout, so running programs keep sharing;
-    - Apply restarts JF8Call when the layout changes.
-- **Heard map**: a red **V** marker for VARA stations, and every station shows its mode (tooltip and popup).
-- **Monitor tab**: the channel filter re-filters existing lines, plus a received/sent filter and a line count.
-- **Rig presets** set the filter width per mode (PKTUSB 3 kHz, PKTLSB 500 Hz). New presets: VARA 20m and VARA 40m.
-- **Windows**:
-    - the Windows CI matrix;
-    - the built-in supervisor, which also starts `xara-<key>` when `driver = "xara"`;
-    - `/api/shutdown`, `hamlet stop`.
+Unreleased on main: nothing (docs only). Tests: **304 pass**.
+Pi upgrade tip: `pip install --no-cache-dir --index-url https://pypi.org/simple hamlet-radio==X`, because piwheels or pip's
+cache can lag a new release.
 
-Tests: **231 pass** (Linux; the Windows CI job runs the same suite).
+**Website (w4erj.com), Zensical, repo `~/w4erj.com`** (github.com/2richjohnson/w4erj.com, public):
+
+- LAN: `.venv/bin/zensical serve -a 0.0.0.0:8082` → http://192.168.1.211:8082
+- Internet draft (GitHub Pages, noindex, "Draft preview" banner, rebuilt on every push and daily): https://2richjohnson.github.io/w4erj.com/
+- Bluehost draft: **https://w4erj.com/preview/** via `tools/deploy_preview.sh`. It uploads by SFTP to
+  `public_html/website_447f6270/preview/` only, as `goiuspmy@50.6.19.97` with key `~/.ssh/w4erj_bluehost` (shell is off;
+  SFTP works).
+    - The account also hosts other live WordPress sites: never touch anything outside that folder.
+    - The w4erj.com root still shows Bluehost's welcome page.
+- **Cloudflare sits in front** (66.235.200.147) and cached the old pages and logo. The preview now sends no-cache for pages,
+  and assets carry `?v=<hash>` (`tools/bust.py`).
+    - **Open:** Rich must purge the Cloudflare cache once (Bluehost → Websites → Manage Site → Performance) before the
+      preview shows the new logo.
+    - Cloudflare's bot check challenges automated clients; real browsers pass.
+- `tools/release.py` fills the Download and Home release boxes from GitHub and PyPI.
+- **Not done:** an approval-gated publish to the w4erj.com root, and a `staging` subdomain (optional now that `/preview/`
+  works).
 
 ## Station state (Pi `rich@192.168.1.219`)
 
-- **Pi:** a Pi 4 with 4 GB, running Debian 13 / Raspberry Pi OS. `~/hamlet-venv` has hamlet-radio from the `main` zip (it reports 0.2.0).
-- **User services**, all active: `rigctld` (4532), `direwolf` (AGW 8000 / KISS 8001), `jf8call` (WS 2102),
-  `xara-vara` (VARA cmd 8300 / data 8301), `hamlet` (:8090).
+- **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs the `main` zip, identical to 0.4.0.
+- **User services**, all active:
+    - `rigctld` (4532);
+    - `direwolf` (AGW 8000 / KISS 8001);
+    - `jf8call` (WS 2102);
+    - `xara-vara` (8300/8301);
+    - `fldigi-fldigi` (XML-RPC 7362);
+    - `hamlet` (:8090).
+- **Pat 1.1.0** at `~/bin/pat`. Its config `~/.config/pat/config.json` has W4ERJ and EM93, but **no password yet**: Rich is
+  recovering it. Then he runs `EDITOR=nano ~/bin/pat configure`, then *Send a test* (Messages tab).
 - **Channels** in `~/.local/share/hamlet/hamlet.toml`:
 
-| key | what | notes |
+| key | what | frequencies |
 |---|---|---|
-| `aprs` | APRS 144.390, UV-K6 + AIOC, W4ERJ-10 | status beacon every 30 min |
-| `net105` | HF packet 300 baud, FT-991A, W4ERJ-7, 14.105 LSB | answer-only (beacon_every 0) |
-| `js8` | JF8Call, W4ERJ, 7.078 USB | **transmit enabled** now; announcement text set |
-| `vara` | XARA, W4ERJ, **7.105 USB, 500 Hz** | answers unattended when the radio is there (§97.221(c), ≤500 Hz) |
+| `aprs` | APRS, UV-K6 + AIOC, W4ERJ-10 | 144.390 |
+| `net105` | HF packet 300 bd, W4ERJ-7 | 14.105 LSB, 7.104 LSB, 10.144 LSB (Net 105/40/30) |
+| `js8` | JF8Call, W4ERJ | 7.078 USB, 14.078 USB |
+| `vara` | XARA, W4ERJ, 500 Hz | 7.105 USB, 14.105 USB |
+| `fldigi` | PSK31, no PTT configured | 7.070 USB, 14.070 USB |
 
-- **Radio when paused:** **7.078 MHz PKTUSB, 3 kHz filter** (JS8 40m). VARA isn't answering ("radio is on 7.0780 MHz").
-- **Backups on the Pi:** `hamlet.toml.m1-listen-only`, `.pre-js8`, `.pre-vara`, `.pre-js8tx`; `~/.asoundrc.pre-vara`.
-- **Snapshot on the dev host:** `~/hamlet-pi-backup/20261220/pi-config.tgz`. It's outside the repo because it holds station details.
-- **Programs built on the Pi:**
-    - XARA: `~/src/xara` (NR5P fork `d4c1ef7`), built with
-      `cargo build --release -p xara --no-default-features --features alsa` (no libpulse; "registered" left out), installed at `~/bin/xara`.
-    - JF8Call: `~/src/jf8call` (`9f47f04`), at `~/bin/jf8call`.
-- **Update the Pi from main:**
-  `~/hamlet-venv/bin/pip install -q --force-reinstall --no-deps "hamlet-radio @ https://github.com/2richjohnson/hamlet/archive/refs/heads/main.zip" && systemctl --user restart hamlet`
+- `[winlink]`: enabled, to W4ERJ, after 120 min. `[console]`: `start_tab` defaults to `flow`.
+- **Backups on the Pi:** `hamlet.toml.pre-fldigi`, `.pre-js8-20m`, `.pre-winlink`, `.pre-net40` (and older).
+- **Snapshot on the dev host:** `~/hamlet-pi-backup/2026-12-20-v040/pi-config.tgz`. It's outside the repo because it holds
+  station details, including Pat's config.
+- **Programs built on the Pi:** XARA (`~/src/xara`, NR5P fork, alsa only) and JF8Call (`~/src/jf8call`), both in `~/bin`.
+- **Update the Pi:** `~/hamlet-venv/bin/pip install -q --no-cache-dir --index-url https://pypi.org/simple "hamlet-radio==0.4.0" && systemctl --user restart hamlet`
 
 ## Not verified on the air yet
 
@@ -94,7 +90,7 @@ Tests: **231 pass** (Linux; the Windows CI job runs the same suite).
 9. **Flaky test:** `tests/test_js8.py::test_directed_query_gets_card_reply` fails about 1 run in 4 in the full suite
    ("condition not met in time" waiting for `fake.sent`), never alone. Likely interference from an earlier test.
 10. **ALC/power/SWR readout** in the console during TX (via rigctld `l ALC`, `l RFPOWER_METER`, `l SWR`). Offered.
-11. **First HELLO test** with the second hamlet node (both on 0.3.0, same JS8 frequency).
+11. **First HELLO test** with the second hamlet node (both on 0.3.0 or later, same JS8 frequency).
 12. **TO DO: missed-call assistant, first version** (Rich: "cool idea, put it on a todo"). Diagram 6 in
     [workflows](mockup/workflows/index.html#missed).
     - Detect repeated directed JS8 calls with no answer (2–3 calls over 15 min or more, once per caller per day, never mid-QSO).
@@ -115,6 +111,15 @@ Tests: **231 pass** (Linux; the Windows CI job runs the same suite).
 15. ~~Console Workflow tab~~: built 2026-12-20 (`57d2084`, `10fd72a`). It's the first tab: radios, long-haul mode, direct links,
     status strip. "Open HAMLET on" sets the opening tab, saved in `hamlet.toml` `[console] start_tab` (default `flow`).
     Next ideas: second HF radio rows, a next ID/beacon tile.
+16. **Winlink radio route** (Rich: a second HT + AIOC parked on the gateway frequency, no CAT needed). The gateways near
+    Aiken are on 145.010: **KP2L-10** (EM93cn) and **KQ4YZA-3** (EM93dl). The route is Pat `ax25+agwpe` via a second Direwolf
+    channel, and Pat's keying must go through the guard first. Do a one-off attended test connect to KP2L-10 first.
+17. **Pat web mail** (`pat http`) as a LAN user service on :8080. Ask first whether the Pi becomes his main Winlink client,
+    because Pat's normal connect downloads the inbox.
+18. **"Via Winlink" route** in Messages, and visitors' `MSG` to absent hams over Winlink (after his own test works).
+19. **Preset editor check:** warn when a new preset's frequency and sideband aren't on any channel, and offer to add it (offered).
+20. **Update the HAMLET repo README** (it still says "not yet on the air" and mentions a 145.010 node that doesn't exist; offered).
+21. **Website:** publish to the root with an approval step; Rich reviews the draft wording (About, home).
 14. **APRS → JS8 live bridge** (diagram 7, idea). A bridge session opened from Rich's HT: allow-listed calls plus a PIN, one bridge at a time,
     closed by `73` or 10 idle minutes, no status chatter.
 

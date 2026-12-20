@@ -27,6 +27,15 @@ from pathlib import Path
 RADIO = ("varahf", "varafm", "ax25", "ardop", "pactor", "serial-tnc")
 
 
+def _split_cmd(v) -> list[str]:
+    """`pat` may be a list or a command string. Windows paths keep their backslashes (posix shlex would eat them)."""
+    if isinstance(v, (list, tuple)):
+        return [str(x) for x in v]
+    if os.name == "nt":
+        return [p.strip('"') for p in shlex.split(str(v), posix=False)]
+    return shlex.split(str(v))
+
+
 def _hhmmz(t: float) -> str:
     return time.strftime("%H%MZ", time.gmtime(t))
 
@@ -36,7 +45,7 @@ class Winlink:
         self.cfg = dict(cfg or {})
         self.store, self.call, self.grid, self.now, self.bus = store, call.upper().split("-")[0], grid, now, bus
         self.enabled = bool(self.cfg.get("enabled", False))
-        self.pat = [os.path.expanduser(p) for p in shlex.split(str(self.cfg.get("pat", "pat")))]
+        self.pat = [os.path.expanduser(p) for p in _split_cmd(self.cfg.get("pat", "pat"))]
         self.config = Path(os.path.expanduser(self.cfg.get("config", "~/.config/pat/config.json")))
         self.mbox = os.path.expanduser(self.cfg["mbox"]) if self.cfg.get("mbox") else None
         self.to = str(self.cfg.get("to") or self.call)
@@ -68,7 +77,7 @@ class Winlink:
 
     def _pat_conf(self) -> dict:
         try:
-            return json.loads(self.config.read_text())
+            return json.loads(self.config.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {}
 
@@ -106,7 +115,7 @@ class Winlink:
             import subprocess
             self.config.parent.mkdir(parents=True, exist_ok=True)
             env = dict(os.environ, EDITOR="true", VISUAL="true")
-            subprocess.run(self._args() + ["configure"], input="n\n", text=True, env=env,
+            subprocess.run(self._args() + ["configure"], input="n\n", text=True, encoding="utf-8", env=env,
                            capture_output=True, timeout=30)
         c = self._pat_conf()
         if not c:
@@ -118,7 +127,7 @@ class Winlink:
             c["locator"], changed = self.grid, True
         if changed:
             tmp = self.config.with_suffix(".tmp")
-            tmp.write_text(json.dumps(c, indent=2))
+            tmp.write_text(json.dumps(c, indent=2), encoding="utf-8")
             tmp.chmod(0o600)
             tmp.replace(self.config)
         return True

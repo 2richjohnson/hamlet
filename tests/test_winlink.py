@@ -30,7 +30,7 @@ def make(tmp_path, password="secret", **over):
     w = Winlink(cfg, store, call="W4ERJ", grid="EM93cs", now=clock)
     if password is not None:
         w.ensure_config()
-        c = json.loads(Path(cfg["config"]).read_text())
+        c = json.loads(Path(cfg["config"]).read_text(encoding="utf-8"))
         c["secure_login_password"] = password  # the sysop types this himself in real life
         Path(cfg["config"]).write_text(json.dumps(c))
     return w, store, clock
@@ -52,7 +52,7 @@ def run(coro):
 def test_ensure_config_writes_call_and_grid_but_no_password(tmp_path):
     w, _, _ = make(tmp_path, password=None)
     w.ensure_config()
-    c = json.loads((tmp_path / "pat" / "config.json").read_text())
+    c = json.loads((tmp_path / "pat" / "config.json").read_text(encoding="utf-8"))
     assert c["mycall"] == "W4ERJ" and c["locator"] == "EM93cs" and c["secure_login_password"] == ""
     s = w.status()
     assert s["ready"] is False and "password" in s["why"]
@@ -150,3 +150,12 @@ def test_status_reports_pending_and_last(tmp_path):
     run(w.run())
     s = w.status()
     assert s["waiting"] == 0 and s["last_ok"] and s["handed"] == 1
+
+
+
+def test_pat_command_keeps_windows_backslashes(monkeypatch):
+    from hamlet import winlink
+    monkeypatch.setattr(winlink.os, "name", "nt")
+    assert winlink._split_cmd(r'"C:\Program Files\pat\pat.exe"') == [r"C:\Program Files\pat\pat.exe"]
+    assert winlink._split_cmd(r"C:\Python\python.exe C:\x\fakepat.py") == [r"C:\Python\python.exe", r"C:\x\fakepat.py"]
+    assert winlink._split_cmd(["a b", "c"]) == ["a b", "c"]

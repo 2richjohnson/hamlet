@@ -50,10 +50,10 @@ def main(argv: list[str]) -> int:
         sys.stdin.readline()
         if not cfg.exists():
             cfg.parent.mkdir(parents=True, exist_ok=True)
-            cfg.write_text(json.dumps(DEFAULT, indent=2))
+            cfg.write_text(json.dumps(DEFAULT, indent=2), encoding="utf-8")
             cfg.chmod(0o600)
         return 0
-    conf = json.loads(cfg.read_text()) if cfg.exists() else dict(DEFAULT)
+    conf = json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else dict(DEFAULT)
     call = conf.get("mycall", "").upper()
     if not call:
         print("Missing mycall", file=sys.stderr)
