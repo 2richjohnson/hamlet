@@ -100,3 +100,6 @@ Newest first.
 
 ## 2026-12-20 Integration Kit (draft)
 - Rich: publish the interface spec plus a Markdown guide another ham can hand to their AI agent to connect to HAMLET (or build something compatible), creating a standard. He also wants fldigi kept simple. Drafted [Integration Kit](integration-kit.md): spec, examples, `HAMLET-INTEGRATION.md`, the `hamlet conform` test kit, `llms.txt`; fldigi as presets with one mode per channel.
+
+## 2026-12-20 Hamlet-to-hamlet links (draft)
+- Rich: nodes sharing a frequency (e.g. PSK31) should sync and form a "recent", not stateful, link. Drafted [Hamlet-to-Hamlet Links](linking.md): one HELLO line with a heard list (two-way when you see yourself in a neighbour's list), soft state expiring after 3 missed intervals, a triggered HELLO for quick linking. Part 97: unattended HELLOs only on VHF/UHF or inside the §97.221(b) segments, so a link frequency is needed per band.
