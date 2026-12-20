@@ -1,4 +1,4 @@
-# Hamlet-to-Hamlet Links (draft, not built)
+# Hamlet-to-Hamlet Links (v1 built: HELLO probe and answer)
 
 **Idea (Rich):** when two HAMLET nodes share a channel (say, both listening on the same PSK31 frequency), they announce themselves
 with a short "sync" message and form a link. It isn't a connection, just a **recent** one: soft state that fades if they stop hearing each other.
@@ -155,3 +155,27 @@ Ham ALE is organised by HFLink.
 1. ~~Interval~~: decided, 30 minutes plus a start-up probe.
 2. ~~Link frequency~~: proposed above. HELLOs ride Net 105, Net 40 and Net 30 as packet UI frames (ask those groups first).
 3. Show Linked hamlets in the console now (a neighbour list on the dashboard), before any forwarding is built?
+
+## Built: v1 (2026-12-20)
+
+**Scope:** steps 1 and 2 of the probe only. No ACK step, no 30-minute HELLOs yet. The `H=` in the answer already proves the link is two-way.
+
+| Mode | Probe (sent by the operator) | Answer (automatic, after a random 10–60 s) |
+|---|---|---|
+| JS8 | `@ALLCALL HAMLET HELLO? EM93 M-APRS+PKT+JS8+VARA+PSK31 . TO VISIT SEND W4ERJ MENU` | directed: `HAMLET HELLO EM84 M-JS8+APRS H-W4ERJ` |
+| fldigi | `CQ CQ HAMLET HELLO? DE W4ERJ EM93 M=… -- … To visit, send: W4ERJ DE YOURCALL MENU K` | framed over: `W4ERJ DE K4QRS / HAMLET HELLO DE K4QRS EM84 M=… H=W4ERJ / W4ERJ DE K4QRS K` |
+| Packet | UI frame to `HAMLET`: `HAMLET HELLO? DE W4ERJ-7 EM93 M=… . Visit: C W4ERJ-7` | UI frame to the prober: `HAMLET HELLO DE K4QRS-7 EM84 M=… H=W4ERJ-7` |
+| VARA | can't carry text broadcasts; the prompt offers a VARA CQ instead | — |
+
+- **JS8 has no `= , :`.** Its alphabet is A–Z, 0–9, space and `. - + ? ! \ /`, so JS8 uses `M-` / `H-` and `+`. The parser accepts both forms. All JS8 text HAMLET sends now goes through `js8_safe()` (`1=NEWS` → `1-NEWS`).
+- **Guardrails:**
+  - one answer per prober per channel per 10 minutes;
+  - HELLO lines are never answered with the menu;
+  - answers go through the guard as `reply`, so they must be ≤ 500 Hz or inside a segment;
+  - probes are sent only from the console, so an answer is always a reply to a station under local control.
+- **Console:**
+  - when the radio lands on an HF channel, a **Send HELLO / Not now** prompt appears (snoozed for 30 minutes per channel);
+  - Operate's **HAMLET** button fills in the same probe;
+  - a Dashboard **Other hamlets** card shows grid, modes, where heard, and *two-way* vs *heard*;
+  - answering hamlets show as **H** on the map.
+- **Both nodes must run this version or later** (main, or 0.3.0 when released).
