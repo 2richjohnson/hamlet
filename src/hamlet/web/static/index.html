@@ -15,6 +15,9 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <style>
+@keyframes talkflow { to { stroke-dashoffset: -22; } }
+.talk-live { stroke-dasharray: 10 12; animation: talkflow .9s linear infinite; filter: drop-shadow(0 0 3px rgba(255,255,255,.55)); }
+.talk-pair { font-family: ui-monospace, monospace; }
 :root{
   --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
   --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff;
@@ -232,11 +235,15 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <span id="mnets" class="row"></span>
     <label class="small"><input type="checkbox" id="mdirect"> direct only</label>
     <label class="small"><input type="checkbox" id="mlinks" checked> links</label>
+    <label class="small" title="Conversations on the air: animated while in progress, faded for 15 minutes after"><input type="checkbox" id="mtalk" checked> talking now</label>
     <button class="btn" id="mlocal">Local</button><button class="btn" id="mall">All</button>
     <span class="muted small" id="mcount"></span>
   </div>
   <div id="map"></div>
   <div class="legend" id="mlegend" style="margin:8px 0"></div>
+  <div class="card" id="mtalkcard" style="margin:10px 0;display:none"><h3 style="margin-top:0">Talking now</h3>
+    <div class="tablewrap"><table><thead><tr><th>Between</th><th>Mode</th><th>Overs</th><th>Last</th><th>Last over</th></tr></thead><tbody id="mtalks"></tbody></table></div>
+    <div class="small muted" style="margin-top:6px">From what this hamlet decodes: connected packet and VARA sessions, APRS messages, JS8 directed calls, fldigi overs. Moving lines = in progress (last over within 3 min, 5 min on HF, or a session still connected); faded = finished, kept 15 minutes.</div></div>
   <div class="small muted">Stations with no position on the air are looked up online (HamDB / callook.info, grid-square centre only) when internet is available. Solid line = heard <b>direct</b>. Dashed = heard <b>via</b> a digipeater. Dotted = known only from a node's routing table. Faded = not heard recently. Dashed ring = approximate position (same callsign, other SSID).</div>
   <div class="card" style="margin-top:14px"><h3>Heard but not placed</h3>
     <div class="tablewrap"><table><thead><tr><th>Call</th><th>Type</th><th>Channel</th><th>Direct / via</th><th>Last</th><th>Set location</th></tr></thead><tbody id="munplaced"></tbody></table></div></div>
@@ -816,7 +823,30 @@ function drawMap() {
     L.marker(pos[s.call], {icon:L.divIcon({className:"", html:`<div class="mk ${s.live ? "" : "old"} ${s.approx ? "approx" : ""}" style="width:${sz}px;height:${sz}px;background:${c}">${letter}</div>`, iconSize:[sz,sz]})})
       .bindPopup(popup(s)).bindTooltip(s.call + ((s.modes || []).length ? " · " + s.modes.join(", ") : "")).addTo(mLayer);
   });
+  drawTalks(home);
   if (!mFitted) { fit(false); mFitted = true; }
+}
+// Conversations in progress: an animated line between the two stations, flowing from whoever spoke last.
+function drawTalks(home) {
+  const talks = (mData.talks || []), show = $("#mtalk").checked;
+  const where = {}; mData.stations.forEach(s => { if (s.lat != null) where[s.call] = [s.lat, s.lon]; });
+  if (home) where.HOME = home;
+  const me = mData.home ? mData.home.call : "this hamlet", nm = c => c === "HOME" ? me : c;
+  const live = talks.filter(t => t.live);
+  $("#mcount").textContent += live.length ? ` · ${live.length} talking now` : "";
+  $("#mtalkcard").style.display = show && talks.length ? "" : "none";
+  $("#mtalks").innerHTML = talks.map(t => `<tr${t.live ? "" : ' class="muted"'}><td class="talk-pair">${t.live ? '<b class="ok">●</b> ' : ""}${esc(nm(t.a))} ⇄ ${esc(nm(t.b))}${t.session ? ' <span class="small ok">connected</span>' : ""}${(t.a !== "HOME" && !where[t.a]) || (t.b !== "HOME" && !where[t.b]) ? ' <span class="small muted">(not placed)</span>' : ""}</td>`
+    + `<td>${esc(t.mode || t.channel)}</td><td>${t.count}</td><td class="small">${ago(t.last)}</td><td class="small mono">${t.last_from ? esc(nm(t.last_from)) + ": " : ""}${esc(t.text || "")}</td></tr>`).join("");
+  if (!LMAP || !show) return;
+  talks.slice().sort((x, y) => x.live - y.live).forEach(t => {
+    const from = t.last_from === t.b ? t.b : t.a, to = from === t.a ? t.b : t.a;
+    if (!where[from] || !where[to]) return;
+    const color = BANDC[t.band] || "#fff";
+    L.polyline([where[from], where[to]], {color, weight: t.live ? 4 : 2, opacity: t.live ? .95 : .35, className: t.live ? "talk-live" : ""})
+      .bindTooltip(`<b>${esc(nm(t.a))} ⇄ ${esc(nm(t.b))}</b>${t.session ? " · connected" : ""}<br>${esc(t.mode || t.channel)} · ${t.count} over${t.count === 1 ? "" : "s"} · last ${ago(t.last)}`
+        + (t.text ? `<br><span class="mono">${esc(nm(t.last_from))}: ${esc(t.text)}</span>` : ""), {sticky: true})
+      .addTo(mLayer);
+  });
 }
 function fit(all) {
   if (!LMAP || !mData) return;
@@ -827,7 +857,8 @@ function fit(all) {
 }
 async function lookupCall(call) { try { const r = await api("/api/map/lookup", {json:{call}}); toast(`${call}: ${r.grid} (${r.source})`); loadMap(); } catch (e) { toast(e.message); } }
 async function setLoc(call, where) { try { await api("/api/map/location", {json:{call, where}}); loadMap(); toast("Location set for " + call); } catch (e) { toast(e.message); } }
-$("#mhours").onchange = loadMap; $("#mdirect").onchange = drawMap; $("#mlinks").onchange = drawMap;
+$("#mhours").onchange = loadMap; $("#mdirect").onchange = drawMap; $("#mlinks").onchange = drawMap; $("#mtalk").onchange = drawMap;
+setInterval(() => { if ($("#map-tab").classList.contains("on")) loadMap(); }, 30000);  // fade finished conversations
 $("#mlocal").onclick = () => fit(false); $("#mall").onclick = () => fit(true);
 let mapT; function mapSoon() { if (!$("#map-tab").classList.contains("on")) return; clearTimeout(mapT); mapT = setTimeout(loadMap, 2000); }
 
@@ -1282,7 +1313,7 @@ $("#radapply").onclick = async () => {
 // --- live events
 function onEvent(e) {
   switch (e.type) {
-    case "monitor": addMonitor(e); return;
+    case "monitor": addMonitor(e); mapSoon(); return;
     case "vara": if (S.status) { S.status.vara = S.status.vara || {}; Object.assign(S.status.vara[e.channel] = S.status.vara[e.channel] || {}, {listening: e.listening, why: e.text}); renderChans(); } return;
     case "rig": if (RIG && e.net && e.net !== RIG.net) soon();
       renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;

@@ -11,11 +11,17 @@ class Bus:
     def __init__(self, history: int = 500):
         self._subs: set[asyncio.Queue] = set()
         self.history: collections.deque = collections.deque(maxlen=history)
+        self.taps: list = []  # plain callbacks that see every event (the map's "talking now" record)
 
     def publish(self, type_: str, **kw) -> dict:
         ev = {"type": type_, "ts": time.time(), **kw}
         if type_ not in self.EPHEMERAL:
             self.history.append(ev)
+        for tap in self.taps:
+            try:
+                tap(ev)
+            except Exception:  # a tap must never break publishing
+                pass
         for q in list(self._subs):
             try:
                 q.put_nowait(ev)

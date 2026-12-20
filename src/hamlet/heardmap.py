@@ -25,6 +25,9 @@ TEXT_RULES = [
 BEACON_DESTS = {"BEACON", "ID", "MAIL", "BBS", "NODES", "CQ", "QST"}
 
 SCHEMA = "CREATE TABLE IF NOT EXISTS stations(call TEXT PRIMARY KEY, data TEXT, ts REAL)"
+TALK_KEEP_S = 15 * 60          # how long an exchange stays on the map (fading)
+TALK_LIVE_S = {"aprs": 180, "packet": 180, "hf": 300}  # "in progress": the last over was this recent
+APRS_MSG = re.compile(r"^:([A-Z0-9-]{3,9}) *:")
 
 
 class HeardMap:
@@ -34,6 +37,10 @@ class HeardMap:
         self.store, self.home, self.now = store, home, now
         self.store._q(SCHEMA)
         self.st: dict[str, dict] = {}
+        self.talks: dict[tuple, dict] = {}  # (a, b) sorted -> who is working whom, in memory only
+        self.mine: set[str] = set()         # this hamlet's own callsigns (set by app.build)
+        self.sessions = lambda: []          # live connected sessions (set by app.build)
+        self.band_of: dict = {}             # channel key -> band
         for row in self.store._q("SELECT data FROM stations"):
             d = json.loads(row["data"])
             d["kinds"] = set(d.get("kinds", []))
@@ -193,6 +200,68 @@ class HeardMap:
             s["comment"] = text[:80]
         self._save(s)
 
+    # ------------------------------------------------------------------ who is talking to whom, now
+    def on_event(self, ev: dict) -> None:
+        """Bus tap: every decoded or sent over (packet, APRS, JS8, VARA, fldigi) arrives as a "monitor" event."""
+        if ev.get("type") != "monitor":
+            return
+        src = str(ev.get("src") or "").upper().rstrip("*")
+        dst = str(ev.get("dst") or "").upper().rstrip("*")
+        m = APRS_MSG.match(str(ev.get("info") or ""))
+        if m:  # APRS message: the real addressee is inside the text
+            dst = m[1]
+        if not (is_call(base_call(src)) and is_call(base_call(dst))) or dst in BEACON_DESTS or src == dst:
+            return
+        if base_call(src) == base_call(dst):
+            return
+        self.talk(ev.get("channel", "?"), src, dst, str(ev.get("info") or ""), ev.get("dir") == "tx")
+
+    def _who(self, call: str) -> str:
+        return "HOME" if call in self.mine or base_call(call) in {base_call(c) for c in self.mine} else call
+
+    def talk(self, ch: str, src: str, dst: str, text: str = "", tx: bool = False, ts: float | None = None) -> None:
+        now = ts or self.now()
+        a, b = self._who(src), self._who(dst)
+        if a == b:
+            return
+        key = tuple(sorted((a, b)))
+        t = self.talks.get(key)
+        if t is None or now - t["last"] > TALK_KEEP_S:
+            t = self.talks[key] = {"a": key[0], "b": key[1], "first": now, "count": 0, "channels": {}}
+        t["last"], t["count"] = now, t["count"] + 1
+        t["channels"][ch] = now
+        t["last_from"], t["text"] = a, " ".join(text.split())[:70]
+        if len(self.talks) > 300:
+            for k in sorted(self.talks, key=lambda k: self.talks[k]["last"])[:100]:
+                del self.talks[k]
+
+    def talking(self) -> list[dict]:
+        now = self.now()
+        out = []
+        live_calls = {s["call"].upper() for s in self.sessions()}
+        for k, t in list(self.talks.items()):
+            age = now - t["last"]
+            if age > TALK_KEEP_S:
+                del self.talks[k]
+                continue
+            ch = max(t["channels"], key=t["channels"].get)
+            band = self.band_of.get(ch, "packet")
+            other = t["b"] if t["a"] == "HOME" else t["a"] if t["b"] == "HOME" else None
+            session = bool(other and base_call(other) in {base_call(c) for c in live_calls})
+            out.append({**{x: t[x] for x in ("a", "b", "first", "last", "count", "last_from", "text")},
+                        "channel": ch, "band": band, "mode": self.mode_of.get(ch, ""),
+                        "ours": "HOME" in (t["a"], t["b"]), "session": session,
+                        "live": session or age <= TALK_LIVE_S.get(band, 180)})
+        for s in self.sessions():  # a connected session with no traffic yet still counts
+            c = s["call"].upper()
+            if not any(x["ours"] and base_call(c) in (base_call(x["a"]), base_call(x["b"])) for x in out):
+                ch = s.get("channel", "")
+                out.append({"a": "HOME", "b": c, "first": s.get("since") or now, "last": now, "count": 0,
+                            "last_from": "", "text": "connected", "channel": ch, "band": self.band_of.get(ch, "packet"),
+                            "mode": self.mode_of.get(ch, ""), "ours": True, "session": True, "live": True})
+        out.sort(key=lambda x: -x["last"])
+        return out
+
     # ------------------------------------------------------------------
     def snapshot(self, hours: float = 6) -> dict:
         now = self.now()
@@ -229,4 +298,23 @@ class HeardMap:
             })
         out.sort(key=lambda x: -x["last"])
         home = {"lat": self.home[0], "lon": self.home[1]} if self.home else None
-        return {"home": home, "stations": out, "now": now}
+        talks = self.talking()
+        have = {s["call"] for s in out}
+        for t in talks:  # a station in a live exchange stays on the map even if older than the window
+            for c in (t["a"], t["b"]):
+                if c != "HOME" and c not in have and c in self.st:
+                    snap1 = self._one(c, now)
+                    if snap1:
+                        out.append(snap1); have.add(c)
+        return {"home": home, "stations": out, "now": now, "talks": talks}
+
+    def _one(self, call: str, now: float) -> dict | None:
+        s = self.st[call]
+        if s["pos"] is None:
+            return None
+        return {"call": call, "type": next((k for k in TYPE_ORDER if k in s["kinds"]), "station"), "kinds": sorted(s["kinds"]),
+                "modes": [], "alias": s["alias"], "comment": s["comment"], "symbol": s["symbol"], "grid": s["grid"],
+                "neighbours": s["neighbours"], "direct": True, "via": None, "live": True,
+                "last": max([c["last"] for c in s["channels"].values()] + [0]), "channels": {},
+                "lat": s["pos"]["lat"], "lon": s["pos"]["lon"], "pos_source": s["pos"]["source"],
+                "approx": s["pos"]["source"] == "lookup", "pos_via": s["pos"].get("via")}
