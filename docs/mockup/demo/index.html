@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET in two minutes</title>
+<style>
+  :root{
+    --paper:#f5f0e6; --paper-2:#ece5d7; --ink:#1c1a17; --muted:#655e53; --rule:#d8cfbf;
+    --accent:#b8401a; --accent-ink:#8f2f10; --teal:#0f5257; --lcd:#ffb547; --night:#121418;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --text:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif;
+    --mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--text);min-height:100vh}
+  .draft{background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:12px;text-align:center;padding:6px 12px}
+  .draft b{color:var(--lcd)} .draft a{color:var(--paper)}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 22px 40px}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  header .mk{width:34px;height:34px}
+  header b{font-family:var(--serif);font-size:24px;letter-spacing:.08em}
+  header .sub{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:18px}
+  header .spacer{flex:1}
+  header a{font-family:var(--mono);font-size:13px;color:var(--accent-ink)}
+
+  .stage{position:relative;aspect-ratio:16/9;background:var(--night);border-radius:14px;overflow:hidden;
+         box-shadow:0 30px 60px -36px rgba(28,26,23,.7)}
+  .stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .cap{min-height:3.6em;margin:16px 0 4px;font-family:var(--serif);font-size:clamp(18px,2.1vw,25px);line-height:1.4;max-width:58em;text-wrap:pretty}
+  .cap b{color:var(--accent-ink)}
+
+  .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .bar button{font-family:var(--mono);font-size:14px;background:none;border:1.5px solid var(--ink);border-radius:8px;min-height:44px;min-width:44px;
+              padding:0 14px;cursor:pointer;color:var(--ink)}
+  .bar button:hover{border-color:var(--accent);color:var(--accent)}
+  .bar #play{background:var(--ink);color:var(--paper);min-width:110px}
+  .bar #play:hover{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+  .dots{display:flex;gap:4px;flex:1;min-width:260px}
+  .dots button{flex:1;min-width:0;height:44px;border:0;border-radius:0;padding:0;background:none;position:relative;cursor:pointer}
+  .dots button::before{content:"";position:absolute;left:0;right:0;top:20px;height:4px;background:var(--rule);border-radius:2px}
+  .dots button i{position:absolute;left:0;top:20px;height:4px;background:var(--accent);border-radius:2px;width:0}
+  .dots button.done i{width:100%}
+  .dots button span{position:absolute;left:0;right:0;top:28px;font-family:var(--mono);font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  .dots button.on span{color:var(--ink)}
+  @media (max-width:700px){.dots button span{display:none}}
+  .keys{font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+  /* motion vocabulary inside the stage */
+  .ap{opacity:0;animation:ap .7s ease-out forwards}
+  @keyframes ap{to{opacity:1}}
+  .dr{stroke-dasharray:1;stroke-dashoffset:1;animation:dr 1.1s ease-in-out forwards}
+  @keyframes dr{to{stroke-dashoffset:0}}
+  .flow{stroke-dasharray:10 12;animation:flow 1s linear infinite}
+  @keyframes flow{to{stroke-dashoffset:-22}}
+  .ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s ease-out infinite}
+  @keyframes ring{0%{transform:scale(.5);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+  .blink{animation:blink 1.1s steps(1) infinite} @keyframes blink{50%{opacity:0}}
+  .stage.paused *{animation-play-state:paused !important}
+  .still .ap{opacity:1;animation:none} .still .dr{stroke-dashoffset:0;animation:none}
+  .still .flow,.still .ring,.still .blink{animation:none}
+</style>
+</head>
+<body>
+<div class="draft">DESIGN MOCKUP · <b>animated demo</b> · draft copy · <a href="../simple/">back to mockup 2</a></div>
+<div class="wrap">
+  <header><span class="mk" id="mk"></span><b>HAMLET</b><span class="sub">in two minutes</span><span class="spacer"></span><a href="../simple/">The site →</a></header>
+  <div class="stage" id="stage" role="img" aria-live="polite"></div>
+  <p class="cap" id="cap"></p>
+  <div class="bar">
+    <button id="prev" aria-label="Previous scene">◀</button>
+    <button id="play">❚❚ Pause</button>
+    <button id="next" aria-label="Next scene">▶</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="keys">Space play/pause · ← → scenes · scenes marked <i>coming</i> describe planned work, not released features.</p>
+</div>
+
+<script src="../logos/logos.js"></script>
+<script>
+(function () {
+  var REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var C = {bg:"#121418", panel:"#1b1f25", line:"#3b424c", edge:"#4a525d", text:"#e9e4da", dim:"#8d96a1",
+           lcd:"#ffb547", accent:"#e0643a", ok:"#7ccf8a", warn:"#ffb547",
+           aprs:"#f2a93b", pkt:"#45c4b0", js8:"#e8d44d", vara:"#6cb6ff", fld:"#9be89b", wl:"#d98cb3"};
+  var MONO = "ui-monospace,'JetBrains Mono','DejaVu Sans Mono',monospace";
+  var SERIF = "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif";
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+  function ap(d){ return ` class="ap" style="animation-delay:${d}s"`; }
+  function T(x, y, s, o){ o = o || {};
+    return `<text x="${x}" y="${y}" font-family="${o.serif ? SERIF : MONO}" font-size="${o.size || 18}" fill="${o.fill || C.text}" text-anchor="${o.anchor || "start"}" font-weight="${o.weight || 400}"${o.italic ? ' font-style="italic"' : ""}>${esc(s)}</text>`; }
+  function TL(x, y, arr, o){ o = o || {}; var st = o.step || (o.size || 18) * 1.35;
+    return arr.map(function (s, i){ return T(x, y + i * st, s, o); }).join(""); }
+  function box(x, y, w, h, col, fill, dash){ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${fill || C.panel}" stroke="${col || C.edge}" stroke-width="2"${dash ? ' stroke-dasharray="8 7"' : ""}/>`; }
+  function logo(x, y, s){ return window.hamletLogo ? hamletLogo("radios", {ink: C.text, acc: C.lcd, bg: C.panel}).replace("<svg ", `<svg x="${x}" y="${y}" width="${s}" height="${s}" `) : ""; }
+  function line(x1, y1, x2, y2, col, d, w, dash){ return `<path d="M${x1} ${y1} L${x2} ${y2}" pathLength="1" fill="none" stroke="${col}" stroke-width="${w || 3}" class="${dash ? "" : "dr"}" style="animation-delay:${d || 0}s"${dash ? ' stroke-dasharray="8 8"' : ""}/>`; }
+  function curve(d, col, delay, w, flow){ return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w || 3}" ${flow ? 'class="flow"' : `pathLength="1" class="dr" style="animation-delay:${delay}s"`}/>`; }
+  // a dot travelling along a path: appears at `begin`, gone after `dur`
+  function dot(d, col, begin, dur, r){
+    return `<circle r="${r || 9}" fill="${col}" opacity="0"><set attributeName="opacity" to="1" begin="${begin}s"/>`
+      + `<animateMotion path="${d}" begin="${begin}s" dur="${dur}s" fill="freeze"/><set attributeName="opacity" to="0" begin="${begin + dur}s"/></circle>`;
+  }
+  function pill(x, y, s, col, d, anchor){ var w = s.length * 10.5 + 26, x0 = anchor === "middle" ? x - w / 2 : x;
+    return `<g${ap(d)}><rect x="${x0}" y="${y - 22}" width="${w}" height="32" rx="16" fill="${col}"/>${T(x0 + w / 2, y, s, {size: 17, fill: "#121418", anchor: "middle", weight: 700})}</g>`; }
+  function bubble(x, y, w, lines, col, d, title){
+    var h = lines.length * 24 + (title ? 44 : 22);
+    return `<g${ap(d)}>${box(x, y, w, h, col, "#0d0f12")}${title ? T(x + 16, y + 26, title, {size: 14, fill: col, weight: 700}) : ""}${TL(x + 16, y + (title ? 54 : 32), lines, {size: 17, step: 24})}</g>`;
+  }
+  function coming(x, y){ return `<g>${`<rect x="${x}" y="${y}" width="150" height="34" rx="6" fill="none" stroke="${C.lcd}" stroke-width="2" stroke-dasharray="6 5"/>`}${T(x + 75, y + 23, "COMING", {size: 16, fill: C.lcd, anchor: "middle", weight: 700})}</g>`; }
+
+  // ---- hardware, drawn in the mockup's diagram style
+  function RIG(x, y, freq, mode){
+    return `<g transform="translate(${x} ${y})">${box(0, 0, 250, 118, C.edge)}<rect x="18" y="18" width="150" height="54" rx="5" fill="#2a1c08" stroke="#5a3d12"/>`
+      + T(93, 54, freq, {size: 26, fill: C.lcd, anchor: "middle", weight: 700}) + T(93, 92, mode, {size: 13, fill: C.dim, anchor: "middle"})
+      + `<circle cx="206" cy="50" r="26" fill="#111" stroke="${C.edge}" stroke-width="2"/><circle cx="206" cy="50" r="5" fill="${C.edge}"/>`
+      + `<circle cx="196" cy="100" r="6" fill="${C.edge}"/><circle cx="216" cy="100" r="6" fill="${C.edge}"/></g>`;
+  }
+  function HT(x, y, col, scr){
+    return `<g transform="translate(${x} ${y})"><rect x="30" y="-46" width="8" height="52" rx="4" fill="${C.edge}"/>${box(0, 0, 80, 160, col)}`
+      + `<rect x="10" y="14" width="60" height="38" rx="4" fill="#2a1c08"/>${T(40, 39, scr, {size: 13, fill: C.lcd, anchor: "middle"})}`
+      + [0, 1, 2].map(function (r){ return [0, 1, 2].map(function (c){ return `<rect x="${12 + c * 20}" y="${70 + r * 22}" width="14" height="14" rx="3" fill="${C.line}"/>`; }).join(""); }).join("") + `</g>`;
+  }
+  function LAPTOP(x, y, w, col, title, lines){
+    var h = Math.max(110, lines.length * 22 + 52);
+    return `<g transform="translate(${x} ${y})">${box(0, 0, w, h, col, "#0d0f12")}<rect x="0" y="0" width="${w}" height="28" rx="12" fill="${col}" opacity=".25"/>`
+      + T(14, 20, title, {size: 13, fill: col, weight: 700}) + TL(14, 52, lines, {size: 15, step: 22})
+      + `<path d="M-14 ${h + 4} L${w + 14} ${h + 4} L${w} ${h + 16} L0 ${h + 16} Z" fill="${C.edge}"/></g>`;
+  }
+  function PI(x, y){
+    return `<g transform="translate(${x} ${y})"><rect width="150" height="96" rx="8" fill="#1d4b2c" stroke="#2f7a48" stroke-width="2"/>`
+      + `<rect x="54" y="28" width="40" height="40" rx="3" fill="#2b2f36"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (i){ return `<rect x="${12 + i * 13}" y="8" width="7" height="7" fill="#c9a227"/>`; }).join("")}`
+      + T(75, 88, "Raspberry Pi", {size: 12, fill: "#cfe8d6", anchor: "middle"}) + `</g>`;
+  }
+  function HUB(cx, cy, w, h, sub){
+    return box(cx - w / 2, cy - h / 2, w, h, C.lcd, "#191510") + logo(cx - 34, cy - h / 2 + 18, 68)
+      + T(cx, cy - h / 2 + 116, "HAMLET", {size: 30, anchor: "middle", serif: 1, weight: 700}) + (sub ? T(cx, cy - h / 2 + 144, sub, {size: 15, fill: C.dim, anchor: "middle"}) : "");
+  }
+
+  // ---- the scenes. Each returns {t: short title, d: seconds, cap: caption, svg: content}
+  var SC = [];
+
+  SC.push(function (){
+    var rings = [0, .8, 1.6].map(function (d){ return `<circle cx="470" cy="430" r="120" fill="none" stroke="${C.lcd}" stroke-width="3" class="ring" style="animation-delay:${d}s"/>`; }).join("");
+    return {t: "HAMLET", d: 8, cap: "<b>HAMLET</b> is an open way for amateur radio stations to host a small site and pass messages, on <b>whatever mode</b> a visitor already runs.",
+      svg: rings + logo(330, 290, 280)
+        + `<g${ap(.6)}>${T(700, 400, "HAMLET", {size: 120, serif: 1, weight: 700})}</g>`
+        + `<g${ap(1.4)}><text x="706" y="475" font-family="${SERIF}" font-size="52" font-style="italic" fill="${C.text}">Any mode in. <tspan fill="${C.lcd}">Any mode out.</tspan></text></g>`
+        + `<g${ap(2.4)}>${T(708, 545, "An open integration protocol for amateur radio", {size: 24, fill: C.dim})}</g>`};
+  });
+
+  SC.push(function (){
+    var I = [["APRS", "144.390 · handhelds", C.aprs, 250, 230], ["Packet BBS", "145.010 · Net 105", C.pkt, 800, 170], ["Winlink", "email gateways", C.wl, 1340, 240],
+             ["JS8", "7.078 · weak signals", C.js8, 300, 640], ["VARA chat", "VarAC · 7.105", C.vara, 800, 700], ["fldigi", "PSK31 · Olivia · RTTY", C.fld, 1300, 640]];
+    var isl = I.map(function (a, i){
+      var people = [0, 1, 2].map(function (k){ return `<circle cx="${a[3] - 46 + k * 46}" cy="${a[4] + 38}" r="9" fill="${a[2]}" opacity=".85"/>`; }).join("");
+      return `<g${ap(.4 + i * .5)}><ellipse cx="${a[3]}" cy="${a[4]}" rx="190" ry="96" fill="${a[2]}" opacity=".12" stroke="${a[2]}" stroke-width="2"/>`
+        + T(a[3], a[4] - 16, a[0], {size: 32, anchor: "middle", serif: 1, weight: 700, fill: a[2]}) + T(a[3], a[4] + 12, a[1], {size: 16, anchor: "middle", fill: C.dim}) + people + `</g>`;
+    }).join("");
+    var gaps = [[300, 640, 250, 230], [800, 700, 800, 170], [1300, 640, 1340, 240], [300, 640, 800, 700]].map(function (p, i){
+      var mx = (p[0] + p[2]) / 2, my = (p[1] + p[3]) / 2;
+      return `<g${ap(4 + i * .4)}><path d="M${p[0]} ${p[1] - 60} L${p[2]} ${p[3] + 60}" stroke="${C.accent}" stroke-width="2.5" stroke-dasharray="10 10" fill="none" opacity=".7"/>`
+        + `<circle cx="${mx}" cy="${my}" r="20" fill="${C.bg}" stroke="${C.accent}" stroke-width="2.5"/>${T(mx, my + 8, "✕", {size: 22, anchor: "middle", fill: C.accent, weight: 700})}</g>`;
+    }).join("");
+    return {t: "Islands", d: 10, cap: "Each mode has its own programs, users and habits. A JS8 operator can't easily leave a note for someone on an APRS handheld. <b>Great modes. Separate islands.</b>",
+      svg: isl + gaps};
+  });
+
+  SC.push(function (){
+    return {t: "A hamlet", d: 11, cap: "Any station can be a <b>hamlet</b>: a few pages you write once, a mailbox, and a way for visitors to page you. It runs on a Raspberry Pi or a Windows PC beside the radio you already have.",
+      svg: `<g${ap(.2)}>${RIG(170, 560, "14.105", "FT-991A · PKT")}${T(295, 712, "your radio", {size: 16, fill: C.dim, anchor: "middle"})}</g>`
+        + `<g${ap(.8)}>${line(420, 619, 600, 619, C.edge, .8, 4)}${T(510, 605, "USB", {size: 14, fill: C.dim, anchor: "middle"})}${PI(600, 571)}${T(675, 712, "HAMLET", {size: 16, fill: C.dim, anchor: "middle"})}</g>`
+        + `<g${ap(1.4)}>${line(750, 619, 930, 619, C.edge, 1.4, 3, 1)}${T(840, 605, "home network", {size: 14, fill: C.dim, anchor: "middle"})}`
+        + LAPTOP(930, 545, 290, C.lcd, "Console · any browser", ["APRS ● NET 105 ● JS8 ●", "3 messages · 1 page", "Heard: 113 stations"]) + `</g>`
+        + `<g${ap(2.4)}>${box(400, 90, 560, 330, C.lcd, "#191510")}${T(430, 134, "W4ERJ's hamlet · Johnston SC · EM93", {size: 18, fill: C.lcd})}`
+        + TL(430, 184, ["1  Station news", "2  About the station", "3  What is HAMLET?", "MSG <text>  leave a message", "R  read your mail", "CHAT  page the operator"], {size: 22, step: 36}) + `</g>`
+        + [["Pages", "written once, in plain text", 3.6], ["Messages", "MSG to leave, R to read", 4.6], ["Paging", "CHAT rings the console", 5.6]].map(function (f, i){
+            return `<g${ap(f[2])}>${line(960, 160 + i * 100, 1040, 160 + i * 100, C.lcd, f[2], 2)}${T(1056, 168 + i * 100, f[0], {size: 34, serif: 1, weight: 700})}${T(1058, 196 + i * 100, f[1], {size: 17, fill: C.dim})}</g>`;
+          }).join("")
+        + `<path d="M680 571 C680 500 680 470 680 420" stroke="${C.lcd}" stroke-width="2" stroke-dasharray="6 6" fill="none"${ap(2.2)}/>`};
+  });
+
+  SC.push(function (){
+    var cx = 800, cy = 450;
+    var V = [  // visitor, position, colour, ask, reply bubble
+      ["APRS handheld", 120, 90, C.aprs, "? → W4ERJ-10", ["W4ERJ hamlet, Johnston SC: 1=News", "2=Station 3=HAMLET. MSG/? any"], "APRS · one 67-char message", 375, 70],
+      ["Packet terminal", 120, 600, C.pkt, "C W4ERJ-7", ["*** CONNECTED to W4ERJ-7", "Welcome to W4ERJ's hamlet (EM93)", " 1 Station news  2 About", " 3 What is HAMLET?"], "Packet · a numbered menu", 375, 640],
+      ["JS8 · JF8Call", 1250, 90, C.js8, "W4ERJ MENU", ["W4ERJ: K4ABC HAMLET JOHNSTON SC:", "1=NEWS 2=STATION 3=HAMLET"], "JS8 · short lines", 825, 70],
+      ["VARA · VarAC", 1250, 600, C.vara, "connect W4ERJ", ["*** connected W4ERJ · 500 Hz", "Welcome to W4ERJ's hamlet. Read the", "news, leave a message (MSG <text>)", "or type CHAT to page me."], "VARA · a full page", 825, 640]];
+    var out = "";
+    V.forEach(function (v, i){
+      var vx = v[1] + 115, vy = v[2] + 85, t0 = 1 + i * 2.4;
+      var din = `M${vx} ${vy} Q${(vx + cx) / 2} ${vy} ${cx} ${cy}`, dout = `M${cx} ${cy} Q${(vx + cx) / 2} ${cy} ${vx} ${vy}`;
+      out += `<path d="${din}" fill="none" stroke="${v[3]}" stroke-width="2.5" opacity=".45"/>`;
+      out += `<g${ap(.2 + i * .15)}>${box(v[1], v[2], 230, 170, v[3])}${T(v[1] + 115, v[2] + 34, v[0], {size: 17, anchor: "middle", fill: v[3], weight: 700})}`
+        + `<rect x="${v[1] + 20}" y="${v[2] + 56}" width="190" height="40" rx="6" fill="#0d0f12"/>${T(v[1] + 115, v[2] + 83, v[4], {size: 17, anchor: "middle"})}</g>`;
+      out += dot(din, v[3], t0, 1.1) + dot(dout, v[3], t0 + 1.3, 1.1);
+      out += bubble(v[7], v[8], 400, v[5], v[3], t0 + 2.2, v[6]);
+    });
+    return {t: "Any mode in", d: 14, cap: "Visitors come in on what they have: APRS, packet, JS8 or VARA. The hamlet serves the <b>same pages, sized to each mode</b>, from a 67-character APRS message to a full page on VARA.",
+      svg: out + HUB(cx, cy, 250, 210, "W4ERJ · EM93")};
+  });
+
+  SC.push(function (){
+    var L = [["K4ABC", "on JS8 · 40 m", C.js8, 260], ["W4ERJ hamlet", "keeps the message", C.lcd, 800], ["N4XYZ-7", "APRS handheld · 2 m", C.aprs, 1340]];
+    var out = L.map(function (l, i){ return `<g${ap(.2 + i * .2)}>${box(l[3] - 170, 60, 340, 76, l[2])}${T(l[3], 96, l[0], {size: 26, anchor: "middle", serif: 1, weight: 700, fill: l[2]})}${T(l[3], 122, l[1], {size: 15, anchor: "middle", fill: C.dim})}`
+      + `<path d="M${l[3]} 140 L${l[3]} 860" stroke="${C.line}" stroke-width="2" stroke-dasharray="4 8"/></g>`; }).join("");
+    function ev(t, from, to, y, txt, col, label){
+      var x1 = L[from][3], x2 = L[to][3], dir = x2 > x1 ? 1 : -1, d = `M${x1} ${y} L${x2 - dir * 14} ${y}`;
+      return `<g${ap(t)}>${T((x1 + x2) / 2, y - 14, txt, {size: 17, anchor: "middle"})}${T(Math.min(x1, x2) + 8, y + 26, label, {size: 13, fill: C.dim})}</g>`
+        + `<path d="${d}" stroke="${col}" stroke-width="3" fill="none" pathLength="1" class="dr" style="animation-delay:${t}s"/>`
+        + `<path d="M${x2 - dir * 14} ${y - 8} L${x2} ${y} L${x2 - dir * 14} ${y + 8}" fill="${col}"${ap(t + 1)}/>` + dot(d, col, t, 1.1, 7);
+    }
+    out += ev(1, 0, 1, 230, "W4ERJ MSG N4XYZ SEE YOU AT THE HAMFEST", C.js8, "JS8 directed message · 7.078");
+    out += pill(800, 330, "stored for N4XYZ", C.lcd, 3, "middle");
+    out += ev(4.5, 2, 1, 430, "N4XYZ-7 position beacon", C.aprs, "heard on APRS · 144.390");
+    out += `<g${ap(5.8)}>${T(800, 500, "N4XYZ is on the air now: deliver live", {size: 16, anchor: "middle", fill: C.dim, italic: 1})}</g>`;
+    out += ev(6.6, 1, 2, 590, ":N4XYZ :K4ABC: SEE YOU AT THE HAMFEST{12", C.aprs, "APRS message · 144.390");
+    out += ev(9, 2, 1, 700, "ack12", C.aprs, "the handheld acknowledges");
+    out += pill(800, 790, "delivered ✓", C.ok, 10.4, "middle");
+    return {t: "Any mode out", d: 15, cap: "A message left on <b>JS8</b> reaches a ham on an <b>APRS handheld</b>. The hamlet holds it until N4XYZ is heard, then delivers it live. Longer messages wait, and the ham picks them up with <b>R</b> on any mode.",
+      svg: out};
+  });
+
+  SC.push(function (){
+    var N = [["W4ERJ", "EM93 · SC", 360, 560], ["K4QRS", "EM84 · GA", 820, 690], ["W2ABC", "FN20 · NJ", 1230, 230]];
+    var out = `<g opacity=".18">${[...Array(9)].map(function (_, i){ return `<path d="M0 ${100 * i} L1600 ${100 * i}" stroke="${C.dim}"/>`; }).join("")}${[...Array(16)].map(function (_, i){ return `<path d="M${100 * i} 0 L${100 * i} 900" stroke="${C.dim}"/>`; }).join("")}</g>`;
+    var links = [[0, 1], [1, 2], [0, 2]];
+    links.forEach(function (l, i){ var a = N[l[0]], b = N[l[1]];
+      out += `<g${ap(1.5 + i * .6)}><path d="M${a[2]} ${a[3]} L${b[2]} ${b[3]}" stroke="${C.pkt}" stroke-width="3" class="flow" opacity=".7"/></g>`; });
+    N.forEach(function (n, i){ out += `<g${ap(.3 + i * .3)}>${box(n[2] - 110, n[3] - 50, 220, 100, C.lcd, "#191510")}${logo(n[2] - 96, n[3] - 34, 40)}${T(n[2] + 22, n[3] - 4, n[0], {size: 28, anchor: "middle", serif: 1, weight: 700})}${T(n[2] + 22, n[3] + 26, n[1], {size: 15, anchor: "middle", fill: C.dim})}</g>`; });
+    out += bubble(90, 140, 520, ["HAMLET HELLO W4ERJ EM93", "M=PSK31,JS8,VARA500"], C.pkt, 2.2, "Every 30 minutes, on Net 105 (14.105)");
+    out += bubble(960, 560, 560, ["K1ABC on PSK31 asks W4ERJ:", "\"is W2ABC reachable?\" → yes, via K4QRS"], C.lcd, 5.5, "Find a station through other hamlets");
+    out += dot(`M${N[0][2]} ${N[0][3]} L${N[1][2]} ${N[1][3]} L${N[2][2]} ${N[2][3]}`, C.lcd, 6.5, 3, 11);
+    out += `<g${ap(.4)}>${coming(1400, 40)}</g>`;
+    return {t: "Hamlets link", d: 12, cap: "<b>Coming next:</b> hamlets that hear each other say hello on the HF packet nets, so a station that doesn't know W2ABC can ask its neighbours, then relay or say \"not available\".",
+      svg: out};
+  });
+
+  SC.push(function (){
+    var gx = 800, rows = [
+      ["Reply to a caller · VARA 500 Hz · 7.105", true, "reply ≤ 500 Hz (§97.221c)"],
+      ["APRS beacon · 144.390", true, "VHF: automatic control OK"],
+      ["CQ, nobody at the console · 7.105", false, "outside the auto segment: held"],
+      ["CQ · VARA 500 · 14.105 USB", true, "inside 14.1005–14.112"],
+      ["You type a CQ in the console", true, "attended: you're the control op"]];
+    var out = `<g${ap(.2)}>${box(gx - 120, 120, 240, 620, C.lcd, "#191510")}${T(gx, 170, "THE GATE", {size: 22, anchor: "middle", fill: C.lcd, weight: 700})}`
+      + TL(gx, 214, ["every", "transmission", "is checked", "here first"], {size: 18, anchor: "middle", fill: C.dim, step: 26}) + logo(gx - 40, 360, 80) + `</g>`;
+    rows.forEach(function (r, i){
+      var y = 180 + i * 125, t = 1 + i * 1.9, d = `M470 ${y} L${gx - 120} ${y}`, d2 = `M${gx + 120} ${y} L1130 ${y}`;
+      out += `<g${ap(t - .4)}>${box(40, y - 34, 430, 64, C.edge)}${T(60, y + 7, r[0], {size: 17})}</g>`;
+      out += dot(d, C.text, t, .8, 8);
+      if (r[1]) out += dot(d2, C.ok, t + .9, .7, 8);
+      out += `<g${ap(t + 1.4)}>${box(1130, y - 34, 430, 64, r[1] ? C.ok : C.warn, r[1] ? "#11201a" : "#241a0c")}${T(1150, y + 7, (r[1] ? "ON AIR  " : "HELD  ") + r[2], {size: 16, fill: r[1] ? C.ok : C.warn})}</g>`;
+    });
+    out += `<g${ap(10)}>${T(800, 860, "No encryption on the air · CW ID every 9 minutes in long VARA sessions", {size: 18, anchor: "middle", fill: C.dim})}</g>`;
+    return {t: "Stays legal", d: 13, cap: "Everything HAMLET sends passes <b>one gate</b> that knows Part 97: what may go out unattended, what needs you at the console, and where the automatic-control segments are.",
+      svg: out};
+  });
+
+  SC.push(function (){
+    var cx = 800, cy = 450, P = [
+      ["Direwolf", "APRS & packet", C.aprs, 0, 1], ["JF8Call / JS8Call", "JS8", C.js8, 1, 1], ["XARA / VARA", "VARA HF", C.vara, 2, 1],
+      ["fldigi", "PSK31 · Olivia · RTTY", C.fld, 3, 1], ["Hamlib rigctld", "the radio itself", C.dim, 4, 1],
+      ["Winlink", "email gateways", C.wl, 5, 0], ["BBS forwarding", "BPQ · JNOS", C.pkt, 6, 0], ["AREDN", "mesh networks", C.vara, 7, 0]];
+    var out = "";
+    P.forEach(function (p, i){
+      var a = -Math.PI / 2 + i * Math.PI * 2 / P.length, x = cx + Math.cos(a) * 560, y = cy + Math.sin(a) * 330;
+      var built = p[4];
+      out += `<g${ap(.6 + i * .35)}><path d="M${cx} ${cy} L${x} ${y}" stroke="${p[2]}" stroke-width="3" opacity="${built ? .8 : .5}" ${built ? 'class="flow"' : 'stroke-dasharray="6 9"'}/></g>`;
+      out += `<g${ap(.4 + i * .35)}>${box(x - 135, y - 42, 270, 84, p[2], "#0d0f12", !built)}${T(x, y - 6, p[0], {size: 22, anchor: "middle", weight: 700, fill: p[2]})}${T(x, y + 22, built ? p[1] : p[1] + " · coming", {size: 15, anchor: "middle", fill: C.dim})}</g>`;
+    });
+    out += HUB(cx, cy, 250, 200, "talks to each by its API");
+    out += `<g${ap(4.5)}>${T(800, 875, "Plus a published spec, so other software can join in (planned)", {size: 18, anchor: "middle", fill: C.dim})}</g>`;
+    return {t: "Integration", d: 12, cap: "HAMLET <b>connects, it doesn't replace</b>. It drives the programs hams already use, through their own interfaces, and ties them together. Solid lines work today; dashed ones are planned.",
+      svg: out};
+  });
+
+  SC.push(function (){
+    var W = [["APRS", "send  ?  to W4ERJ-10", "144.390", C.aprs], ["HF packet", "C W4ERJ-7", "14.105 LSB · Net 105", C.pkt], ["JS8", "W4ERJ MENU", "7.078 or 14.078", C.js8], ["VARA", "connect W4ERJ · 500 Hz", "7.105 or 14.105 USB", C.vara]];
+    var out = `<g${ap(.2)}>${T(110, 150, "Visit W4ERJ's hamlet", {size: 54, serif: 1, weight: 700})}${T(112, 192, "Johnston, South Carolina · EM93 · one HF radio, so one HF mode at a time", {size: 18, fill: C.dim})}</g>`;
+    W.forEach(function (w, i){ var y = 250 + i * 110;
+      out += `<g${ap(.8 + i * .5)}>${box(110, y, 760, 88, w[3])}${T(140, y + 38, w[0], {size: 26, serif: 1, weight: 700, fill: w[3]})}${T(140, y + 68, w[2], {size: 15, fill: C.dim})}${T(840, y + 54, w[1], {size: 22, anchor: "end"})}</g>`; });
+    out += `<g${ap(3.4)}>${box(960, 250, 530, 418, C.lcd, "#191510")}${T(990, 300, "Run your own", {size: 36, serif: 1, weight: 700})}`
+      + T(990, 360, "Windows installer", {size: 20, fill: C.lcd}) + T(990, 388, "GitHub Releases · version 0.2.0", {size: 15, fill: C.dim})
+      + T(990, 450, "Raspberry Pi / Linux", {size: 20, fill: C.lcd}) + T(990, 482, "$ pipx install hamlet-radio", {size: 18}) + T(990, 510, "$ hamlet setup", {size: 18})
+      + T(990, 572, "No radio yet?", {size: 20, fill: C.lcd}) + T(990, 604, "$ hamlet --sim", {size: 18}) + `<rect x="1150" y="589" width="11" height="20" fill="${C.text}" class="blink"/></g>`;
+    out += `<g${ap(5)}>${T(800, 790, "Any mode in. Any mode out.", {size: 40, serif: 1, italic: 1, anchor: "middle", fill: C.lcd})}</g>`;
+    return {t: "Try it", d: 12, cap: "Visit with the radio you have, or <b>run your own hamlet</b> in an afternoon. It's open source, and needs no internet on the air.",
+      svg: out};
+  });
+
+  // ---- player
+  var stage = document.getElementById("stage"), cap = document.getElementById("cap"), dots = document.getElementById("dots"), playBtn = document.getElementById("play");
+  var scenes = SC.map(function (f){ return f(); });
+  var cur = 0, playing = !REDUCED, t0 = 0, elapsed = 0, raf = 0, svgEl = null;
+  dots.innerHTML = scenes.map(function (s, i){ return `<button data-i="${i}" aria-label="Scene ${i + 1}: ${s.t}"><i></i><span>${i + 1} ${s.t}</span></button>`; }).join("");
+  function show(i){
+    cur = (i + scenes.length) % scenes.length; elapsed = 0; t0 = performance.now();
+    var s = scenes[cur];
+    stage.innerHTML = `<svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" role="presentation"><rect width="1600" height="900" fill="${C.bg}"/>${s.svg}</svg>`;
+    svgEl = stage.firstChild;
+    cap.innerHTML = s.cap;
+    stage.setAttribute("aria-label", s.t);
+    [].forEach.call(dots.children, function (b, k){ b.classList.toggle("on", k === cur); b.classList.toggle("done", k < cur); b.firstChild.style.width = k < cur ? "100%" : "0"; });
+    if (REDUCED) {  // no motion: jump to each scene's finished state
+      stage.classList.add("still"); try { svgEl.setCurrentTime(s.d); svgEl.pauseAnimations(); } catch (e) {}
+    }
+    stage.classList.toggle("paused", !playing);
+    if (!playing) try { svgEl.pauseAnimations(); } catch (e) {}
+    try { localStorage.setItem("hamlet-demo", cur); } catch (e) {}
+  }
+  function tick(now){
+    if (playing) {
+      var s = scenes[cur], e = elapsed + (now - t0) / 1000;
+      dots.children[cur].firstChild.style.width = Math.min(100, e / s.d * 100) + "%";
+      if (e >= s.d) { if (cur === scenes.length - 1) { setPlaying(false); dots.children[cur].firstChild.style.width = "100%"; } else show(cur + 1); }
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function setPlaying(p){
+    if (p === playing) return;
+    if (p && cur === scenes.length - 1 && elapsed >= scenes[cur].d - .1) { playing = true; show(0); }
+    if (!p) elapsed += (performance.now() - t0) / 1000; else t0 = performance.now();
+    playing = p; stage.classList.toggle("paused", !p);
+    try { p ? svgEl.unpauseAnimations() : svgEl.pauseAnimations(); } catch (e) {}
+    playBtn.textContent = p ? "❚❚ Pause" : "▶ Play";
+  }
+  playBtn.onclick = function (){ setPlaying(!playing); };
+  document.getElementById("prev").onclick = function (){ show(cur - 1); };
+  document.getElementById("next").onclick = function (){ show(cur + 1); };
+  dots.onclick = function (e){ var b = e.target.closest("button"); if (b) show(+b.dataset.i); };
+  document.addEventListener("keydown", function (e){
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === " ") { e.preventDefault(); setPlaying(!playing); }
+    else if (e.key === "ArrowRight") show(cur + 1);
+    else if (e.key === "ArrowLeft") show(cur - 1);
+  });
+  document.getElementById("mk").innerHTML = window.hamletLogo ? hamletLogo("radios") : "";
+  playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play";
+  var start = +(new URLSearchParams(location.search).get("scene") || 1) - 1;
+  show(isNaN(start) ? 0 : start);
+  raf = requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -62,6 +62,9 @@
   .back{margin-top:22px;font-family:var(--mono);font-size:14px;background:none;border:1.5px solid var(--ink);border-radius:6px;
         min-height:44px;padding:0 16px;cursor:pointer;color:var(--ink)}
   .back:hover{border-color:var(--accent);color:var(--accent)}
+  .demo{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--ink);color:var(--paper);
+        font-family:var(--mono);font-size:15px;text-decoration:none}
+  .demo:hover{background:var(--accent)}
 
   /* content pieces */
   .freq{display:inline-flex;flex-wrap:wrap;gap:8px;margin:4px 0 18px}
@@ -141,7 +144,7 @@
   var S = {
     home:{t:"Home", eyebrow:"An open protocol for amateur radio",
       h:"Any mode in. <em>Any mode out.</em>",
-      b:"<p>HAMLET turns your station into a small microsite with a notice board, a mailbox and a way to page you. Hams visit with whatever they already run. A message left by JS8 can reach a ham on an APRS handheld, and one left over VARA can be read on packet. No internet needed.</p>",
+      b:"<p>HAMLET turns your station into a small microsite with a notice board, a mailbox and a way to page you. Hams visit with whatever they already run. A message left by JS8 can reach a ham on an APRS handheld, and one left over VARA can be read on packet. No internet needed.</p><p><a class='demo' href='../demo/'>▶ Watch HAMLET in two minutes</a></p>",
       m:[["what","What is HAMLET?","The idea in one minute"],
          ["across","Talk across modes","JS8 to APRS, VARA to packet"],
          ["visit","Visit a hamlet","Try W4ERJ's from your radio"],
