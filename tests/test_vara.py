@@ -189,3 +189,18 @@ def test_add_a_vara_radio_from_the_console(tmp_path):
                                           "audio": "plughw:CARD=CODEC,DEV=0", "ptt": "RIG 2 localhost:4532", "bw": 500}]})
     v = parse_config(out).channel("vara")
     assert (v.kind, v.bw, v.api_port, v.driver, v.call) == ("vara", 500, 8300, "xara", "W4ERJ")
+
+
+
+async def test_answers_only_with_the_radio_on_its_frequency_and_sideband(st):
+    h, dw, vara = st
+    await until(lambda: vara.listening)
+    h.station.guard.actual_mhz = lambda ch: 7.078
+    await until(lambda: not vara.listening)
+    assert "radio is on 7.0780 MHz" in h.station.vara_state["vara"]["why"]
+    h.station.guard.actual_mhz = lambda ch: 14.105
+    h.station.actual_mode = lambda ch: "PKTLSB"  # Net 105 packet: same dial, wrong sideband for VARA
+    await until(lambda: "needs USB" in h.station.vara_state["vara"]["why"])
+    assert not vara.listening
+    h.station.actual_mode = lambda ch: "PKTUSB"
+    await until(lambda: vara.listening)

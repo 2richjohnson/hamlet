@@ -76,6 +76,7 @@ class Station:
         self.vara: dict[str, VaraLink] = {}  # vara channels: the modem's host interface (XARA, VARA...)
         self.vara_state: dict[str, dict] = {}  # per vara channel: listening, why, remote, ptt, sn...
         self.vara_check_s = 5.0
+        self.actual_mode = lambda ch: None  # radio's real mode (rigctld), when known: set by app.build
         self._vara_remote: dict[str, str] = {}
         self._dw_paused: set[tuple[int, str]] = set()  # Direwolf calls unregistered while VARA has the radio
         self._kw: asyncio.StreamWriter | None = None
@@ -719,12 +720,16 @@ class Station:
         link = self.vara[ch.key]
         if not link.up:
             return False, "the VARA modem isn't running"
-        d = self.guard.evaluate(ch, "reply")
-        if not d.allow:
-            return False, d.rule
         real, want = self.guard.actual_mhz(ch), mhz(ch.freq)
         if real is not None and want is not None and abs(real - want) > 0.003:
             return False, f"radio is on {real:.4f} MHz, not this channel's {want:g} MHz"
+        side = next((sb for sb in ("USB", "LSB") if sb in (ch.freq or "").upper()), None)
+        mode = (self.actual_mode(ch) or "").upper()
+        if side and mode and side not in mode:
+            return False, f"radio is in {mode}, this channel needs {side}"
+        d = self.guard.evaluate(ch, "reply")
+        if not d.allow:
+            return False, d.rule
         sib = {c.port: c for c in self._siblings(ch)}
         for call, s in list(self.sessions.items()) + list(self.terms.items()):
             if s.port in sib:

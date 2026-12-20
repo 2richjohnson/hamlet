@@ -14,6 +14,7 @@ PRESETS = [  # (label, Hz, Hamlib mode); DATA modes keep the mic muted and the p
     ("Net 30 (30m pkt)", 10_144_000, "PKTLSB"),
     ("JS8 20m", 14_078_000, "PKTUSB"),
     ("JS8 40m", 7_078_000, "PKTUSB"),
+    ("VARA 20m (VarAC 14.105 USB)", 14_105_000, "PKTUSB"),
 ]
 NETS = [  # well-known spots, so heard lists can say "Net 40" instead of a bare number
     (14.105, "Net 105"), (7.104, "Net 40"), (10.144, "Net 30"), (14.078, "JS8 20m"), (7.078, "JS8 40m"),
@@ -109,6 +110,11 @@ class Rig:
     def actual_mhz(self) -> float | None:
         if self.state.get("up") and time.time() - self.updated < STALE_S:
             return self.state["freq"] / 1e6
+        return None
+
+    def actual_mode(self) -> str | None:
+        if self.state.get("up") and time.time() - self.updated < STALE_S:
+            return self.state.get("mode")
         return None
 
     # ------------------------------------------------------------ writes
