@@ -25,6 +25,14 @@ from mockup 2's home screen. [**Open the demo →**](mockup/demo/index.html){ ta
 Winlink, a minute-by-minute Winlink handoff through Pat, one radio taking turns, Pause / Back / catch-up, and a message's
 life (ID, TTL, one keeper). [**Open the workflows →**](mockup/workflows/index.html){ target=_blank }
 
+**Console: Workflow tab (mockup, not built):** a proposed first tab for the HAMLET console. It has three steps:
+1. set up your radios;
+2. pick the long-haul mode, one row per HF radio;
+3. your direct links (other hamlets, two-way or heard, and live sessions).
+
+A status strip below shows control, messages, phone alerts and station health. Every box links to the tab that does the
+work. Switch between "a brand-new station" and "on the air" at the top. [**Open the console mockup →**](mockup/console-workflow/index.html){ target=_blank }
+
 <iframe src="../mockup/simple/index.html" title="HAMLET website mockup 2" style="width:100%;height:860px;border:1px solid var(--md-default-fg-color--lightest);border-radius:12px"></iframe>
 
 ## Logo options

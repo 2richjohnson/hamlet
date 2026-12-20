@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W4ERJ · HAMLET · Workflow (mockup)</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff; --js8:#e8d44d; --vara:#6cb6ff; --fld:#9be89b;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+.mock{background:#f2a93b;color:#111;font:12px var(--mono);text-align:center;padding:5px 10px}
+.mock b{font-weight:800} .mock button{font:inherit;margin-left:6px;border:1px solid #111;background:none;border-radius:5px;padding:1px 8px;cursor:pointer}
+.mock button.on{background:#111;color:#f2a93b}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(90deg,#0f2233,#132a3d);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.06em} .brand b{color:var(--amber)}
+.call{font-family:var(--mono);font-weight:700;font-size:18px}
+.muted{color:var(--muted)} .small{font-size:12.5px} .spacer{flex:1} .mono{font-family:var(--mono)}
+.pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);font-family:var(--mono)}
+.pill.up{border-color:var(--green);color:var(--green)} .pill.down{border-color:var(--red);color:var(--red)} .pill.att{border-color:var(--amber);color:var(--amber)}
+nav{display:flex;gap:2px;padding:0 10px;background:#0f1c28;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:52px;z-index:4}
+nav button{background:none;border:0;color:var(--muted);padding:11px 14px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--text);border-bottom-color:var(--amber)}
+nav .new{font-size:10px;background:var(--amber);color:#111;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:800;vertical-align:1px}
+main{padding:18px 16px 40px;max-width:1300px;margin:0 auto}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 13px;font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:38px}
+.btn:hover{border-color:#2d5a80}
+.btn.pri{background:#1f4f7a;border-color:#2d6da3}
+.btn.go::after{content:"→";color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* the three steps */
+.intro{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 14px}
+.intro h2{margin:0;font-size:22px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;position:relative}
+@media (max-width:980px){.steps{grid-template-columns:1fr;gap:14px}}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;position:relative;margin-right:28px;display:flex;flex-direction:column;min-height:420px}
+.step:last-child{margin-right:0}
+@media (max-width:980px){.step{margin-right:0;min-height:0}}
+.step::after{content:"";position:absolute;right:-24px;top:42px;border:10px solid transparent;border-left:14px solid var(--line)}
+.step:last-child::after{display:none}
+@media (max-width:980px){.step::after{display:none}}
+.step.ok{border-color:#2c5a3a} .step.todo{border-color:#7a5a1f} .step.locked{opacity:.55}
+.shead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.num{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 18px var(--mono);border:2px solid var(--line);flex:none}
+.ok .num{border-color:var(--green);color:var(--green)} .todo .num{border-color:var(--amber);color:var(--amber)} .locked .num{color:var(--muted)}
+.shead h3{margin:0;font-size:17px} .shead .st{font:12px var(--mono);margin-top:2px}
+.ok .st{color:var(--green)} .todo .st{color:var(--amber)} .locked .st{color:var(--muted)}
+.item{display:grid;grid-template-columns:18px 1fr;gap:4px 8px;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.item .i{font:700 13px var(--mono);padding-top:1px}
+.item .i.g{color:var(--green)} .item .i.a{color:var(--amber)} .item .i.r{color:var(--red)} .item .i.m{color:var(--muted)}
+.item b{font-weight:650} .item .d{grid-column:2;font-size:12.5px;color:var(--muted)}
+.sfoot{margin-top:auto;padding-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+
+/* step 2: one row per HF radio, a mode picker */
+.radio{background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+.radio .rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.radio .lcd{font:700 15px var(--mono);color:var(--amber)}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.mode{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--panel2);cursor:pointer;text-align:left;color:var(--text);font:inherit;min-height:52px}
+.mode:hover{border-color:#2d5a80}
+.mode .mn{font-weight:700;font-size:14px} .mode .mf{font:11.5px var(--mono);color:var(--muted)}
+.mode.on{border-color:var(--c,var(--green));box-shadow:inset 0 0 0 1px var(--c,var(--green));background:#132a22}
+.mode.on .mn::after{content:" ● on now";font:600 11px var(--mono);color:var(--green)}
+.bands{display:flex;gap:4px;margin-top:4px} .bands span{font:11px var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted)}
+.bands span.on{border-color:var(--c,var(--green));color:var(--text)}
+.add{border:1px dashed var(--line);border-radius:10px;padding:10px;color:var(--muted);font-size:13px;text-align:center}
+
+/* step 3: links */
+.links{display:flex;flex-direction:column;gap:6px}
+.link{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.link .c{font:700 15px var(--mono)} .link .g{font:12px var(--mono);color:var(--muted)}
+.link .m{grid-column:1 / span 2;font-size:12px;color:var(--muted)}
+.tag{font:700 11px var(--mono);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.tag.two{background:#1d3b27;color:var(--green)} .tag.heard{background:#2a2414;color:var(--amber)} .tag.live{background:#13324a;color:var(--blue)}
+.ago{grid-row:2;grid-column:3;font:11.5px var(--mono);color:var(--muted);text-align:right}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:16px;color:var(--muted);font-size:13.5px}
+
+/* the status strip */
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+@media (max-width:980px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.strip{grid-template-columns:1fr}}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--text)}
+.tile:hover{border-color:#2d5a80}
+.tile .k{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tile .v{font-size:17px;font-weight:700} .tile .s{font-size:12.5px;color:var(--muted)}
+.tile.warn .v{color:var(--amber)} .tile.good .v{color:var(--green)}
+.coming{font:10.5px var(--mono);border:1px dashed var(--amber);color:var(--amber);border-radius:4px;padding:0 5px;margin-left:6px}
+.toast{position:fixed;right:16px;bottom:16px;background:#1f4f7a;border:1px solid #2d6da3;border-radius:10px;padding:10px 14px;display:none;max-width:420px}
+</style>
+</head>
+<body>
+<div class="mock"><b>MOCKUP</b> of a new <b>Workflow</b> tab in the HAMLET console · sample data · show:
+  <button data-state="new">a brand-new station</button><button data-state="live" class="on">W4ERJ on the air</button>
+  · <a href="../workflows/" style="color:#111">workflow diagrams</a></div>
+<header>
+  <div class="brand">HAM<b>LET</b></div>
+  <div class="call" id="hcall">W4ERJ</div><div class="muted small">EM93 · v0.3.0</div>
+  <div class="spacer"></div>
+  <span class="pill up">KISS</span><span class="pill up">AGW</span><span class="pill up">JS8</span>
+  <span class="pill att" id="pctl">ATTENDED</span>
+</header>
+<nav>
+  <button class="on">Workflow<span class="new">NEW</span></button>
+  <button>Dashboard</button><button>Heard map</button><button>Monitor</button><button>Messages</button><button>Mail</button>
+  <button>Chat</button><button>Operate</button><button>Terminal</button><button>Site editor</button><button>Radios</button>
+</nav>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var MODES = [  // what a channel on the HF radio can be, with its spots
+    {k: "net105", n: "HF packet", f: "Net 105 · 300 bd", bands: [["20 m", "14.105 LSB"]], c: "#45c4b0"},
+    {k: "js8", n: "JS8", f: "JF8Call", bands: [["40 m", "7.078"], ["20 m", "14.078"]], c: "#e8d44d"},
+    {k: "vara", n: "VARA HF", f: "XARA · 500 Hz", bands: [["40 m", "7.105"], ["20 m", "14.105 USB"]], c: "#6cb6ff"},
+    {k: "psk", n: "PSK31", f: "fldigi", bands: [["40 m", "7.070"], ["20 m", "14.070"]], c: "#9be89b"}];
+  var LIVE = {
+    step1: [["g", "Station W4ERJ · EM93", "transmit enabled · sysop Rich"], ["g", "FT-991A (HF)", "CAT via rigctld · USB sound card · PTT by CAT"],
+            ["g", "UV-K6 + AIOC (VHF)", "APRS 144.390 · PTT on DTR"], ["g", "Helper programs", "Direwolf, rigctld, JF8Call, XARA, fldigi: all running"]],
+    radio: {name: "FT-991A", on: "js8", band: 1, lcd: "14.078 PKTUSB", state: "listening · last decode 40 s ago"},
+    links: [
+      {c: "K4QRS", g: "EM84", t: "two", m: "JS8 · answered your HELLO · modes JS8 PKT APRS", ago: "4 min"},
+      {c: "N3HAM", g: "FN10", t: "heard", m: "Net 105 · their HELLO, not yet two-way", ago: "26 min"}],
+    sessions: [{c: "K1ABC", m: "VARA 500 · browsing the menu", ago: "connected 2 min"}],
+    talking: 2, unread: 2, attended: true};
+  var NEW = {
+    step1: [["g", "Station W4ERJ · EM93", "callsign and grid set"], ["a", "No HF radio yet", "add one in Radios: rig, sound card, PTT"],
+            ["g", "UV-K6 + AIOC (VHF)", "APRS 144.390 · receive only"], ["a", "Transmit is off", "listen-only until you turn it on"]],
+    radio: null, links: [], sessions: [], talking: 0, unread: 0, attended: false};
+  var S = LIVE;
+
+  function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function toast(t){ var e = document.getElementById("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(function (){ e.style.display = "none"; }, 3500); }
+  window.wfToast = toast;
+  function item(i){ var sym = {g: "✓", a: "!", r: "✕", m: "·"}[i[0]]; return `<div class="item"><span class="i ${i[0]}">${sym}</span><b>${esc(i[1])}</b><span class="d">${esc(i[2])}</span></div>`; }
+
+  function step1(){
+    var ok = S.step1.every(function (i){ return i[0] === "g"; });
+    return `<section class="step ${ok ? "ok" : "todo"}"><div class="shead"><div class="num">1</div><div><h3>Set up your radios</h3><div class="st">${ok ? "done · 2 radios" : "2 things to do"}</div></div></div>`
+      + S.step1.map(item).join("")
+      + `<div class="sfoot"><a class="btn ${ok ? "" : "pri"} go" href="#" onclick="wfToast('Opens the Radios tab');return false">${ok ? "Radios" : "Finish in Radios"}</a></div></section>`;
+  }
+  function step2(){
+    if (!S.radio) return `<section class="step locked"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">waiting for step 1</div></div></div>`
+      + `<div class="empty">Once an HF radio is set up, choose what it listens on here: HF packet, JS8, VARA or PSK31. One radio, one mode at a time.</div></section>`;
+    var r = S.radio;
+    var cards = MODES.map(function (m){
+      var on = m.k === r.on;
+      var b = m.bands.map(function (x, i){ return `<span class="${on && i === r.band ? "on" : ""}" title="${esc(x[1])}">${esc(x[0])}</span>`; }).join("");
+      return `<button class="mode ${on ? "on" : ""}" style="--c:${m.c}" onclick="wfPick('${m.k}')"><div class="mn">${esc(m.n)}</div><div class="mf">${esc(m.f)}</div><div class="bands">${b}</div></button>`;
+    }).join("");
+    return `<section class="step ok"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">on the air: ${esc(MODES.filter(function (m){ return m.k === r.on; })[0].n)}</div></div></div>`
+      + `<div class="radio"><div class="rh"><b>${esc(r.name)}</b><span class="lcd">${esc(r.lcd)}</span></div><div class="modes">${cards}</div>`
+      + `<div class="small muted" style="margin-top:8px"><span class="dot"></span>${esc(r.state)}</div></div>`
+      + `<div class="add">+ A second HF radio gets its own row here, so two modes can run at once.</div>`
+      + `<div class="sfoot"><button class="btn pri" onclick="wfToast('Sends a HELLO on JS8 (attended): announces this hamlet and asks other hamlets to answer')">Send HELLO</button>`
+      + `<a class="btn go" href="#" onclick="wfToast('Opens Operate on JS8');return false">Operate</a><a class="btn go" href="#" onclick="wfToast('Opens the Dashboard radio card');return false">Radio</a></div></section>`;
+  }
+  function step3(){
+    if (!S.radio) return `<section class="step locked"><div class="shead"><div class="num">3</div><div><h3>Your direct links</h3><div class="st">waiting for step 2</div></div></div>`
+      + `<div class="empty">Other hamlets you hear directly, and anyone connected to you right now, show up here.</div></section>`;
+    var L = S.links.map(function (l){ return `<div class="link"><span class="c">${esc(l.c)}</span><span class="g">${esc(l.g)}</span><span class="tag ${l.t}">${l.t === "two" ? "two-way" : "heard"}</span><span class="m">${esc(l.m)}</span><span class="ago">${esc(l.ago)}</span></div>`; }).join("");
+    var X = S.sessions.map(function (l){ return `<div class="link"><span class="c">${esc(l.c)}</span><span class="g"></span><span class="tag live">live</span><span class="m">${esc(l.m)}</span><span class="ago">${esc(l.ago)}</span></div>`; }).join("");
+    return `<section class="step ok"><div class="shead"><div class="num">3</div><div><h3>Your direct links</h3><div class="st">${S.links.length} hamlets · ${S.sessions.length} connected now</div></div></div>`
+      + `<div class="small muted" style="margin:0 0 6px">Other hamlets</div><div class="links">${L || '<div class="empty">None heard yet. Send a HELLO from step 2.</div>'}</div>`
+      + `<div class="small muted" style="margin:12px 0 6px">Connected to you now</div><div class="links">${X || '<div class="empty">Nobody right now.</div>'}</div>`
+      + `<div class="small muted" style="margin-top:10px">${S.talking} other conversations on the air right now</div>`
+      + `<div class="sfoot"><a class="btn go" href="#" onclick="wfToast('Opens the Heard map, with talking-now lines');return false">Heard map</a><a class="btn go" href="#" onclick="wfToast('Opens Chat / Terminal for the live session');return false">Sessions</a></div></section>`;
+  }
+  function strip(){
+    var t = [
+      [S.attended ? "good" : "", "Control", S.attended ? "Attended" : "Unattended", S.attended ? "you're at the console: anything you send is allowed" : "automatic rules apply (Part 97)", "Toggles attended"],
+      [S.unread ? "warn" : "", "Messages", S.unread ? S.unread + " unread" : "No new mail", S.unread ? "latest: K4ABC via JS8, 1902Z" : "visitors leave mail with MSG", "Opens Messages"],
+      ["", "Phone alerts", "Not set up", "get messages and pages on your phone <span class='coming'>coming</span>", "Last-hop setup (planned)"],
+      [S.radio ? "good" : "warn", "Station health", S.radio ? "All good" : "1 warning", S.radio ? "6 programs running · radio answering CAT" : "no HF radio configured", "Opens the Dashboard"]];
+    return `<div class="strip">${t.map(function (x){ return `<a class="tile ${x[0]}" href="#" onclick="wfToast('${x[4]}');return false"><span class="k">${x[1]}</span><span class="v">${x[2]}</span><span class="s">${x[3]}</span></a>`; }).join("")}</div>`;
+  }
+  function render(){
+    var done = (S.step1.every(function (i){ return i[0] === "g"; }) ? 1 : 0) + (S.radio ? 1 : 0) + (S.links.length ? 1 : 0);
+    document.getElementById("main").innerHTML =
+      `<div class="intro"><h2>${S.radio ? "On the air" : "Let's get your hamlet on the air"}</h2><span class="muted">${S.radio ? "Everything at a glance. Each box links to the tab that does the work." : "Three steps. Each one opens the tab that does it."}</span></div>`
+      + `<div class="steps">${step1()}${step2()}${step3()}</div>` + strip();
+    document.getElementById("pctl").textContent = S.attended ? "ATTENDED" : "UNATTENDED";
+    document.getElementById("pctl").className = "pill " + (S.attended ? "att" : "");
+  }
+  window.wfPick = function (k){
+    var m = MODES.filter(function (x){ return x.k === k; })[0], cur = MODES.filter(function (x){ return x.k === S.radio.on; })[0];
+    if (k === S.radio.on) { S.radio.band = (S.radio.band + 1) % m.bands.length; }
+    else if (!confirm(`Switch the FT-991A from ${cur.n} to ${m.n}?\nVisitors on ${cur.n} won't reach you until you switch back.`)) return;
+    else { S.radio.on = k; S.radio.band = Math.min(S.radio.band, m.bands.length - 1); }
+    var b = m.bands[S.radio.band];
+    S.radio.lcd = b[1].replace(/ (USB|LSB)$/, "") + (/LSB/.test(b[1]) ? " PKTLSB" : " PKTUSB");
+    S.radio.state = "tuned · listening";
+    render(); toast(`Tuned to ${b[1]} for ${m.n}. Then the HELLO prompt offers to announce you there.`);
+  };
+  document.querySelectorAll("[data-state]").forEach(function (b){
+    b.onclick = function (){ S = b.dataset.state === "new" ? NEW : LIVE;
+      document.querySelectorAll("[data-state]").forEach(function (x){ x.classList.toggle("on", x === b); }); render(); };
+  });
+  render();
+})();
+</script>
+</body>
+</html>
