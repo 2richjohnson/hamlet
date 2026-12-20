@@ -83,7 +83,7 @@ Tests: **231 pass** (Linux; the Windows CI job runs the same suite).
 
 1. **On-air checks** with Rich present: CW ID, VARA CQ, JS8 announcement, a VARA connect.
 2. **Windows test** on Rich's PC with the FT-991A (the checklist is in the 0.2.0 release notes / chat).
-3. **Release 0.3.0** once the on-air checks pass. Tag `v0.3.0` after bumping `pyproject.toml` and `__init__.py`.
+3. ~~Release 0.3.0~~: done 2026-12-20.
 4. The **APRS status text** could mention VARA (62-character limit). Offered, not decided.
 5. **`hamlet install jf8call` / `xara`** helpers. Today's build steps are above.
 6. The **Windows installer** doesn't include XARA or JF8Call yet. NR5P has a Windows test build of XARA.
@@ -94,6 +94,22 @@ Tests: **231 pass** (Linux; the Windows CI job runs the same suite).
 9. **Flaky test:** `tests/test_js8.py::test_directed_query_gets_card_reply` fails about 1 run in 4 in the full suite
    ("condition not met in time" waiting for `fake.sent`), never alone. Likely interference from an earlier test.
 10. **ALC/power/SWR readout** in the console during TX (via rigctld `l ALC`, `l RFPOWER_METER`, `l SWR`). Offered.
+11. **First HELLO test** with the second hamlet node (both on 0.3.0, same JS8 frequency).
+12. **TO DO: missed-call assistant, first version** (Rich: "cool idea, put it on a todo"). Diagram 6 in
+    [workflows](mockup/workflows/index.html#missed).
+    - Detect repeated directed JS8 calls with no answer (2–3 calls over 15 min or more, once per caller per day, never mid-QSO).
+    - Look the callee up across modes, other hamlets and Winlink.
+    - Dashboard card and phone notification, with a one-click offer sent by the sysop (attended).
+    - No unattended HF sending; maybe a VHF version later.
+13. **Last hop** (designed in [workflows](mockup/workflows/index.html), not built), in this order:
+    1. phone notifications (ntfy, webhook, then APRS-IS);
+    2. Pause / Back with a catch-up HELLO;
+    3. message ID, TTL and "mail for" in HELLO;
+    4. Winlink escalation through Pat, VHF first. Rich has a Winlink account; check the password and find a 2 m gateway first;
+    5. neighbour pull;
+    6. Meshtastic.
+14. **APRS → JS8 live bridge** (diagram 7, idea). A bridge session opened from Rich's HT: allow-listed calls plus a PIN, one bridge at a time,
+    closed by `73` or 10 idle minutes, no status chatter.
 
 ## Radio setup notes (FT-991A, digital)
 

@@ -62,6 +62,8 @@
       <li><a href="#turns"><i>3</i>One radio, taking turns</a></li>
       <li><a href="#catchup"><i>4</i>Pause, back, catch up</a></li>
       <li><a href="#life"><i>5</i>A message's life</a></li>
+      <li><a href="#missed"><i>6</i>The missed call</a></li>
+      <li><a href="#bridge"><i>7</i>APRS to JS8, live</a></li>
     </ol>
   </aside>
   <main>
@@ -100,6 +102,22 @@
     <section id="life"><div class="eyebrow">5 · A message's life</div><h2>An ID, a lifetime, and one keeper at a time.</h2>
       <p class="lede">Every message carries a small header, so it's delivered once, can't loop, and doesn't sit forever. Exactly one hamlet "holds" a message at a time, and handing it on is acknowledged.</p>
       <figure id="f5"></figure>
+    </section>
+
+    <section id="missed"><div class="eyebrow">6 · The missed call<span class="prop">TO DO</span></div><h2>Somebody keeps calling. Nobody answers. HAMLET can offer.</h2>
+      <p class="lede">HAMLET hears every directed JS8 call, not just the ones for it. When one station calls another again and again with no answer, and HAMLET knows where the other ham was last heard, it suggests an offer to forward a message. You press Send. On HF that's the only legal way, since the offer is unprompted. It's also the polite way.</p>
+      <figure id="f6"></figure>
+      <div class="notes"><p><b>Strict trigger:</b> 2–3 calls over 15 minutes or more, no reply heard, once per caller per day, never during a QSO it can hear.</p>
+        <p><b>Worded as an offer,</b> because HAMLET may simply not hear W2ABC's answer.</p>
+        <p><b>Then the usual paths:</b> live on another mode, phone, a neighbour hamlet, or Winlink.</p></div>
+    </section>
+
+    <section id="bridge"><div class="eyebrow">7 · APRS to JS8, live</div><h2>A keyboard phone patch, from your handheld.</h2>
+      <p class="lede">From the car, Rich messages his hamlet on APRS and asks for a JS8 contact. HAMLET opens a short bridge. His lines go out on JS8, and the other station's replies come back to his handheld. It's slow, about 2–3 minutes a round trip, but it works with no internet anywhere.</p>
+      <figure id="f7"></figure>
+      <div class="notes"><p><b>Remote control of your own station</b> (§97.109). Only your callsigns can open a bridge, ideally with a short PIN, since APRS has no authentication.</p>
+        <p><b>Not chatty:</b> one bridge at a time, closed by <span class="mono">73</span> or 10 quiet minutes. Only the conversation and errors go back over APRS.</p>
+        <p><b>The radio must be on JS8,</b> or you send <span class="mono">QSY JS8</span> on purpose, since that takes it off VARA callers.</p></div>
     </section>
   </main>
 </div>
@@ -279,6 +297,60 @@
     s += `<g${ap(3)}>` + T(30, 516, "Same ID twice? Delivered once. Hops at 0? Not passed on. One keeper at a time, and every hand-off is acknowledged.", {size: 14.5, fill: C.dim}) + `</g>`;
     document.getElementById("f5").innerHTML = wrap(W, H, s, "State diagram: a message is created, held, advertised, then delivered, handed on, handed to Winlink, or expires");
   })();
+
+
+  // ---------------------------------------------------------------- swimlane helper (6, 7)
+  function swim(id, lanes, ev, title, label, extra){
+    var W = 1260, top = 120, lw = W / lanes.length, X = function (i){ return lw * i + lw / 2; };
+    var H = top + 70 + ev.length * 62 + 40, s = "";
+    lanes.forEach(function (l, i){
+      s += `<g${ap(i * .12)}>` + box(X(i) - 100, 26, 200, 64, l[2], "#0d0f12", l[3]) + T(X(i), 54, l[0], {size: 18, anchor: "middle", weight: 700, fill: l[2]}) + T(X(i), 76, l[1], {size: 12, anchor: "middle", fill: C.dim})
+        + `<path d="M${X(i)} 96 L${X(i)} ${H - 30}" stroke="${C.line}" stroke-width="2" stroke-dasharray="3 7"${l[3] ? ' opacity=".4"' : ""}/></g>`;
+    });
+    ev.forEach(function (e, k){
+      var y = top + 40 + k * 62, d = .9 + k * .7, x1 = X(e[1]), x2 = X(e[2]), col = e[4];
+      s += `<g${ap(d)}>` + T(18, y + 5, e[0], {size: 14, fill: C.dim});
+      if (e[1] === e[2]) {
+        var right = e[5] !== "left";
+        s += `<circle cx="${x1}" cy="${y}" r="7" fill="${col}"/>` + T(x1 + (right ? 16 : -16), y + 5, e[3], {size: 15, fill: col, anchor: right ? "start" : "end"});
+      } else {
+        var dir = x2 > x1 ? 1 : -1, dash = e[5] === "lost";
+        s += `<path d="M${x1} ${y} L${x2 - dir * 10} ${y}" stroke="${col}" stroke-width="3"${dash ? ' stroke-dasharray="6 6" opacity=".55"' : ""}/>` + (dash ? T(x2 - dir * 14, y + 5, "?", {size: 18, fill: C.dim, anchor: dir > 0 ? "end" : "start", weight: 700}) : arrowHead(x2, y, dir, col))
+          + T((x1 + x2) / 2, y - 11, e[3], {size: 15, anchor: "middle", fill: dash ? C.dim : C.text});
+        if (!dash) s += dot(`M${x1} ${y} L${x2} ${y}`, col, d, .9, 6);
+      }
+      s += `</g>`;
+    });
+    if (extra) s += extra(X, top);
+    document.getElementById(id).innerHTML = wrap(W, H, s, label);
+  }
+
+  swim("f6", [["K4XYZ", "JS8 · 40 m", C.js8], ["W2ABC", "not answering", C.dim, true], ["W4ERJ hamlet", "listening", C.lcd], ["Rich", "console · phone", C.vara]], [
+      ["1900Z", 0, 1, "W2ABC HOW COPY?", C.js8, "lost"],
+      ["1906Z", 0, 1, "W2ABC W2ABC HOW COPY?", C.js8, "lost"],
+      ["1914Z", 0, 1, "W2ABC ARE YOU THERE?", C.js8, "lost"],
+      ["1914Z", 2, 2, "3 calls in 14 min, no answer heard", C.lcd, "left"],
+      ["1914Z", 2, 2, "lookup: W2ABC heard on APRS 40 min ago", C.aprs, "left"],
+      ["1914Z", 2, 3, "suggest: offer to forward?", C.vara],
+      ["1915Z", 3, 2, "Send (attended)", C.ok],
+      ["1915Z", 2, 0, "K4XYZ W2ABC NOT HEARD HERE. W4ERJ HAMLET CAN HOLD AND FORWARD", C.lcd],
+      ["1917Z", 0, 2, "W4ERJ MSG TO W2ABC CALL ME 7.078 AT 0100Z", C.js8],
+      ["1917Z", 2, 2, "stored · W2ABC is on APRS → deliver live", C.aprs, "left"]],
+    "The missed call", "Swimlane: K4XYZ calls W2ABC three times with no answer; the hamlet notices, the operator approves an offer, K4XYZ leaves a message that goes to W2ABC on APRS",
+    function (X, top){ var y = top + 40 + 9 * 62; return `<g${ap(8.5)}>` + pill(X(2) - 30, y + 46, "→ W2ABC-9 on APRS · acked · delivered", C.ok, "end") + `</g>`; });
+
+  swim("f7", [["Rich's handheld", "APRS · W4ERJ-9 · in the car", C.aprs], ["W4ERJ hamlet", "APRS + JS8 on the Pi", C.lcd], ["K4XYZ", "JS8 · 40 m", C.js8]], [
+      ["2102Z", 0, 1, ":W4ERJ-10 :JS8 K4XYZ GM HOW COPY", C.aprs],
+      ["2102Z", 1, 0, "ack · bridge to K4XYZ open (10 min)", C.aprs],
+      ["2102Z", 1, 1, "your call, PIN ok · radio on 7.078 · wait for slot", C.lcd],
+      ["2103Z", 1, 2, "K4XYZ GM HOW COPY . RICH W4ERJ VIA APRS", C.js8],
+      ["2105Z", 2, 1, "W4ERJ GM RICH FB -12 DB HERE IN GA", C.js8],
+      ["2105Z", 1, 0, ":W4ERJ-9 :K4XYZ> GM RICH FB -12 DB HERE IN GA", C.aprs],
+      ["2106Z", 0, 1, "TNX ON THE ROAD 73", C.aprs],
+      ["2107Z", 1, 2, "K4XYZ TNX ON THE ROAD 73", C.js8],
+      ["2107Z", 1, 1, "73 → bridge closed", C.ok]],
+    "APRS to JS8, live", "Swimlane: Rich on an APRS handheld opens a bridge through his hamlet, his lines go out on JS8 to K4XYZ and the replies come back over APRS",
+    function (X, top){ return `<g${ap(.3)}>` + pill(X(1), top + 40 + 9 * 62 + 40, "round trip about 2–3 minutes", C.dim, "middle") + `</g>`; });
 
   document.getElementById("mk").innerHTML = window.hamletLogo ? hamletLogo("radios") : "";
 })();
