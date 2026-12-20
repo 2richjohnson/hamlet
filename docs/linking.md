@@ -102,6 +102,31 @@ hamlets meet. It needs choosing carefully, because Winlink and VARA gateways cro
   signed HELLOs (the text stays readable, so it isn't encryption).
 - **Keep it tiny:** HELLO is the only new message. Everything else (`WHERE`, `MODES`, `MSG`) already exists and rides on top.
 
+## Where the HELLOs go: proposed link frequencies (researched 2026-12-20)
+
+**Proposal: no new frequencies.** HELLOs ride the **HF packet nets that already exist inside the segments**, as AX.25 UI
+frames addressed to `HAMLET`, the same way BPQ/NET/ROM nodes already send their ID and NODES broadcasts there.
+
+| Band | Net | Dial (LSB) | Signal | Why it fits |
+|---|---|---|---|---|
+| 20 m | **Network 105** | 14.105 | 300 bd AFSK, centre ≈ 14.1033 | Inside 14.1005–14.112. Active since 1986 (Network 105 group, FARPN). HAMLET already runs a channel there |
+| 40 m | **Net 40** | 7.104 | 300 bd, centre ≈ 7.1023 | Inside 7.100–7.105. The same groups use it at night |
+| 30 m | **Net 30** | 10.144 | 300 bd, centre ≈ 10.1423 | Inside 10.140–10.150 |
+
+- **Legal unattended**, because these are data emissions inside the §97.221(b) segments.
+- **Cheap on air:** a 70-character HELLO at 300 baud is about 3 seconds every 30 minutes.
+- **Readable by everyone:** any packet user monitoring the net sees a plain-text `HAMLET HELLO …`. That fits *integrate, don't replace*.
+- **Courtesy first:** introduce HAMLET to the Network 105 group and FARPN before turning HELLOs on. Network 105 asks for no APRS
+  or DX-cluster traffic on 14.105, and points BBS-style traffic to 14.097/.099/.101/.107/.109/.111. HELLOs are node-ID-like,
+  so they should be acceptable, but ask.
+
+**Keyboard modes and JS8:** their usual frequencies (7.070, 14.070, 7.078, 14.078) are outside the segments, so HELLOs there
+go out **only while attended**. That still covers the "two hamlets on the same PSK31 frequency" case with an operator present.
+
+**Why not a separate PSK31 link frequency inside a segment (for now):** 7.100–7.105 is only 5 kHz wide and already holds
+Winlink gateways, ALE (7.102, about 2 kHz wide), Net 40 and state forwarding channels (Ohio uses 7.1001–7.1038). The 20 m segment is
+roomier but busy too. Revisit if keyboard-mode hamlets become common.
+
 ## ALE: borrow the ideas now, maybe a binding later
 
 **ALE** (Automatic Link Establishment, MIL-STD-188-141) is the military/government HF standard for exactly this problem.
@@ -128,5 +153,5 @@ Ham ALE is organised by HFLink.
 ## Open questions for Rich
 
 1. ~~Interval~~: decided, 30 minutes plus a start-up probe.
-2. Should HAMLET pick a default link frequency inside a segment on 40 m and 20 m (to be chosen carefully, away from Winlink/VARA gateways)?
+2. ~~Link frequency~~: proposed above. HELLOs ride Net 105, Net 40 and Net 30 as packet UI frames (ask those groups first).
 3. Show Linked hamlets in the console now (a neighbour list on the dashboard), before any forwarding is built?
