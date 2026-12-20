@@ -10,7 +10,7 @@ The ham term is **emcomm** (emergency communications). The organised groups are:
 | **SKYWARN** | Weather spotting for the National Weather Service |
 | **NTS** | The National Traffic System, which moves formal radiograms |
 
-Can HAMLET be a *universal* emcomm platform? **Partly, and only if it joins what emcomm groups already use rather than replacing it.**
+Can HAMLET be a *universal* emcomm platform? **As an integration layer, yes:** it adds connectivity between what emcomm groups already use, and replaces none of it (see [Integration, not replacement](integration.md)).
 
 ## Where HAMLET fits well
 

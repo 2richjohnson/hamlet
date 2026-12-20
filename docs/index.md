@@ -4,8 +4,14 @@ A scratchpad for noodling on an **unencrypted, Part 97–compliant amateur radio
 one canonical content tree served to whoever calls in, degraded to fit their mode —
 full hypertext on fast data, numbered menus on PSK31/JS8, 67-char cards on APRS, prosign prompts on CW.
 
+!!! abstract "Mission (Rich, 2026-12-20)"
+    **HAMLET is an integration protocol, not a competitor.** It adds connectivity *between* the systems hams already use
+    (APRS, packet BBSes, Winlink, JS8, VARA, fldigi/NBEMS, mesh networks) across modes, without replacing any of them.
+    The HAMLET app is **one reference platform** that speaks the protocol. Others can speak it too, with or without our software.
+    See [Integration, not replacement](integration.md).
+
 !!! info "Status"
-    **Ideation.** No code yet. Nothing here is decided until it lands in [Decisions](#decisions).
+    **Released 0.2.0** (PyPI and a Windows installer). The design notes continue here. Nothing is decided until it lands in [Decisions](#decisions).
 
 ## Pages
 

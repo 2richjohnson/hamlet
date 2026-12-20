@@ -94,3 +94,6 @@ Newest first.
 
 ## 2026-12-20 Emcomm (idea)
 - Rich asked whether HAMLET could be a universal emergency-communications platform. Drafted [Emergency Communications](emcomm.md): where it fits (status board for any radio, cross-mode check-ins, resource map, off-grid) and the gateways to existing systems (Winlink via Pat, NBEMS/flmsg via fldigi, NTS, AREDN). It also records the pushback (drill-tested trust, accountability, no privacy on RF, spoofing) and the advice to talk to the county EC first.
+
+## 2026-12-20 Mission: integration, not replacement
+- Rich: HAMLET should "offer additional connectivity", "an integration protocol", and in his own offering "a platform", not compete with working systems. Recorded as the mission on the home page, with a new page [Integration, Not Replacement](integration.md). It covers plug-and-play through profiles and a conformance kit, and the limits (programs with no API, a new interface family needs code once).
