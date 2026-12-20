@@ -83,9 +83,33 @@ If the node knows nothing about W2ABC: `W2ABC NOT HEARD HERE. ASKING NEARBY HAML
 | `WHERE <call> [id] [hops]` | Node-to-node form of the existing `WHERE` |
 | `CAPS ... relay/0` | "This node can do live relays" |
 
-## Open questions for Rich
+## Decisions and pushback (2026-12-20)
 
-1. **Relay by default, or introduce by default?** People-first says introduce, and relay only as a fallback.
-2. **CW in:** decode CW ourselves, or use fldigi (which also covers RTTY and PSK) through its XML-RPC interface?
-3. **Who may start a relay?** Anyone, or only stations with a `HOME` at a hamlet?
-4. **One relay at a time per node?** Probably, plus a time limit (for example 20 minutes).
+| Question | Answer |
+|---|---|
+| Introduce first or relay first | **Introduce first.** Relay only when the two hams share no mode or band |
+| Who may start a relay | **Anyone**: no sign-up, the same as everything else in HAMLET |
+| One relay at a time | **Yes**, with a 20-minute limit (Rich) |
+| CW/RTTY decoder | fldigi has no headless mode (it's a desktop program, so it would need Xvfb). Instead: **minimodem** for RTTY (a command-line program, a Debian package, text in and out). For CW, ggmorse or our own decoder, **deferred** |
+
+**Low risk:**
+
+- `CALL` with a reachability check;
+- introduce or store and forward;
+- `WHERE` answered from what this node has already heard.
+
+It reuses the heard list, the guard and the mailbox, and adds one short exchange.
+
+**Medium risk:**
+
+- live relay, only between channels on **different radios**, with the time limit and one relay at a time;
+- RTTY through minimodem.
+
+**High risk, build only once there are real users:**
+
+- **CW in:** machine copy of hand-sent CW on a noisy band is unreliable.
+- **CW out unattended:** not allowed anyway (§97.221 covers RTTY and data, not CW).
+- **Multi-hop live relays.**
+- **Network-wide `WHERE` queries:** start with the passive "heard lately" lists that ride on sessions the hamlets already have.
+
+Suggested order: (1) `CALL` + check + introduce/store, (2) neighbour `WHERE` from those passive lists, (3) live relay across radios, (4) RTTY, (5) CW.
