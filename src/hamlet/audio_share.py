@@ -24,7 +24,10 @@ def card_of(audio: str) -> tuple[str, int] | None:
 
 
 def shared(cfg: Config) -> bool:
-    return cfg.system.get("manage") == "systemd-user" and cfg.system.get("share_audio", True)
+    """Linux only: Windows/macOS audio already lets several programs listen to one card."""
+    from .hostos import IS_MAC, IS_WINDOWS
+    return (not IS_WINDOWS and not IS_MAC and cfg.system.get("manage") in ("systemd-user", "supervisor")
+            and cfg.system.get("share_audio", True))
 
 
 def capture_channels(card: str, root: Path = Path("/proc/asound")) -> int:
@@ -43,7 +46,12 @@ def device_for(ch) -> str:
 
 def monitor_device(cfg: Config, ch) -> str | None:
     """What the waterfall can read from without disturbing Direwolf (None = not shared)."""
-    if ch.kind == "js8" or not shared(cfg) or not card_of(ch.audio):
+    from .hostos import is_alsa_name
+    if ch.kind == "js8" or not ch.audio:
+        return None
+    if not is_alsa_name(ch.audio):  # Windows/macOS device name: read it through PortAudio
+        return "sd:" + ch.audio
+    if not shared(cfg) or not card_of(ch.audio):
         return None
     return f"plug:hamlet_{ch.key}_snoop"
 

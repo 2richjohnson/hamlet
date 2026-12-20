@@ -24,6 +24,7 @@ class Hamlet:
     station: Station
     heard: HeardMap
     rig: object = None
+    supervisor: object = None
 
     @property
     def site_path(self) -> Path:

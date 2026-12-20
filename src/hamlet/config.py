@@ -74,7 +74,8 @@ class Config:
     attend_minutes: float = 10  # console inactivity before the station counts as unattended
     mail_aprs: str = "live"  # live: short msgs (<=67) delivered over APRS, longer ones get a notice; notice; off
     rig: dict = field(default_factory=dict)
-    system: dict = field(default_factory=dict)  # [system]: manage = "systemd-user", direwolf_conf = path  # [rig]: rigctld host/port, channel it serves, max_watts, name
+    system: dict = field(default_factory=dict)
+    programs: dict = field(default_factory=dict)  # [programs]: helper program paths for the supervisor  # [system]: manage = "systemd-user", direwolf_conf = path  # [rig]: rigctld host/port, channel it serves, max_watts, name
     path: Path | None = None
     sim: bool = False
 
@@ -113,7 +114,8 @@ def parse_config(text: str, path: Path | None = None) -> Config:
         web_password=web.get("password", ""), site_file=st.get("site", "site.txt"), path=path,
         attend_minutes=float(web.get("attend_minutes", 10)),
         lookup_auto=bool(d.get("lookup", {}).get("auto", True)), mail_aprs=d.get("mail", {}).get("aprs", "live"),
-        rig=dict(d.get("rig", {})), system=dict(d.get("system", {})))
+        rig=dict(d.get("rig", {})), system=dict(d.get("system", {})),
+        programs=dict(d.get("programs", {})))
     if cfg.mail_aprs not in ("live", "notice", "off"):
         raise ConfigError('[mail] aprs must be "live", "notice" or "off"')
     seen = set()

@@ -1,0 +1,20 @@
+HAMLET - early Windows version
+
+What you get
+  - HAMLET, which runs in the background and shows its console in your web browser
+    (http://localhost:8090). Start menu -> "Stop HAMLET" stops it.
+  - Direwolf (packet/APRS sound-card modem) and Hamlib rigctld (radio control),
+    installed for HAMLET's own use. HAMLET starts and stops them for you.
+
+HAMLET starts RECEIVE-ONLY. It will not transmit until you enter your callsign,
+add a radio, and switch off "listen only" in the console.
+
+Windows notes
+  - Your radio's sound card is chosen by name (for example "USB Audio CODEC").
+  - Push-to-talk: use the radio's serial port (for example "COM5 RTS") or a
+    CM108-style cable. Direwolf for Windows can't key through Hamlib.
+  - Windows may warn that this app is from an unknown publisher: choose
+    "More info" -> "Run anyway". The installer isn't code-signed yet.
+
+Your settings and messages are kept in %LOCALAPPDATA%\HAMLET and survive
+upgrades and uninstalling.

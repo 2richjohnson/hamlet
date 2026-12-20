@@ -1,0 +1,20 @@
+HAMLET for Windows includes these programs, unchanged from their official releases:
+
+Dire Wolf 1.8.1 - software TNC (sound-card modem) by John Langner, WB2OSZ.
+  License: GNU General Public License v2 (see programs\direwolf\doc\LICENSE).
+  Binary:  https://github.com/wb2osz/direwolf/releases/download/1.8.1/direwolf-1.8.1-a231971_x86_64.zip
+           sha256 5389257646882f8c86cf598c1d403fd3400fa915ca70b1843cd61cc43656a1fa
+  Source:  https://github.com/wb2osz/direwolf/tree/1.8.1
+
+Hamlib 4.7.2 - radio control library and rigctld.
+  License: GNU LGPL v2.1 (library) / GPL v2 (programs); see programs\hamlib\COPYING*.txt and LICENSE.txt.
+  Binary:  https://github.com/Hamlib/Hamlib/releases/download/4.7.2/hamlib-w64-4.7.2.zip
+           sha256 8553bc6c5c6032e8debf99c017e98f58fed7e07e7c25d04815dc3e8bbe3304c7
+  Source:  https://github.com/Hamlib/Hamlib/tree/4.7.2
+
+HAMLET runs them as separate programs. Their source code is available at the links above;
+on request W4ERJ will also provide a copy of the exact source for three years from distribution.
+
+HAMLET itself is MIT licensed: https://github.com/2richjohnson/hamlet
+It is built with Python and open-source packages (FastAPI, Uvicorn, Starlette, Pydantic, pyserial,
+websockets, sounddevice/PortAudio), each under its own permissive license.

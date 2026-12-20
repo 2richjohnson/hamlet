@@ -32,7 +32,18 @@ def direwolf_conf(cfg: Config) -> str:
         n = ch.port // 2
         from .audio_share import card_of, device_for, shared
         share = shared(cfg) and card_of(ch.audio) is not None
-        dev = device_for(ch) if share else (_alsa(ch.audio) if ch.audio else 'plughw:CHANGE_ME,0')
+        from .hostos import IS_WINDOWS, is_alsa_name
+        if share:
+            dev = device_for(ch)
+        elif not ch.audio:
+            dev = "plughw:CHANGE_ME,0"
+        elif is_alsa_name(ch.audio):
+            dev = _alsa(ch.audio)
+        else:  # Windows/macOS: a (case-sensitive) part of the device name, quoted when it has spaces
+            dev = f'"{ch.audio}"' if " " in ch.audio and not ch.audio.startswith('"') else ch.audio
+        if IS_WINDOWS and not cfg.listen_only and ch.ptt.upper().startswith("RIG "):
+            raise ConfigError(f"{ch.name}: Direwolf for Windows can't key a radio through Hamlib (PTT RIG). "
+                              "Use the radio's serial port RTS/DTR (e.g. 'COM5 RTS') or CM108 instead.")
         out += [
             f"# --- {ch.name}{' · ' + ch.freq if ch.freq else ''}"
             + (f"  (shared sound card {ch.audio}: see ~/.asoundrc)" if share else ""),

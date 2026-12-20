@@ -203,20 +203,22 @@ class SystemOps:
 
 
 class Applier:
-    def __init__(self, cfg: Config, sysops=None, unit_dir: Path | None = None, settle_s: float = 6):
+    def __init__(self, cfg: Config, sysops=None, unit_dir: Path | None = None, settle_s: float = 6,
+                 supervisor=None):
         self.cfg, self.sys, self.settle_s = cfg, sysops or SystemOps(), settle_s
+        self.supervisor = supervisor  # set when HAMLET itself runs the helper programs (Windows, macOS...)
         self.unit_dir = unit_dir or Path.home() / ".config/systemd/user"
 
     def _files(self, new_text: str) -> dict[Path, str]:
         new = parse_config(new_text, self.cfg.path)
         files = {self.cfg.path: new_text}
-        if new.system.get("manage") == "systemd-user" and any(c.kind != "js8" for c in new.channels):
+        if new.system.get("manage") in ("systemd-user", "supervisor") and any(c.kind != "js8" for c in new.channels):
             files[Path(new.system.get("direwolf_conf", "~/direwolf.conf")).expanduser()] = direwolf_conf(new)
             from .audio_share import asound_block, merge_asoundrc, shared
             if shared(new):
                 rc = Path("~/.asoundrc").expanduser()
                 files[rc] = merge_asoundrc(rc.read_text() if rc.exists() else "", asound_block(new))
-            unit = rigctld_unit(new.rig)
+            unit = rigctld_unit(new.rig) if new.system.get("manage") == "systemd-user" else None
             if unit:
                 files[self.unit_dir / "rigctld.service"] = unit
         return files
@@ -241,12 +243,25 @@ class Applier:
             tmp = p.with_name(p.name + ".tmp")
             tmp.write_text(files[p])
             tmp.replace(p)
-        managed = parse_config(new_text).system.get("manage") == "systemd-user"
+        mode = parse_config(new_text).system.get("manage")
+        managed = mode in ("systemd-user", "supervisor")
         if not managed:
             return {"ok": True, "changed": True, "restart_self": False,
                     "message": "Saved hamlet.toml. This station isn't set to manage services, so run "
                                "`hamlet direwolf-conf > direwolf.conf`, restart Direwolf and HAMLET yourself."}
         new_cfg = parse_config(new_text)
+        if mode == "supervisor":  # HAMLET runs the helpers: check the new config can start Direwolf, then reload
+            err = await self._supervised_check(new_cfg)
+            if err is None:
+                return {"ok": True, "changed": True, "restart_self": True,
+                        "message": "Applied. HAMLET is restarting its programs with the new settings."}
+            for p, t in backup.items():
+                if p in changed:
+                    if t is None:
+                        p.unlink(missing_ok=True)
+                    else:
+                        p.write_text(t)
+            return {"ok": False, "message": f"{err} Nothing was kept: the previous settings were rolled back."}
         if not any(c.kind != "js8" for c in new_cfg.channels):  # no radios (yet): Direwolf has nothing to run
             await self.sys.run("systemctl", "--user", "stop", "direwolf")
             return {"ok": True, "changed": True, "restart_self": True,
@@ -263,6 +278,23 @@ class Applier:
                     p.write_text(t)
         await self._restart(changed)
         return {"ok": False, "message": f"{err} Nothing was kept: the previous settings were rolled back."}
+
+    async def _supervised_check(self, new_cfg: Config) -> str | None:
+        """Supervisor mode: restart Direwolf under the new config and make sure it comes back."""
+        from .supervisor import programs_for
+        if self.supervisor is None or not any(c.kind in ("aprs", "packet") for c in new_cfg.channels):
+            return None
+        progs = {p.name: p for p in programs_for(new_cfg)}
+        if "direwolf" not in progs:
+            return "Direwolf wasn't found (set [programs] direwolf = path to direwolf, or reinstall HAMLET)."
+        self.supervisor.programs["direwolf"] = progs["direwolf"]
+        await self.supervisor.restart("direwolf")
+        await asyncio.sleep(self.settle_s)
+        if not self.supervisor.running("direwolf") or not await self.sys.port_open(new_cfg.kiss_port):
+            log = self.supervisor.programs["direwolf"].log
+            hint = " ".join(ln for ln in log[-30:] if re.search(r"(?i)error|could not|fail|invalid", ln))[:300]
+            return f"Direwolf didn't come back up{': ' + hint if hint else ''}."
+        return None
 
     async def _restart(self, changed: set[Path]) -> str | None:
         unit_changed = any(p.name == "rigctld.service" for p in changed)

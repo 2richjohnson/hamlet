@@ -80,6 +80,63 @@ class AudioTap:
                 proc.kill()
 
 
+class PortAudioTap(AudioTap):
+    """Windows/macOS: capture through PortAudio (sounddevice). The OS mixer lets Direwolf listen too."""
+
+    def __init__(self, name: str, sd=None):
+        super().__init__([])
+        self.name, self._sd, self.stream = name, sd, None
+
+    def _find(self, sd) -> int:
+        devs, apis = sd.query_devices(), sd.query_hostapis()
+        mme = next((i for i, a in enumerate(apis) if a["name"] == "MME"), None)
+        hits = [i for i, d in enumerate(devs) if d["max_input_channels"] > 0 and self.name in d["name"]]
+        hits.sort(key=lambda i: devs[i]["hostapi"] != mme)  # MME first: same names Direwolf uses
+        if not hits:
+            raise OSError(f"no input device matching '{self.name}'")
+        return hits[0]
+
+    async def _pump(self) -> None:
+        loop = asyncio.get_running_loop()
+        try:
+            sd = self._sd
+            if sd is None:
+                import sounddevice as sd
+            idx = self._find(sd)
+            decim = 1
+            try:
+                sd.check_input_settings(device=idx, samplerate=RATE, channels=1, dtype="int16")
+                rate = RATE
+            except Exception:  # device only does its native rate: take 48 kHz and average down
+                rate, decim = 48000, 6
+            import array
+
+            def cb(indata, frames, t, status):
+                data = bytes(indata)
+                if decim > 1:
+                    a = array.array("h", data)
+                    data = array.array("h", (sum(a[i:i + decim]) // decim for i in range(0, len(a) - decim + 1, decim))).tobytes()
+                loop.call_soon_threadsafe(self._send, data)
+
+            self.stream = sd.RawInputStream(device=idx, samplerate=rate, channels=1, dtype="int16",
+                                            blocksize=512 * decim, callback=cb)
+            self.stream.start()
+            await asyncio.Event().wait()  # runs until stop() cancels us
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            self.error = f"audio capture failed: {e}"
+            self._send(None)
+
+    async def stop(self) -> None:
+        if self.stream is not None:
+            with contextlib.suppress(Exception):
+                self.stream.stop()
+                self.stream.close()
+            self.stream = None
+        await super().stop()
+
+
 class AudioTaps:
     def __init__(self, cmd_for=arecord_cmd):
         self.cmd_for = cmd_for
@@ -88,7 +145,8 @@ class AudioTaps:
     def tap(self, key: str, device: str) -> AudioTap:
         t = self.taps.get(key)
         if t is None:
-            t = self.taps[key] = AudioTap(self.cmd_for(device))
+            t = self.taps[key] = (PortAudioTap(device[3:]) if device.startswith("sd:")
+                                  else AudioTap(self.cmd_for(device)))
         return t
 
     async def stop(self) -> None:

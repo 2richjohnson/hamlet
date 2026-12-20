@@ -170,3 +170,28 @@ class Setup:
         report = "\n".join(lines)
         self.out(report)
         return report
+
+
+def setup_portable(data: Path, programs: Path | None = None, dry_run: bool = False, out=print) -> Path:
+    """Windows / macOS: no systemd. A starter config in supervisor mode; HAMLET runs its helpers itself."""
+    data = Path(data)
+    toml = data / "hamlet.toml"
+    if not dry_run:
+        data.mkdir(parents=True, exist_ok=True)
+    if toml.exists():
+        out(f"kept existing {toml}")
+    else:
+        text = (EXAMPLES / "starter.toml").read_text()
+        fields = {"manage": "supervisor", "direwolf_conf": (data / "direwolf.conf").as_posix()}
+        if programs:
+            fields["programs_dir"] = Path(programs).as_posix()
+        text = set_table_fields(text, "system", fields)
+        text = text.replace('manage = "supervisor"  # HAMLET writes', 'manage = "supervisor"  # HAMLET runs Direwolf/rigctld itself and writes')
+        if not dry_run:
+            toml.write_text(text)
+        out(f"{'would write' if dry_run else 'wrote'} {toml}")
+    site = data / "site.txt"
+    if not site.exists() and not dry_run:
+        site.write_text((EXAMPLES / "site.txt").read_text())
+    out("Start HAMLET, then finish in the browser: callsign, then Radios -> add your radio(s).")
+    return toml

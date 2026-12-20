@@ -128,7 +128,7 @@ async def test_apply_writes_everything_restarts_and_verifies(tmp_path):
     dw = tmp_path / "direwolf.conf"
     dw.write_text("old\n")
     toml = tmp_path / "hamlet.toml"
-    toml.write_text(TOML.format(dw=dw))
+    toml.write_text(TOML.format(dw=dw.as_posix()))
     cfg = parse_config(toml.read_text(), toml)
     e = edit_of(toml.read_text())
     e["channels"][1]["name"] = "HF packet"
@@ -147,7 +147,7 @@ async def test_apply_rolls_back_when_direwolf_fails(tmp_path):
     dw = tmp_path / "direwolf.conf"
     dw.write_text("old\n")
     toml = tmp_path / "hamlet.toml"
-    toml.write_text(TOML.format(dw=dw))
+    toml.write_text(TOML.format(dw=dw.as_posix()))
     before = toml.read_text()
     cfg = parse_config(before, toml)
     e = edit_of(before)
@@ -175,7 +175,7 @@ def test_api_radios_view_and_refuse_when_unattended(tmp_path):
     from hamlet.web.api import create_app
     (tmp_path / "site.txt").write_text("=== root\nHi\n")
     toml = tmp_path / "hamlet.toml"
-    toml.write_text(TOML.format(dw=tmp_path / "dw.conf").replace('manage = "systemd-user"', 'manage = ""'))
+    toml.write_text(TOML.format(dw=(tmp_path / "dw.conf").as_posix()).replace('manage = "systemd-user"', 'manage = ""'))
     h = build(parse_config(toml.read_text(), toml), tmp_path)
     app = create_app(h)
     c = TestClient(app)

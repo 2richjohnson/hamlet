@@ -94,26 +94,14 @@ class SimJs8(BaseModel):
     cmd: str = ""
 
 
-def parse_asound(text: str) -> list[dict]:
-    """/proc/asound/cards -> radio-worthy cards (skips the Pi's headphone jack and HDMI)."""
-    import re as _re
-    return [{"device": f"plughw:CARD={m[1]},DEV=0", "label": m[2].strip()}
-            for m in _re.finditer(r"^\s*\d+ \[(\w+)\s*\]: .+? - (.+)$", text, _re.M)
-            if not _re.match(r"(Headphones|vc4hdmi)", m[1])]
+from ..hostos import parse_asound  # noqa: E402  (kept importable from here)
 
 
 def detect_devices() -> dict:
-    """What's plugged in: serial ports by stable name, and ALSA sound cards."""
-    import re as _re
-    serial, audio = [], []
-    by_id = Path("/dev/serial/by-id")
-    if by_id.is_dir():
-        serial = sorted(str(p) for p in by_id.iterdir())
-    try:
-        audio = parse_asound(Path("/proc/asound/cards").read_text())
-    except OSError:
-        pass
-    return {"serial": serial, "audio": audio}
+    """What's plugged in: serial ports (stable names where possible) and sound cards, on any OS."""
+    from ..hostos import audio_devices, serial_ports
+    return {"serial": [s["device"] for s in serial_ports()], "serial_labels": serial_ports(),
+            "audio": audio_devices()}
 
 
 def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> FastAPI:
@@ -123,6 +111,10 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         if dw is not None:
             await dw.start()
             dw.listeners.append(lambda ev: h.bus.publish("sim", **ev))
+        if start_station and h.cfg.system.get("manage") == "supervisor" and dw is None:
+            from ..supervisor import Supervisor, programs_for
+            h.supervisor = Supervisor(programs_for(h.cfg), h.bus)
+            h.supervisor.start()
         if start_station:
             await h.station.start()
             if h.rig is not None:
@@ -140,6 +132,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         await app.state.taps.stop()
         if start_station:
             await h.station.stop()
+        if getattr(h, "supervisor", None) is not None:
+            await h.supervisor.stop()
         if dw is not None:
             await dw.stop()
 
@@ -172,6 +166,18 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             raise HTTPException(404)
         return FileResponse(STATIC / f"icon-{size}.png", media_type="image/png")
 
+    @app.post("/api/shutdown", dependencies=A)
+    async def shutdown(request: Request):
+        """Stop HAMLET (the Start menu's "Stop HAMLET"). Only from this computer."""
+        if request.client and request.client.host not in ("127.0.0.1", "::1", "localhost", "testclient"):
+            raise HTTPException(403, "shutdown is only allowed from the HAMLET computer itself")
+        server = getattr(app.state, "server", None)
+        if server is None:
+            raise HTTPException(409, "not running under `hamlet run`")
+        asyncio.get_running_loop().call_later(0.5, setattr, server, "should_exit", True)
+        h.bus.publish("site", text="HAMLET is shutting down")
+        return {"ok": True}
+
     @app.get("/api/state", dependencies=A)
     def state():
         c = h.cfg
@@ -191,6 +197,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "sim": dw is not None,
             "sim_js8": js8 is not None,
             "rig": rig_info(),
+            "programs": h.supervisor.status() if getattr(h, "supervisor", None) else [],
         }
 
     def monitor_ok(ch) -> bool:
@@ -367,7 +374,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         g.activity()
         if g.state() != "attended" and not h.cfg.listen_only:
             raise HTTPException(409, "Changing radio settings needs you attended (console open and active).")
-        res = await Applier(h.cfg).apply(edit)
+        res = await Applier(h.cfg, supervisor=getattr(h, "supervisor", None)).apply(edit)
         if res.get("ok") and res.get("changed"):
             h.store.log("radios", "config", res["message"])
             h.bus.publish("site", text="Radio settings: " + res["message"])
@@ -375,9 +382,18 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                 restart_self()
         return res
 
-    def restart_self():  # systemd (Restart=always) brings HAMLET back with the new hamlet.toml
-        import os
-        asyncio.get_running_loop().call_later(1.5, os._exit, 0)
+    def restart_self():
+        """Reload with the new hamlet.toml. `hamlet run` restarts in-process (any OS); otherwise exit and let
+        the service manager (systemd Restart=always) bring us back."""
+        server = getattr(app.state, "server", None)
+        if server is not None:
+            def go():
+                app.state.restart_requested = True
+                server.should_exit = True
+            asyncio.get_running_loop().call_later(1.5, go)
+        else:
+            import os
+            asyncio.get_running_loop().call_later(1.5, os._exit, 0)
 
     app.state.restart_self = restart_self
 

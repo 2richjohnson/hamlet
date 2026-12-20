@@ -1,0 +1,121 @@
+name: windows
+
+# Builds the Windows installer (HAMLET.exe + Direwolf + Hamlib) on every push to main and on version tags.
+# Push to main: the installer is a downloadable workflow artifact. Tag vX.Y.Z: it's attached to the GitHub release.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  DIREWOLF_URL: https://github.com/wb2osz/direwolf/releases/download/1.8.1/direwolf-1.8.1-a231971_x86_64.zip
+  DIREWOLF_SHA256: 5389257646882f8c86cf598c1d403fd3400fa915ca70b1843cd61cc43656a1fa
+  HAMLIB_URL: https://github.com/Hamlib/Hamlib/releases/download/4.7.2/hamlib-w64-4.7.2.zip
+  HAMLIB_SHA256: 8553bc6c5c6032e8debf99c017e98f58fed7e07e7c25d04815dc3e8bbe3304c7
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Install HAMLET and PyInstaller
+        run: pip install -e ".[build]"
+
+      - name: Fetch Direwolf and Hamlib (checksums pinned)
+        run: |
+          function Get-Pinned($url, $sha, $dest) {
+            $zip = "$env:RUNNER_TEMP\$(Split-Path $url -Leaf)"
+            Invoke-WebRequest $url -OutFile $zip
+            $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+            if ($got -ne $sha) { throw "checksum mismatch for $url : $got" }
+            $tmp = "$env:RUNNER_TEMP\x-$(Split-Path $dest -Leaf)"
+            Expand-Archive $zip $tmp -Force
+            $top = Get-ChildItem $tmp | Select-Object -First 1   # each zip has one top-level folder
+            New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+            Move-Item $top.FullName $dest
+          }
+          Get-Pinned $env:DIREWOLF_URL $env:DIREWOLF_SHA256 build\programs\direwolf
+          Get-Pinned $env:HAMLIB_URL $env:HAMLIB_SHA256 build\programs\hamlib
+          Get-ChildItem -Recurse build\programs -Include direwolf.exe,rigctld.exe | ForEach-Object FullName
+
+      - name: Build HAMLET.exe
+        working-directory: packaging/windows
+        run: pyinstaller --noconfirm --distpath ..\..\dist --workpath ..\..\build\pyi hamlet.spec
+
+      - name: Smoke test the packaged app (fresh user, no config)
+        run: |
+          Copy-Item -Recurse build\programs dist\HAMLET\programs
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\appdata"
+          $p = Start-Process dist\HAMLET\HAMLET.exe -ArgumentList "run","--port","8095" -PassThru
+          $ok = $false
+          foreach ($i in 1..40) {
+            Start-Sleep 1
+            try { $s = Invoke-RestMethod http://127.0.0.1:8095/api/state; $ok = $true; break } catch {}
+          }
+          Get-Content "$env:LOCALAPPDATA\HAMLET\logs\hamlet.log" -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "HAMLET.exe did not answer on :8095" }
+          "station: $($s.call)  version: $($s.version)"
+          $toml = Get-Content "$env:LOCALAPPDATA\HAMLET\hamlet.toml" -Raw
+          if ($toml -notmatch 'manage = "supervisor"') { throw "first-run config isn't in supervisor mode" }
+          $r = Invoke-RestMethod http://127.0.0.1:8095/api/radios
+          "devices: $($r.devices | ConvertTo-Json -Compress -Depth 4)"
+          Invoke-RestMethod -Method Post http://127.0.0.1:8095/api/shutdown | Out-Null
+          if (-not $p.WaitForExit(15000)) { throw "HAMLET.exe did not stop" }
+          Remove-Item -Recurse dist\HAMLET\programs
+          & build\programs\hamlib\bin\rigctld.exe --version
+
+      - name: Build the installer
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+            $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          }
+          $v = python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+          if ("$env:GITHUB_REF_TYPE" -ne "tag") { $v = "$v-dev.$env:GITHUB_RUN_NUMBER" }
+          iscc /Q "/DAppVersion=$v" packaging\windows\hamlet.iss
+          Get-ChildItem dist\*.exe | ForEach-Object { "$($_.Name)  $([math]::Round($_.Length/1MB,1)) MB  sha256 $((Get-FileHash $_).Hash.ToLower())" }
+
+      - name: Test the installer (silent install, start, stop, uninstall)
+        run: |
+          $setup = (Get-ChildItem dist\HAMLET-*-windows-setup.exe).FullName
+          Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          $app = "$env:LOCALAPPDATA\Programs\HAMLET"
+          foreach ($f in "HAMLET.exe","programs\direwolf\direwolf.exe","programs\hamlib\bin\rigctld.exe","THIRD-PARTY.txt") {
+            if (-not (Test-Path "$app\$f")) { throw "installer did not install $f" }
+          }
+          $p = Start-Process "$app\HAMLET.exe" -ArgumentList "run" -PassThru
+          $ok = $false
+          foreach ($i in 1..40) { Start-Sleep 1; try { Invoke-RestMethod http://127.0.0.1:8090/api/state | Out-Null; $ok = $true; break } catch {} }
+          if (-not $ok) { Get-Content "$env:LOCALAPPDATA\HAMLET\logs\hamlet.log"; throw "installed HAMLET did not start" }
+          & "$app\HAMLET.exe" stop
+          if (-not $p.WaitForExit(15000)) { throw "Stop HAMLET did not stop it" }
+          Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
+          Start-Sleep 3
+          if (Test-Path "$app\HAMLET.exe") { throw "uninstall left HAMLET.exe" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\HAMLET\hamlet.toml")) { throw "uninstall removed the user's settings" }
+          "install / start / stop / uninstall: OK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HAMLET-windows-setup
+          path: dist/HAMLET-*-windows-setup.exe
+
+      - name: Attach to the GitHub release
+        if: github.ref_type == 'tag'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view $env:GITHUB_REF_NAME 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $env:GITHUB_REF_NAME --title "HAMLET $env:GITHUB_REF_NAME" --generate-notes }
+          gh release upload $env:GITHUB_REF_NAME (Get-ChildItem dist\HAMLET-*-windows-setup.exe).FullName --clobber

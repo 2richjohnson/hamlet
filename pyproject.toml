@@ -13,6 +13,7 @@ keywords = ["amateur radio", "ham radio", "aprs", "packet", "ax25", "direwolf", 
 classifiers = [
   "Programming Language :: Python :: 3",
   "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
   "Topic :: Communications :: Ham Radio",
   "Framework :: FastAPI",
 ]
@@ -23,6 +24,7 @@ dependencies = [
   "uvicorn>=0.27",
   "websockets>=12",  # uvicorn needs it for the console's live updates and the waterfall
   "pyserial>=3.5",
+  "sounddevice>=0.4; sys_platform != 'linux'",  # waterfall audio on Windows/macOS (bundles PortAudio)
 ]
 
 [project.urls]
@@ -30,6 +32,7 @@ Homepage = "https://github.com/2richjohnson/hamlet"
 Issues = "https://github.com/2richjohnson/hamlet/issues"
 
 [project.optional-dependencies]
+build = ["pyinstaller>=6"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27"]
 
 [project.scripts]
