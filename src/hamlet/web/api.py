@@ -27,6 +27,10 @@ class SendReq(BaseModel):
     route: str = "auto"
 
 
+class WinlinkReq(BaseModel):
+    force: bool = True
+
+
 class ConsoleReq(BaseModel):
     start_tab: str
 
@@ -130,6 +134,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             await h.station.start()
             if h.rig is not None:
                 h.rig.start()
+            if h.winlink is not None:
+                h.winlink.start()
             if dw is not None:
                 from ..sim.scenery import run_scenery
                 scen = asyncio.create_task(run_scenery(dw, h.cfg, js8=js8))
@@ -140,6 +146,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             await js8.stop()
         if h.rig is not None:
             await h.rig.stop()
+        if h.winlink is not None:
+            await h.winlink.stop()
         await app.state.taps.stop()
         if start_station:
             await h.station.stop()
@@ -197,6 +205,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "station": {"call": c.call, "grid": c.grid, "sysop": c.sysop},
             "listen_only": c.listen_only,
             "console": {"start_tab": c.console.get("start_tab", "flow")},
+            "winlink": h.winlink.status() if h.winlink is not None else None,
             "channels": [{"key": x.key, "name": x.name, "kind": x.kind, "port": x.port, "call": x.call,
                           "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
                           "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key),
@@ -460,6 +469,19 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         if not ok:
             raise HTTPException(409, why)
         return {"ok": True, "detail": why}
+
+    @app.get("/api/winlink", dependencies=A)
+    def winlink_status():
+        return h.winlink.status()
+
+    @app.post("/api/winlink/run", dependencies=A)
+    async def winlink_run(req: WinlinkReq):
+        """Hand the sysop's unread messages to Winlink now (force) or as the timer would."""
+        return await h.winlink.run(force=req.force)
+
+    @app.post("/api/winlink/test", dependencies=A)
+    async def winlink_test():
+        return await h.winlink.test()
 
     START_TABS = {"flow", "dash", "map", "mon", "msg", "mail", "chat", "op", "term", "site", "radios"}
 

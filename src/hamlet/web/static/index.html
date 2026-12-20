@@ -355,6 +355,10 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     </div>
     <div class="small muted" id="mhint" style="margin-top:6px">Auto: packet session if connected, else APRS if heard in the last hour, else held in the mailbox (tried live when they're next heard).</div>
   </div>
+  <div class="card" id="wlcard" style="margin-bottom:14px"><h3>Winlink last hop</h3>
+    <div id="wlbody" class="small"></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="wlrun">Send unread to Winlink now</button><button class="btn" id="wltest">Send a test</button><span id="wlres" class="small"></span></div>
+  </div>
   <div class="card"><h3>All messages</h3>
     <table class="stack"><thead><tr><th>From</th><th>To</th><th>Via</th><th>Message</th><th>When</th><th></th></tr></thead><tbody id="msgs"></tbody></table></div>
 </section>
@@ -555,6 +559,7 @@ async function refresh() {
   S = await api("/api/state");
   if (typeof renderHamlets === "function") renderHamlets();
   if (typeof wfRender === "function") setTimeout(wfRender, 0);
+  if (typeof wlRender === "function") wlRender();
   $("#hcall").textContent = S.station.call;
   $("#hgrid").textContent = S.station.grid + "  ·  v" + S.version;
   document.title = S.station.call + " · HAMLET";
@@ -647,8 +652,9 @@ function renderMsgs() {
   const me = S.station.call;
   $("#msgs").innerHTML = S.messages.map(m => {
     const mine = m.to_call === me;
-    const status = m.read ? `<span class="muted small">${esc(m.delivered || "read")}</span>` :
-      (mine ? `<button class="btn" onclick="markRead(${m.id})">Mark read</button>` : `<span class="small" style="color:var(--amber)">waiting pickup</span>`);
+    const wl = m.winlink ? ` <span class="chip" title="the Winlink last hop">${m.winlink === "queued" ? "queued for Winlink" : "→ Winlink " + esc(m.winlink.replace(/^sent /, ""))}</span>` : "";
+    const status = (m.read ? `<span class="muted small">${esc(m.delivered || "read")}</span>` :
+      (mine ? `<button class="btn" onclick="markRead(${m.id})">Mark read</button>` : `<span class="small" style="color:var(--amber)">waiting pickup</span>`)) + wl;
     return `<tr class="${mine && !m.read ? "unread":""}"><td class="mono" data-l="From">${esc(m.frm)}</td><td class="mono" data-l="To">${esc(m.to_call)}</td><td data-l="Via"><span class="chip">${esc(m.via)}</span></td><td class="msgtext">${esc(m.text)}</td><td class="muted small" data-l="At">${hhmm(m.ts)}</td><td>${status}${mine?` <button class="btn" onclick="replyTo('${esc(m.frm)}')">Reply</button>`:""}</td></tr>`;
   }).join("") || `<tr><td colspan=6 class="muted small">No messages yet.</td></tr>`;
   const n = S.messages.filter(m => m.to_call === me && !m.read).length;
@@ -1265,7 +1271,7 @@ function wfStrip() {
   const t = [
     [att ? "good" : "", "Control", att ? "Attended" : "Unattended", att ? "you're at the console: you're the control operator" : "automatic-control rules apply (Part 97)", "attend"],
     [unread.length ? "warn" : "", "Messages", unread.length ? `${unread.length} unread` : "No new mail", unread.length ? `latest from ${esc(unread[0].frm)}${unread[0].via ? " via " + esc(unread[0].via) : ""}` : "visitors leave mail with MSG", "msg"],
-    ["", "Phone alerts", "Not set up", "messages and pages on your phone <span class='coming'>coming</span>", ""],
+    wlTile(),
     [probs.length ? "bad" : "good", "Station health", probs.length ? `${probs.length} problem${probs.length === 1 ? "" : "s"}` : "All good", probs.length ? esc(probs.join(" · ")) + " down" : "radio, modems and Direwolf all connected", "dash"]];
   return `<div class="strip">${t.map(x => `<button class="tile ${x[0]}" ${x[4] === "attend" ? `onclick="$('#pctl').click()"` : x[4] ? `onclick="wfTab('${x[4]}')"` : "disabled"}><span class="k">${x[1]}</span><span class="v">${x[2]}</span><span class="s">${x[3]}</span></button>`).join("")}</div>`;
 }
@@ -1299,6 +1305,35 @@ $("#flowstart").onchange = async () => {
         $("#flowsaved").textContent = "saved: every browser opens here"; setTimeout(() => $("#flowsaved").textContent = "", 3000); }
   catch (e) { toast(e.message); }
 };
+
+// --- Winlink last hop (winlink.py): unread messages for the sysop go to CALL@winlink.org through Pat
+function wlTile() {
+  const w = S.winlink;
+  if (!w || !w.enabled) return ["", "Winlink last hop", "Off", "unread messages can go to your Winlink mail: add [winlink] in hamlet.toml", "msg"];
+  if (!w.ready) return ["warn", "Winlink last hop", "Needs setup", esc(w.why), "msg"];
+  if (w.last_ok === false) return ["bad", "Winlink last hop", "Last try failed", esc(w.last_why), "msg"];
+  return ["good", "Winlink last hop", w.waiting ? `${w.waiting} waiting` : "Ready",
+    `unread after ${Math.round(w.after_min / 60 * 10) / 10} h → ${esc(w.to)}${/@/.test(w.to) ? "" : "@winlink.org"}${w.last_ok_at ? " · last sent " + hhmm(w.last_ok_at) : ""}`, "msg"];
+}
+function wlRender() {
+  const w = S && S.winlink; if (!w || !$("#wlbody")) return;
+  const to = esc(w.to) + (/@/.test(w.to) ? "" : "@winlink.org");
+  let h;
+  if (!w.enabled) h = `Off. With it on, messages for you that are still unread after a while are sent to your Winlink mailbox through <b>Pat</b>, over the internet. Add to hamlet.toml:<pre class="mono" style="margin:6px 0">[winlink]\nenabled = true\nto = "${esc(S.station.call.split("-")[0])}"      # your Winlink address, or an email\nafter_min = 120</pre>`;
+  else if (!w.ready) h = `<b class="warnc">Not ready:</b> ${esc(w.why)}.` + (/password/.test(w.why) ? `<div style="margin-top:4px">HAMLET never sees your password. In an SSH window on the Pi: <span class="mono">~/bin/pat configure</span>, put it in <span class="mono">"secure_login_password"</span>, save, then press <b>Send a test</b>.</div>` : "");
+  else h = `<b class="ok">Ready.</b> Messages for you still unread after <b>${Math.round(w.after_min)} min</b> go to <b class="mono">${to}</b> in one digest, over the internet (Pat, send-only: your Winlink inbox stays where it is). Radio routes come later.`;
+  h += `<div class="muted" style="margin-top:4px">${w.waiting} waiting · ${w.handed} handed to Winlink so far${w.last_at ? ` · last try ${hhmm(w.last_at)}: ${w.last_ok ? '<span class="ok">ok</span>' : '<span class="warnc">failed</span>'} ${esc(w.last_why || "")}` : ""}</div>`;
+  $("#wlbody").innerHTML = h;
+  $("#wlrun").disabled = $("#wltest").disabled = !w.ready;
+}
+async function wlDo(path, label) {
+  $("#wlres").textContent = label + "…";
+  try { const r = await api(path, {json: {}}); $("#wlres").innerHTML = r.ok ? `<span class="ok">${esc(r.why)}</span>` : `<span class="warnc">${esc(r.why)}</span>`; }
+  catch (e) { $("#wlres").innerHTML = `<span class="warnc">${esc(e.message)}</span>`; }
+  refresh();
+}
+$("#wlrun").onclick = () => wlDo("/api/winlink/run", "Sending");
+$("#wltest").onclick = () => wlDo("/api/winlink/test", "Sending a test");
 
 // --- attendance (compliance guard)
 let interacted = false;

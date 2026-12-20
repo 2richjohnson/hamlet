@@ -25,6 +25,7 @@ class Hamlet:
     heard: HeardMap
     rig: object = None
     supervisor: object = None
+    winlink: object = None
 
     @property
     def site_path(self) -> Path:
@@ -86,4 +87,12 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
     heard.sessions = lambda: [{"call": c, "channel": s.channel, "since": getattr(s, "since", None)}
                               for c, s in list(station.sessions.items())]
     bus.taps.append(heard.on_event)
-    return Hamlet(cfg, data_dir, store, engine, bus, station, heard, rig)
+    from .winlink import Winlink
+    wl = dict(cfg.winlink)
+    if cfg.sim and wl:  # the simulator never talks to the real Winlink: a fake Pat in the data folder
+        import sys
+        from .sim import fakepat
+        wl.update(pat=f"{sys.executable} {fakepat.__file__}", config=str(data_dir / "sim-pat" / "config.json"),
+                  mbox=str(data_dir / "sim-pat" / "mailbox"))
+    winlink = Winlink(wl, store, cfg.call, cfg.grid, bus=bus)
+    return Hamlet(cfg, data_dir, store, engine, bus, station, heard, rig, winlink=winlink)

@@ -9,7 +9,7 @@ from pathlib import Path
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS messages(
   id INTEGER PRIMARY KEY, ts REAL, frm TEXT, to_call TEXT, text TEXT, via TEXT,
-  read INTEGER DEFAULT 0, delivered TEXT);
+  read INTEGER DEFAULT 0, delivered TEXT, winlink TEXT);
 CREATE INDEX IF NOT EXISTS messages_to ON messages(to_call, read);
 CREATE TABLE IF NOT EXISTS heard(call TEXT, channel TEXT, ts REAL, net TEXT DEFAULT '', PRIMARY KEY(call, channel, net));
 CREATE TABLE IF NOT EXISTS qrv(call TEXT PRIMARY KEY, text TEXT, ts REAL);
@@ -37,6 +37,9 @@ class Store:
             self.db.execute("DROP TABLE heard_old")
             self.db.commit()
         self.db.executescript(SCHEMA)
+        if "winlink" not in [r[1] for r in self.db.execute("PRAGMA table_info(messages)")]:
+            self.db.execute("ALTER TABLE messages ADD COLUMN winlink TEXT")  # older database
+            self.db.commit()
 
     def _q(self, sql: str, args=()) -> list[dict]:
         with self._lock:
@@ -67,6 +70,24 @@ class Store:
 
     def mark_read(self, msg_id: int, how: str = "read") -> None:
         self._q("UPDATE messages SET read=1, delivered=? WHERE id=?", (how, msg_id))
+
+    # --- Winlink last hop: "queued" once handed to Pat, "sent HHMMZ" once Pat delivered it to Winlink
+    def winlink_due(self, call: str, before: float) -> list[dict]:
+        return self._q("SELECT * FROM messages WHERE to_call=? AND read=0 AND winlink IS NULL AND ts<=? ORDER BY id",
+                       (base_call(call), before))
+
+    def winlink_mark(self, ids: list[int], how: str, only: str | None = None) -> None:
+        for i in ids:
+            if only is None:
+                self._q("UPDATE messages SET winlink=? WHERE id=?", (how, i))
+            else:
+                self._q("UPDATE messages SET winlink=? WHERE id=? AND winlink=?", (how, i, only))
+
+    def winlink_ids(self, how: str) -> list[int]:
+        return [r["id"] for r in self._q("SELECT id FROM messages WHERE winlink=?", (how,))]
+
+    def winlink_handed(self) -> int:
+        return self._q("SELECT COUNT(*) n FROM messages WHERE winlink LIKE 'sent%'")[0]["n"]
 
     def unread_count(self, call: str) -> int:
         return self._q("SELECT COUNT(*) n FROM messages WHERE to_call=? AND read=0", (base_call(call),))[0]["n"]

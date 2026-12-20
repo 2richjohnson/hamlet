@@ -137,3 +137,31 @@ def test_start_tab_is_saved_in_hamlet_toml(tmp_path):
     assert 'start_tab = "dash"' in (tmp_path / "hamlet.toml").read_text()
     assert load_config(tmp_path / "hamlet.toml").console["start_tab"] == "dash"
     assert c.put("/api/console", json={"start_tab": "nope"}).status_code == 400
+
+
+
+def test_winlink_last_hop_through_the_api(tmp_path):
+    """Sim mode wires a fake Pat into the data folder; the API reports setup state and sends."""
+    import json
+    from hamlet.config import load_config
+    (tmp_path / "site.txt").write_text(SITE)
+    (tmp_path / "hamlet.toml").write_text(CFG.format(pw="") + "\n[winlink]\nenabled = true\nafter_min = 120\n")
+    cfg = load_config(tmp_path / "hamlet.toml")
+    cfg.sim = True
+    h = build(cfg, tmp_path)
+    c = TestClient(create_app(h))
+    assert c.get("/api/state").json()["winlink"]["enabled"] is True
+    h.winlink.ensure_config()
+    w = c.get("/api/winlink").json()
+    assert w["ready"] is False and "password" in w["why"]
+    assert c.post("/api/winlink/test", json={}).json()["ok"] is False   # never connects without a password
+    pc = tmp_path / "sim-pat" / "config.json"
+    conf = json.loads(pc.read_text())
+    assert conf["mycall"] == h.cfg.call.split("-")[0]
+    conf["secure_login_password"] = "x"
+    pc.write_text(json.dumps(conf))
+    h.store.add_message("K4ABC", h.cfg.call, "call me on 7.078", "JS8")
+    r = c.post("/api/winlink/run", json={"force": True}).json()
+    assert r["ok"] and r["sent"] == 1
+    m = c.get("/api/state").json()["messages"][0]
+    assert m["winlink"].startswith("sent") and m["read"] == 0
