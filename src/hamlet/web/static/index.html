@@ -1075,7 +1075,11 @@ function rigWhere(r) {
     return `<div class="small" style="margin-top:8px"><span class="ok">●</span> On <b>${live.map(c => esc(c.name)).join(", ")}</b>`
       + (rest.length ? `<span class="muted">. ${rest.map(c => esc(c.name)).join(", ")} ${rest.length > 1 ? "wait" : "waits"} until you tune there.</span>` : "") + `</div>`;
   }
-  return `<div class="alert" style="margin-top:8px">Radio is on ${(mhz).toFixed(3)} ${esc(r.mode || "")}, which isn't any channel's frequency and sideband (${mine.map(c => esc(c.name) + " " + esc(c.freq)).join(", ")}). Unattended beacons and sends on those channels are held until you tune to one.</div>`;
+  const spot = (r.net && !/MHz$/.test(r.net)) ? ` (${esc(r.net.split(" · ")[0])})` : "";
+  return `<div class="alert" style="margin-top:8px"><b>No channel is set up for ${mhz.toFixed(3)} ${esc(r.mode || "")}${spot}.</b>
+    HAMLET won't send anything unattended here; it will still if you're at the console.
+    To use this spot, add it to a channel's frequencies in <b>Radios</b> (a channel can list several, e.g. <span class="mono">7.078 USB, 14.078 USB</span>).
+    <div class="small muted" style="margin-top:4px">Channels on this radio: ${mine.map(c => esc(c.name) + " <span class='mono'>" + esc(c.freq) + "</span>").join(" · ")}</div></div>`;
 }
 function renderRig(r) {
   if (!r) return; RIG = r; $("#rigcard").style.display = ""; if (r.presets) rigBuild(r);
@@ -1263,7 +1267,7 @@ function radAddForm() {
   kind.onchange = () => {
     const k = kind.value;
     const base = (($("#st-call") && $("#st-call").value.trim()) || RAD.station.call || "N0CALL").toUpperCase();
-    $("#ad-freq").value = {aprs: "144.390", vhf: "145.010", hf: "14.105 LSB", vara: "14.105 USB", fldigi: "7.070 USB"}[k];
+    $("#ad-freq").value = {aprs: "144.390", vhf: "145.010", hf: "14.105 LSB", vara: "7.105 USB, 14.105 USB", fldigi: "7.070 USB, 14.070 USB"}[k];
     $("#ad-call").value = base.replace(/-\d+$/, "") + (k === "aprs" ? "-10" : k === "vara" || k === "fldigi" ? "" : "-7");
     $("#ad-bwwrap").style.display = k === "vara" ? "" : "none";
     $("#ad-kbwrap").style.display = k === "fldigi" ? "" : "none";
