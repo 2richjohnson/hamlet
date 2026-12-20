@@ -1085,15 +1085,15 @@ function helloOffer() {
 }
 function helloCard(c) {
   const where = RIG && RIG.up ? `${(RIG.freq / 1e6).toFixed(3)} ${esc(RIG.mode || "")}` : esc(c.freq);
-  if (c.kind === "vara") return `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text);margin-bottom:12px">
-    <b>Now on ${esc(c.name)}</b> · <span class="mono">${where}</span><br>VARA can't carry a HELLO (it only sends CQ frames), but a CQ lets VarAC users see you.
-    <div class="row" style="margin-top:8px"><button class="btn pri" onclick="helloVaraCq('${c.key}')">Send a VARA CQ</button><button class="btn" onclick="helloLater('${c.key}')">Not now</button></div></div>`;
+  if (c.kind === "vara") return `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text);margin-bottom:12px"><div style="width:100%">
+    <b>Now on ${esc(c.name)}</b> · <span class="mono">${where}</span><div style="margin-top:4px">VARA can't carry a HELLO (it only sends CQ frames), but a CQ lets VarAC users see you.</div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" onclick="helloVaraCq('${c.key}')">Send a VARA CQ</button><button class="btn" onclick="helloLater('${c.key}')">Not now</button></div></div></div>`;
   const text = (S.hello || {})[c.key] || "";
-  return `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text);margin-bottom:12px">
-    <b>Now on ${esc(c.name)}</b> · <span class="mono">${where}</span><br>Announce this hamlet? Other HAMLET nodes that hear it answer within a minute or so, and show up under <i>Other hamlets</i>.
+  return `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text);margin-bottom:12px"><div style="width:100%">
+    <b>Now on ${esc(c.name)}</b> · <span class="mono">${where}</span><div style="margin-top:4px">Announce this hamlet? Other HAMLET nodes that hear it answer within a minute or so, and show up under <i>Other hamlets</i>.</div>
     <div class="mono small" style="margin:6px 0;padding:6px 8px;background:#0b1520;border-radius:6px">${esc(text)}</div>
     <div class="row"><button class="btn pri" onclick="helloSend('${c.key}')">Send HELLO</button><button class="btn" onclick="helloLater('${c.key}')">Not now</button>
-    <span class="small muted">Sent as you, from the console.</span></div></div>`;
+    <span class="small muted">Sent as you, from the console.</span></div></div></div>`;
 }
 function helloLater(key) {
   const q = JSON.parse(localStorage.getItem("hellodone") || "{}"); q[key] = Date.now();
