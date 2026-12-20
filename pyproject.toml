@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hamlet-radio"
-version = "0.1.2"
+version = "0.2.0"
 description = "HAMLET: every station is a hamlet. Any-mode amateur radio microsite + messaging (reference implementation)."
 readme = "README.md"
 license = "MIT"
