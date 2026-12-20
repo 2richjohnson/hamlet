@@ -124,6 +124,29 @@ driver = "jf8call"                # or "js8call", or your own profile's name
 Any TNC speaking **KISS over TCP** (frames: APRS, UI beacons) and **AGWPE** (connected mode) works. Direwolf is
 the reference; HAMLET generates a matching `direwolf.conf` when it manages the station. Ports: `[tnc]`.
 
+## 3a. Session modems (VARA host interface)
+
+A `kind = "vara"` channel drives any modem that speaks the VARA TCP host interface: XARA, VARA HF/FM,
+and newer open modems that use the same socket. Commands go to `api_port` (default 8300) as text lines ending
+in CR; session data goes to `api_port + 1`.
+
+- **HAMLET sends:** `MYCALL`, `BW500|BW2300|BW2750`, `CWID ON`, `LISTEN ON|OFF`, `CONNECT <me> <them>`,
+  `DISCONNECT`, `ABORT`.
+- **HAMLET acts on:** `CONNECTED`, `DISCONNECTED`, `PENDING`, `PTT`, `BUSY`, `BUFFER`, `SN`, `BITRATE`.
+- **Who decides what:** the modem keys the radio itself (ACKs, retries). HAMLET controls only whether it answers
+  (`LISTEN`) and whether it calls (`CONNECT`).
+- **`LISTEN ON` is sent only when all of these hold:**
+  - the compliance guard allows an unattended reply for the *whole occupied span*. On USB that is dial + 1500 ± bw/2 Hz,
+    and it must fall inside a §97.221(b) segment, unless `bw = 500` (§97.221(c)) or the operator is attended;
+  - the radio is on the channel's frequency and sideband;
+  - no other channel on the same radio (same sound card) has a session up.
+- **Packet on the same radio:** while a VARA session is up, Direwolf's calls on that radio are unregistered (AGW `x`),
+  so it can't accept connects. They are registered again (`X`) afterwards.
+- **Callers get the microsite menu,** the same one AX.25 connects get. Winlink clients expecting an RMS won't find one.
+- **`driver = "xara"`:** HAMLET starts XARA itself (a systemd user unit, or the built-in supervisor). Its command line
+  comes from the channel. A listen-only station or a `receive_only` channel starts XARA without `--radio`,
+  so it can't key the transmitter at all.
+
 ## 4. Radio control (rigctld)
 
 HAMLET speaks Hamlib's **`rigctld` network protocol** (`f`, `m`, `t`, `l RFPOWER_METER_WATTS`, `F`, `M`, `L`).
