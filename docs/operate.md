@@ -28,8 +28,7 @@ the rest, in a cut-down version of each program's own interface.
 |---|---|---|
 | **JS8** | Directed messages, @ALLCALL, SNR?/INFO?, slot timer, SNR and grid in the heard list | JF8Call link (`tx.send`), heard map |
 | **PSK31 / Olivia / RTTY** | A **clean view** (only lines with callsigns, which hides noise junk) or **raw** text. Click the waterfall to tune the offset. Macros: CQ, `<call> de W4ERJ`, name/QTH, 73 SK | fldigi link, console waterfall |
-| **VARA** | Connect, chat, disconnect. That's the Terminal tab, moved here | VARA channel |
-| **Packet** | Connect to a node or BBS, chat. Also the Terminal tab | AGW sessions |
+| **VARA, packet** | **Stay in the Terminal tab** (Rich, 2026-12-20). They're connected sessions, already well served there | Terminal tab |
 | **APRS** | Message thread per station | APRS messaging |
 
 ## Why it helps
@@ -46,7 +45,7 @@ the rest, in a cut-down version of each program's own interface.
 - **Free-text modes print junk** in noise. The clean view is the default. Raw is one click away.
 - **One radio:** the window shows which mode the radio is really on. Sending on a mode the radio isn't tuned to is refused, with a
   "Tune there" button.
-- **Build order:** start with JS8 and PSK31, then move the existing Terminal tab in for VARA and packet.
+- **Scope (decided):** JS8 and the fldigi modes only. VARA and packet keep the Terminal tab.
 
 ## Later
 
