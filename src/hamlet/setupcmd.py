@@ -135,7 +135,7 @@ class Setup:
             self._write(site, (EXAMPLES / "site.txt").read_text())
         cfg = load_config(toml) if toml.exists() else None
         conf = (cfg.system.get("direwolf_conf") if cfg else None) or "~/direwolf.conf"
-        has_radios = bool(cfg and any(c.kind != "js8" for c in cfg.channels))
+        has_radios = bool(cfg and any(c.uses_direwolf for c in cfg.channels))
         if has_radios:
             from .audio_share import asound_block, merge_asoundrc, shared
             if shared(cfg):

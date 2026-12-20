@@ -461,7 +461,10 @@ let refreshT; function soon() { clearTimeout(refreshT); refreshT = setTimeout(re
 function renderChans() {
   if ($("#chans").querySelector("details[open]")) return;  // don't wipe a beacon being edited
   $("#chans").innerHTML = S.channels.map(c => {
-    const bk = c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
+    const vs = c.kind === "vara" ? ((S.status.vara || {})[c.key] || {}) : null;
+    const bk = vs ? (vs.remote ? `<b class="ok">connected with ${esc(vs.remote)}</b>${vs.ptt ? " · <b class='warnc'>TX</b>" : ""}`
+                    : vs.listening ? `<b class="ok">answering VARA calls</b>` : `<span class="warnc">not answering</span>: ${esc(vs.why || "")}`)
+             : c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
     const btext = c.kind === "aprs" ? c.status : c.beacon;
     return `<div class="card chan ${c.kind}">
@@ -470,7 +473,7 @@ function renderChans() {
       <div class="mono" style="margin:6px 0">${esc(c.call)}${c.path.length? " <span class='muted small'>via "+esc(c.path.join(","))+"</span>":""}</div>
       <div class="small muted">${bk}</div>
       ${btext? `<div class="small mono" style="margin-top:4px">"${esc(btext)}"</div>`:""}
-      ${c.kind !== "js8" ? `<details style="margin-top:8px"><summary class="small">Edit beacon</summary>
+      ${c.kind !== "js8" && c.kind !== "vara" ? `<details style="margin-top:8px"><summary class="small">Edit beacon</summary>
         <textarea id="bt-${c.key}" rows="2" style="margin-top:6px" oninput="bcount('${c.key}', ${c.kind === "aprs" ? 62 : 128})">${esc(btext || "")}</textarea>
         <div class="row small"><span id="bc-${c.key}" class="muted"></span><span class="spacer"></span>
           every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.kind === "aprs" ? c.status_every : c.beacon_every}" style="width:70px"> min (0 = off)</div>
@@ -525,7 +528,7 @@ async function saveBeacon(key) {
 async function markRead(id) { await api("/api/read/"+id, {method:"POST"}); refresh(); }
 function replyTo(call) { $("#mto").value = call; $("#mtext").focus(); }
 function fillPorts() {
-  const pk = S.channels.filter(c => c.kind === "packet");
+  const pk = S.channels.filter(c => c.kind === "packet" || c.kind === "vara");
   for (const sel of ["#tport", "#spport"]) {
     const el = $(sel); if (el.options.length) continue;
     pk.forEach(c => el.add(new Option(`${c.name} (${c.call})`, c.port)));
@@ -1045,7 +1048,7 @@ function radRender() {
     ${fld(`r-${c.key}-name`, "Name", c.name)}
     ${fld(`r-${c.key}-call`, "Callsign-SSID", c.call, 'style="text-transform:uppercase"')}
     ${fld(`r-${c.key}-freq`, "Frequency (what this channel is for)", c.freq, "", "e.g. 144.390 or 14.105 LSB. The transmit gate uses it to pick the Part 97 rules.")}
-    ${c.kind === "js8" ? "" : `<label class="small" style="display:block;margin-top:8px">Modem<select id="r-${c.key}-modem" style="display:block;margin-top:3px">
+    ${c.kind === "js8" || c.kind === "vara" ? "" : `<label class="small" style="display:block;margin-top:8px">Modem<select id="r-${c.key}-modem" style="display:block;margin-top:3px">
         ${RAD.modems.map(m => `<option value="${m}"${m === c.modem ? " selected" : ""}>${m} baud${m === 300 ? " (HF)" : m === 1200 ? " (VHF/UHF)" : ""}</option>`).join("")}</select></label>
       ${fld(`r-${c.key}-audio`, "Sound card", c.audio, 'list="dl-audio"', "Pick from what's plugged in: " + (RAD.devices.audio.map(a => esc(a.label)).join(", ") || "none found"))}
       ${fld(`r-${c.key}-ptt`, "Push-to-talk (Direwolf PTT)", c.ptt, 'list="dl-serial"', "e.g. <span class='mono'>RIG 2 localhost:4532</span> (via rigctld), <span class='mono'>/dev/serial/by-id/…AIOC… DTR -RTS</span>, or <span class='mono'>CM108</span>")}`}
@@ -1118,7 +1121,11 @@ function radAddForm() {
     <div class="grid" style="margin-top:6px">
       <div><label class="small" style="display:block;margin-top:8px">What is it for?<select id="ad-kind" style="display:block;width:100%;margin-top:3px">
           <option value="aprs">APRS (VHF 144.390, 1200 baud)</option><option value="vhf">VHF/UHF packet (1200 baud, e.g. 145.010)</option>
-          <option value="hf">HF packet (300 baud, e.g. Net 105 on 14.105)</option></select></label>
+          <option value="hf">HF packet (300 baud, e.g. Net 105 on 14.105)</option>
+          <option value="vara">VARA HF via XARA (Winlink/VarAC-compatible, e.g. 14.105 USB)</option></select></label>
+        <div id="ad-bwwrap" style="display:none"><label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="ad-bw" style="display:block;width:100%;margin-top:3px">
+          <option value="2300">2300 Hz (standard)</option><option value="500">500 Hz (narrow: may answer unattended anywhere in the data segments)</option>
+          <option value="2750">2750 Hz (wide)</option></select></label></div>
         ${fld("ad-name", "Name", "", 'placeholder="e.g. APRS (UV-K6)"')}
         ${fld("ad-freq", "Frequency", "144.390")}
         ${fld("ad-call", "Callsign-SSID for this radio", base + "-10", 'style="text-transform:uppercase"', "APRS stations usually use -10 for a messaging/info station; packet nodes -7")}</div>
@@ -1135,16 +1142,17 @@ function radAddForm() {
   kind.onchange = () => {
     const k = kind.value;
     const base = (($("#st-call") && $("#st-call").value.trim()) || RAD.station.call || "N0CALL").toUpperCase();
-    $("#ad-freq").value = {aprs: "144.390", vhf: "145.010", hf: "14.105 LSB"}[k];
-    $("#ad-call").value = base + (k === "aprs" ? "-10" : "-7");
+    $("#ad-freq").value = {aprs: "144.390", vhf: "145.010", hf: "14.105 LSB", vara: "14.105 USB"}[k];
+    $("#ad-call").value = base.replace(/-\d+$/, "") + (k === "aprs" ? "-10" : k === "vara" ? "" : "-7");
+    $("#ad-bwwrap").style.display = k === "vara" ? "" : "none";
     $("#ad-pathwrap").style.display = k === "aprs" ? "" : "none";
-    if (k === "hf") $("#ad-ptt").value = RAD.platform === "win32" ? (RAD.rig && RAD.rig.device ? `${RAD.rig.device} RTS` : "") : "RIG 2 localhost:4532";
+    if (k === "hf" || k === "vara") $("#ad-ptt").value = RAD.platform === "win32" ? (RAD.rig && RAD.rig.device ? `${RAD.rig.device} RTS` : "") : "RIG 2 localhost:4532";
   };
   $("#ad-go").onclick = () => {
     const a = {kind: kind.value, name: $("#ad-name").value.trim() || kind.selectedOptions[0].text.split(" (")[0],
                freq: $("#ad-freq").value.trim(), call: $("#ad-call").value.trim().toUpperCase(),
                audio: $("#ad-audio").value || $("#ad-audio2").value.trim(), ptt: $("#ad-ptt").value,
-               path: $("#ad-path").value.split(",").map(s => s.trim()).filter(Boolean)};
+               path: $("#ad-path").value.split(",").map(s => s.trim()).filter(Boolean), bw: +$("#ad-bw").value};
     if (!a.audio) { toast("Pick the sound card this radio is plugged into"); return; }
     RAD.adds.push(a); radAddForm(); toast("Added. Press Apply to save.");
   };
@@ -1165,7 +1173,8 @@ function radCollect() {
   const v = id => { const el = $("#" + id); return el ? el.value : undefined; };
   const chans = RAD.channels.map(c => {
     const o = {key: c.key, name: v(`r-${c.key}-name`), call: v(`r-${c.key}-call`), freq: v(`r-${c.key}-freq`)};
-    if (c.kind !== "js8") Object.assign(o, {modem: +v(`r-${c.key}-modem`), audio: v(`r-${c.key}-audio`), ptt: v(`r-${c.key}-ptt`)});
+    if (c.kind !== "js8") Object.assign(o, {audio: v(`r-${c.key}-audio`), ptt: v(`r-${c.key}-ptt`)});
+    if (c.kind !== "js8" && c.kind !== "vara") o.modem = +v(`r-${c.key}-modem`);
     if (c.kind === "aprs") o.path = v(`r-${c.key}-path`).split(",").map(s => s.trim()).filter(Boolean);
     return o;
   });
@@ -1194,6 +1203,7 @@ $("#radapply").onclick = async () => {
 function onEvent(e) {
   switch (e.type) {
     case "monitor": addMonitor(e); return;
+    case "vara": if (S.status) { S.status.vara = S.status.vara || {}; Object.assign(S.status.vara[e.channel] = S.status.vara[e.channel] || {}, {listening: e.listening, why: e.text}); renderChans(); } return;
     case "rig": if (RIG && e.net && e.net !== RIG.net) soon();
       renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;
     case "heard": mapSoon(); return;

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import re
 import subprocess
 import sys
 import time
@@ -37,6 +38,41 @@ class Program:
         running = self.proc is not None and self.proc.returncode is None
         return {"name": self.name, "running": running, "since": self.started if running else None,
                 "restarts": self.restarts, "last_exit": self.last_exit, "cmd": self.cmd, "log": self.log[-20:]}
+
+
+def xara_ptt(ptt: str) -> str | None:
+    """A channel's PTT (Direwolf style) as XARA's --ptt: 'RIG 2 host:port' -> rigctld:host:port,
+    '<dev> RTS' -> rts:<dev>, '<dev> DTR' -> dtr:<dev>. XARA's own forms pass through. None = no PTT."""
+    p = (ptt or "").strip()
+    if not p:
+        return None
+    if re.match(r"^(rigctld|rts:|dtr:|cm108:|vox$|trusdx)", p):
+        return p
+    m = re.match(r"^RIG\s+\d+\s+(\S+?)(?::(\d+))?$", p, re.I)
+    if m:
+        return f"rigctld:{m[1]}:{m[2] or 4532}"
+    m = re.match(r"^(\S+)\s+(-?)(RTS|DTR)\b", p, re.I)
+    if m and not m[2]:
+        return f"{m[3].lower()}:{m[1]}"
+    raise ValueError(f"PTT '{p}' can't be used for XARA: use 'RIG 2 localhost:4532' (rigctld), '<port> RTS', or "
+                     "XARA's own form (rts:DEV, dtr:DEV, cm108:DEV, rigctld:HOST:PORT)")
+
+
+def xara_args(cfg: Config, ch) -> list[str]:
+    """XARA's command line for a vara channel, from its configuration."""
+    from .audio_share import device_for, shared
+    from .hostos import is_alsa_name
+    args = ["--call", ch.call, "--addr", "127.0.0.1", "--port", str(ch.api_port or 8300), "--kiss-port", "off"]
+    args += ["--hf", str(ch.bw)] if ch.band == "hf" else ["--fm", "narrow"]
+    if ch.audio:
+        dev = device_for(ch) if (shared(cfg) and is_alsa_name(ch.audio)) else ch.audio
+        if is_alsa_name(ch.audio):
+            args += ["--audio", "alsa"]
+        args += ["--capture", dev, "--playback", dev]
+    ptt = xara_ptt(ch.ptt)
+    if ptt and not ch.receive_only and not cfg.listen_only:
+        args += ["--radio", "--ptt", ptt]
+    return args
 
 
 def programs_for(cfg: Config) -> list[Program]:
@@ -68,6 +104,11 @@ def programs_for(cfg: Config) -> list[Program]:
         exe = path_of("jf8call")
         if exe:
             out.append(Program("jf8call", [exe, "--headless"]))
+    for ch in cfg.channels:
+        if ch.kind == "vara" and ch.driver == "xara":
+            exe = path_of("xara")
+            if exe:
+                out.append(Program(f"xara-{ch.key}", [exe, *xara_args(cfg, ch)]))
     known = {p.name for p in out}
     for name, v in pcfg.items():  # your own helpers: [programs.<name>] path = "...", args = [...]
         if isinstance(v, dict) and name not in known and v.get("path") and v.get("start", True):

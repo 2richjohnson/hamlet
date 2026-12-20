@@ -107,3 +107,28 @@ def test_listen_only_refuses_everything_even_attended():
     for kind in ("reply", "unprompted", "beacon", "sysop"):
         d = gd.check(APRS, kind)
         assert not d.allow and "listen-only" in d.rule
+
+
+
+def _vara(freq, bw=2300):
+    return Channel("vara", "VARA", "vara", 12, "W4ERJ", freq=freq, bw=bw)
+
+
+def test_vara_checks_the_whole_occupied_span_not_the_dial(g):
+    """A 2300 Hz VARA signal on USB occupies dial+350..dial+2650 Hz. Unattended answering needs all of it
+    inside a §97.221(b) segment; at 500 Hz it may answer anywhere (§97.221(c))."""
+    assert g.check(_vara("14.105 USB"), "reply").allow  # 14.10535-14.10765: inside 14.1005-14.112
+    d = g.check(_vara("7.105 USB"), "reply")  # 7.10535-7.10765: past the 7.105 top edge
+    assert not d.allow and "7.1054" in d.rule
+    assert g.check(_vara("7.103 USB"), "reply").allow is False  # 7.10335-7.10565 straddles the edge
+    assert g.check(_vara("7.101 USB"), "reply").allow  # 7.10135-7.10365
+    assert g.check(_vara("7.105 USB", bw=500), "reply").allow  # narrow: a reply anywhere is fine
+    assert not g.check(_vara("7.105 USB", bw=500), "unprompted").allow
+    g.activity()
+    assert g.check(_vara("7.105 USB"), "reply").allow  # attended: the operator is in control
+
+
+def test_evaluate_does_not_write_the_audit_log(g):
+    n = len(g.audit)
+    assert not g.evaluate(_vara("7.105 USB"), "reply").allow
+    assert len(g.audit) == n

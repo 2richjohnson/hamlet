@@ -17,11 +17,15 @@ class ConfigError(ValueError):
     pass
 
 
+KINDS = ("aprs", "packet", "js8", "vara")
+DIREWOLF_KINDS = ("aprs", "packet")  # channels Direwolf runs (the others have their own modem program)
+
+
 @dataclass
 class Channel:
     key: str
     name: str
-    kind: str  # "aprs" | "packet" | "js8"
+    kind: str  # "aprs" | "packet" | "js8" | "vara"
     port: int
     call: str
     path: list[str] = field(default_factory=list)
@@ -39,17 +43,25 @@ class Channel:
     driver: str = "js8call"  # js8: link profile name (profiles/<driver>.toml; yours in <data>/profiles/ win)
     receive_only: bool = False  # this channel never transmits (and asks its program not to either)
     url: str = ""  # js8: websocket URL override (e.g. ws://127.0.0.1:2102 for JF8Call)
+    bw: int = 2300  # vara: HF bandwidth 500 | 2300 | 2750 (Hz)
+
+    @property
+    def uses_direwolf(self) -> bool:
+        return self.kind in DIREWOLF_KINDS
 
     @property
     def band(self) -> str:
         """aprs | packet | hf: used by the heard map's live windows and layers."""
         if self.kind == "js8":
             return "hf"
+        if self.kind == "vara":
+            m = re.search(r"\d+(?:\.\d+)?", self.freq or "")
+            return "hf" if not m or float(m.group()) < 30 else "packet"
         return "aprs" if self.kind == "aprs" else ("hf" if self.modem == 300 else "packet")
 
     @property
     def tier(self) -> str:
-        return "menu" if self.kind == "packet" else "aprs"
+        return "menu" if self.kind in ("packet", "vara") else "aprs"
 
 
 @dataclass
@@ -129,9 +141,16 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      audio=c.get("audio", ""), ptt=c.get("ptt", ""),
                      host=c.get("host", "127.0.0.1"), api_port=int(c.get("api_port", 0)),
                      driver=c.get("driver", "js8call"), url=c.get("url", ""),
-                     receive_only=bool(c.get("receive_only", False)))
-        if ch.kind not in ("aprs", "packet", "js8"):
-            raise ConfigError(f"channel {ch.key}: kind must be aprs, packet or js8")
+                     receive_only=bool(c.get("receive_only", False)), bw=int(c.get("bw", 2300)))
+        if ch.kind == "vara":
+            if "driver" not in c:
+                ch.driver = "xara"
+            if not ch.api_port:
+                ch.api_port = 8300
+        if ch.kind not in KINDS:
+            raise ConfigError(f"channel {ch.key}: kind must be one of {', '.join(KINDS)}")
+        if ch.kind == "vara" and ch.bw not in (500, 2300, 2750):
+            raise ConfigError(f"channel {ch.key}: bw must be 500, 2300 or 2750")
         if not _CALL.match(ch.call):
             raise ConfigError(f"channel {ch.key}: bad call {ch.call}")
         for every in (ch.status_every, ch.beacon_every):

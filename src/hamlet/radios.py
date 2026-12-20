@@ -20,6 +20,7 @@ from .rig import MODES, PRESETS
 BAUDS = (4800, 9600, 19200, 38400, 57600, 115200)
 ADD_KINDS = {  # what the "Add a radio" form offers -> (channel kind, modem, suggested SSID)
     "aprs": ("aprs", 1200, 10), "vhf": ("packet", 1200, 7), "hf": ("packet", 300, 7),
+    "vara": ("vara", 0, 0),  # VARA HF through XARA: the plain callsign, like Winlink/VarAC stations
 }
 CHANNEL_FIELDS = ("name", "call", "freq", "modem", "audio", "ptt", "path")
 RIG_FIELDS = ("name", "channel", "model", "device", "baud", "max_watts", "options")
@@ -87,7 +88,7 @@ def apply_edit(text: str, edit: dict) -> str:
             raise ConfigError(f"no channel {c.get('key')}")
         fields = {}
         for f in CHANNEL_FIELDS:
-            if f not in c or (f == "path" and ch.kind != "aprs") or (f == "modem" and ch.kind == "js8"):
+            if f not in c or (f == "path" and ch.kind != "aprs") or (f == "modem" and not ch.uses_direwolf):
                 continue
             v = c[f]
             v = [p.strip().upper() for p in v if p.strip()] if f == "path" else v
@@ -124,6 +125,13 @@ def apply_edit(text: str, edit: dict) -> str:
         fields = {"key": key, "name": name, "kind": kind, "port": port, "call": call,
                   "freq": str(a.get("freq") or "").strip(), "modem": modem,
                   "audio": str(a["audio"]).strip(), "ptt": str(a.get("ptt") or "").strip()}
+        if kind == "vara":
+            bw = int(a.get("bw") or 2300)
+            if bw not in (500, 2300, 2750):
+                raise ConfigError(f"{name}: VARA bandwidth must be 500, 2300 or 2750")
+            used_api = {c.api_port for c in mid.channels if c.kind == "vara"}
+            del fields["modem"]
+            fields.update(bw=bw, api_port=next(p for p in range(8300, 8400, 10) if p not in used_api))
         if kind == "aprs":
             fields["path"] = [p.strip().upper() for p in a.get("path") or ["WIDE2-1"] if p.strip()]
         text = append_channel(text, fields)
@@ -189,6 +197,24 @@ WantedBy=default.target
 """
 
 
+def xara_unit(cfg: Config, ch, exe: str = "%h/bin/xara") -> str:
+    from .supervisor import xara_args
+    import shlex
+    return f"""[Unit]
+Description=XARA VARA-compatible modem for {ch.name} (HAMLET)
+After=sound.target rigctld.service
+Wants=rigctld.service
+
+[Service]
+ExecStart={exe} {shlex.join(xara_args(cfg, ch))}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+"""
+
+
 class SystemOps:
     async def run(self, *cmd: str) -> tuple[int, str]:
         p = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
@@ -214,7 +240,7 @@ class Applier:
     def _files(self, new_text: str) -> dict[Path, str]:
         new = parse_config(new_text, self.cfg.path)
         files = {self.cfg.path: new_text}
-        if new.system.get("manage") in ("systemd-user", "supervisor") and any(c.kind != "js8" for c in new.channels):
+        if new.system.get("manage") in ("systemd-user", "supervisor") and any(c.uses_direwolf for c in new.channels):
             files[Path(new.system.get("direwolf_conf", "~/direwolf.conf")).expanduser()] = direwolf_conf(new)
             from .audio_share import asound_block, merge_asoundrc, shared
             if shared(new):
@@ -223,6 +249,12 @@ class Applier:
             unit = rigctld_unit(new.rig) if new.system.get("manage") == "systemd-user" else None
             if unit:
                 files[self.unit_dir / "rigctld.service"] = unit
+        if new.system.get("manage") == "systemd-user":
+            for ch in new.channels:
+                if ch.kind == "vara" and ch.driver == "xara":
+                    exe = new.programs.get("xara") or "%h/bin/xara"
+                    exe = exe.get("path") if isinstance(exe, dict) else exe
+                    files[self.unit_dir / f"xara-{ch.key}.service"] = xara_unit(new, ch, exe)
         return files
 
     async def apply(self, edit: dict) -> dict:
@@ -264,7 +296,7 @@ class Applier:
                     else:
                         p.write_text(t)
             return {"ok": False, "message": f"{err} Nothing was kept: the previous settings were rolled back."}
-        if not any(c.kind != "js8" for c in new_cfg.channels):  # no radios (yet): Direwolf has nothing to run
+        if not any(c.uses_direwolf for c in new_cfg.channels):  # no radios (yet): Direwolf has nothing to run
             await self.sys.run("systemctl", "--user", "stop", "direwolf")
             return {"ok": True, "changed": True, "restart_self": True,
                     "message": "Saved. No radios yet, so Direwolf stays off. HAMLET is restarting."}
@@ -299,6 +331,12 @@ class Applier:
         return None
 
     async def _restart(self, changed: set[Path]) -> str | None:
+        xara = sorted(p.stem for p in changed if p.name.startswith("xara-") and p.suffix == ".service")
+        if xara:
+            await self.sys.run("systemctl", "--user", "daemon-reload")
+            for u in xara:
+                await self.sys.run("systemctl", "--user", "enable", u)
+                await self.sys.run("systemctl", "--user", "restart", u)
         unit_changed = any(p.name == "rigctld.service" for p in changed)
         if unit_changed:
             await self.sys.run("systemctl", "--user", "daemon-reload")

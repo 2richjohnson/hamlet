@@ -12,6 +12,7 @@ from typing import Callable
 
 from . import aprs
 from .agw import AgwDecoder, AgwFrame, pack
+from .vara import VaraLink
 from .links import MessageLink, TextEvent, load_profile
 from .ax25 import Frame, decode, encode
 from .bus import Bus
@@ -72,6 +73,11 @@ class Station:
         self._warned = False
         self.kiss_up = self.agw_up = self.js8_up = False
         self.links: dict[str, MessageLink] = {}  # js8-family channels, one link (program) each
+        self.vara: dict[str, VaraLink] = {}  # vara channels: the modem's host interface (XARA, VARA...)
+        self.vara_state: dict[str, dict] = {}  # per vara channel: listening, why, remote, ptt, sn...
+        self.vara_check_s = 5.0
+        self._vara_remote: dict[str, str] = {}
+        self._dw_paused: set[tuple[int, str]] = set()  # Direwolf calls unregistered while VARA has the radio
         self._kw: asyncio.StreamWriter | None = None
         self._aw: asyncio.StreamWriter | None = None
         self._tasks: list[asyncio.Task] = []
@@ -103,6 +109,14 @@ class Station:
             if c.kind == "js8":
                 self.links[c.key] = self._make_link(c)
                 coros.append(self.links[c.key].run())
+            elif c.kind == "vara":
+                self.vara[c.key] = VaraLink(c.host, c.api_port or 8300, c.call, c.bw if c.band == "hf" else 0,
+                                            on_event=lambda ev, ch=c: self._on_vara(ch, ev))
+                self.vara_state[c.key] = {"up": False, "listening": False, "why": "modem not connected yet",
+                                          "remote": "", "ptt": False, "busy": False, "sn": None, "bitrate": None}
+                coros.append(self.vara[c.key].run())
+        if self.vara:
+            coros.append(self._vara_loop())
         self._tasks = [asyncio.create_task(c) for c in coros]
 
     async def stop(self) -> None:
@@ -131,7 +145,7 @@ class Station:
                 "control": self.guard.state(), "lapse_in": round(self.guard.lapse_in()),
                 "sessions": [{"call": c, "channel": s.channel, "mode": s.mode, "since": s.since}
                              for c, s in self.sessions.items()],
-                "terms": list(self.terms), "pages": list(self.pages),
+                "terms": list(self.terms), "pages": list(self.pages), "vara": self.vara_state,
                 "outbox": sum(len(q) for q in self.outbox.values())}
 
     # ---------------------------------------------------------------- KISS side
@@ -396,7 +410,7 @@ class Station:
                 self.store.add_message(self.cfg.call, to, text, "console")
         elif route == "pkt" and to in self.sessions:
             s = self.sessions[to]
-            self._agw_data(s.port, s.own, to, f"*** Msg from {self.cfg.call}: {text}", kind="sysop")
+            self._say(s.port, s.own, to, f"*** Msg from {self.cfg.call}: {text}", kind="sysop")
         elif route == "aprs":
             ch = next(c for c in self.cfg.channels if c.kind == "aprs")
             dest = (self._aprs_contact(to) or (ch, to))[1]
@@ -526,6 +540,16 @@ class Station:
         self._agw(AgwFrame("D", port, own, remote, data, pid=0xF0))
         return True
 
+    def _say(self, port: int, own: str, remote: str, text: str, kind: str = "reply") -> bool:
+        """Send text to a connected station, whatever carries the session (Direwolf AX.25 or a VARA modem)."""
+        ch = self.cfg.by_port(port)
+        if ch is not None and ch.kind == "vara":
+            data = (text.replace("\r\n", "\r").replace("\n", "\r") + "\r").encode("utf-8", "replace")
+            if not self._allowed(ch, kind, data):
+                return False
+            return self.vara[ch.key].send(data)
+        return self._agw_data(port, own, remote, text, kind)
+
     def _on_agw(self, f: AgwFrame) -> None:
         remote, own = f.call_from.upper(), f.call_to.upper()
         ch = self.cfg.by_port(f.port)
@@ -555,7 +579,7 @@ class Station:
                 self.bus.publish("session", call=remote, channel=key, state="up")
                 r = self.engine.handle(remote, "?", tier="menu", channel=key)
                 grid = f" ({self.cfg.grid})" if self.cfg.grid else ""
-                self._agw_data(f.port, own, remote, f"{own} HAMLET de {self.cfg.call}{grid}\n{r.text}")
+                self._say(f.port, own, remote, f"{own} HAMLET de {self.cfg.call}{grid}\n{r.text}")
         elif f.kind == "D":
             if remote in self.terms:
                 self.bus.publish("term", call=remote, text=_txt(f.data))
@@ -585,7 +609,7 @@ class Station:
         if s.mode == "chat":
             if line.upper() in ("/EXIT", "/Q", "/QUIT"):
                 s.mode = "menu"
-                self._agw_data(s.port, s.own, remote, "*** Chat ended. ? for the menu.")
+                self._say(s.port, s.own, remote, "*** Chat ended. ? for the menu.")
                 self.bus.publish("chat", call=remote, text="(left chat)", dir="sys")
             elif line:
                 self.bus.publish("chat", call=remote, text=line, dir="in")
@@ -594,15 +618,23 @@ class Station:
             return
         ch = self.cfg.channel(s.channel) if s.channel in {c.key for c in self.cfg.channels} else None
         r = self.engine.handle(remote, line, tier="menu", channel=s.channel)
-        self._agw_data(s.port, s.own, remote, r.text)
+        self._say(s.port, s.own, remote, r.text)
         if ch:
             self._events(r, remote, ch)
         if r.bye:
             asyncio.get_running_loop().create_task(self._drain_and_disconnect(s.port, s.own, remote))
 
     async def _drain_and_disconnect(self, port: int, own: str, remote: str, limit: float = 30) -> None:
-        """Wait until Direwolf has delivered our last text, then hang up."""
+        """Wait until Direwolf (or the VARA modem) has delivered our last text, then hang up."""
         end = time.time() + limit
+        ch = self.cfg.by_port(port)
+        if ch is not None and ch.kind == "vara":
+            link = self.vara[ch.key]
+            await asyncio.sleep(0.2)
+            while time.time() < end and link.connected and link.buffer > 0:
+                await asyncio.sleep(0.5)
+            link.disconnect()
+            return
         while time.time() < end and self._aw:
             fut = asyncio.get_running_loop().create_future()
             self._outstanding[(port, remote)] = fut
@@ -621,12 +653,12 @@ class Station:
         s.mode = "chat"
         self.pages.pop(call.upper(), None)
         who = self.cfg.sysop or self.cfg.call
-        self._agw_data(s.port, s.own, call.upper(), f"*** {who} is on the keyboard. Go ahead. (/EXIT ends chat)", kind="sysop")
+        self._say(s.port, s.own, call.upper(), f"*** {who} is on the keyboard. Go ahead. (/EXIT ends chat)", kind="sysop")
         self.bus.publish("chat", call=call.upper(), text="(chat started)", dir="sys")
 
     async def chat_say(self, call: str, text: str) -> None:
         s = self.sessions[call.upper()]
-        self._agw_data(s.port, s.own, call.upper(), f"{self.cfg.call}> {text}" if s.mode != "chat" else text, kind="sysop")
+        self._say(s.port, s.own, call.upper(), f"{self.cfg.call}> {text}" if s.mode != "chat" else text, kind="sysop")
         self.bus.publish("chat", call=call.upper(), text=text, dir="out")
 
     async def term_connect(self, port: int, call: str) -> None:
@@ -636,18 +668,36 @@ class Station:
         call = call.upper()
         if not self._allowed(ch, "sysop", call.encode()):
             return
+        if ch.kind == "vara":
+            link = self.vara[ch.key]
+            if not link.up:
+                self.bus.publish("term", call=call, text=f"*** {ch.name}: the VARA modem isn't running", state="down")
+                return
+            if link.connected:
+                self.bus.publish("term", call=call, text=f"*** {ch.name} is busy with {link.connected}", state="down")
+                return
+            self._pending_out.add((port, call))
+            link.listen(False)  # don't answer someone else while we're calling
+            link.connect(call)
+            self.bus.publish("term", call=call, text=f"*** Calling {call} over {ch.name}...", state="connecting")
+            return
         self._pending_out.add((port, call))
         self._agw(AgwFrame("C", port, ch.call, call))
         self.bus.publish("term", call=call, text=f"*** Connecting to {call} on {ch.name}...", state="connecting")
 
     async def term_send(self, call: str, text: str) -> None:
         t = self.terms[call.upper()]
-        self._agw_data(t.port, t.own, call.upper(), text, kind="sysop")
+        self._say(t.port, t.own, call.upper(), text, kind="sysop")
         self.bus.publish("term", call=call.upper(), text=text + "\n", dir="out")
 
     async def term_close(self, call: str) -> None:
         call = call.upper()
         t = self.terms.get(call)
+        vch = self.cfg.by_port(t.port) if t else next(
+            (self.cfg.by_port(p) for p, c in self._pending_out if c == call), None)
+        if vch is not None and vch.kind == "vara":
+            self.vara[vch.key].disconnect(abort=t is None)
+            return
         if t:
             self._agw(AgwFrame("d", t.port, t.own, call))
             return
@@ -655,6 +705,137 @@ class Station:
             if c == call:
                 ch = self.cfg.by_port(port)
                 self._agw(AgwFrame("d", port, ch.call if ch else self.cfg.call, call))
+
+    # ---------------------------------------------------------------- VARA side (XARA or another VARA modem)
+    def _siblings(self, ch: Channel) -> list[Channel]:
+        """Other channels on the same radio (same sound card)."""
+        from .audio_share import card_of
+        mine = card_of(ch.audio) or ch.audio
+        return [c for c in self.cfg.channels if c.key != ch.key and c.audio and (card_of(c.audio) or c.audio) == mine]
+
+    def _vara_decision(self, ch: Channel) -> tuple[bool, str]:
+        """May this VARA channel answer calls right now?"""
+        from .guard import mhz
+        link = self.vara[ch.key]
+        if not link.up:
+            return False, "the VARA modem isn't running"
+        d = self.guard.evaluate(ch, "reply")
+        if not d.allow:
+            return False, d.rule
+        real, want = self.guard.actual_mhz(ch), mhz(ch.freq)
+        if real is not None and want is not None and abs(real - want) > 0.003:
+            return False, f"radio is on {real:.4f} MHz, not this channel's {want:g} MHz"
+        sib = {c.port: c for c in self._siblings(ch)}
+        for call, s in list(self.sessions.items()) + list(self.terms.items()):
+            if s.port in sib:
+                return False, f"{call} is connected on {sib[s.port].name} (same radio)"
+        for port, call in self._pending_out:
+            if port in sib or port == ch.port:
+                return False, f"calling {call}"
+        return True, f"answering VARA calls ({d.rule})"
+
+    def _vara_tick(self) -> None:
+        for key, link in self.vara.items():
+            ch = self.cfg.channel(key)
+            st = self.vara_state[key]
+            if link.connected:
+                ok, why = False, f"connected with {link.connected}"
+            else:
+                ok, why = self._vara_decision(ch)
+            link.listen(ok)
+            if (st["listening"], st["why"]) != (ok, why):
+                st.update(listening=ok, why=why)
+                self.bus.publish("vara", channel=key, listening=ok, text=why)
+        # Direwolf stops accepting connects on a radio while VARA holds it, and takes them again afterwards
+        busy = {c.port: c for key, link in self.vara.items() if link.connected
+                for c in self._siblings(self.cfg.channel(key)) if c.kind == "packet"}
+        for port, c in busy.items():
+            if (port, c.call) not in self._dw_paused:
+                self._dw_paused.add((port, c.call))
+                self._agw(AgwFrame("x", port, c.call))
+        for port, call in list(self._dw_paused):
+            if port not in busy:
+                self._dw_paused.discard((port, call))
+                if not self.cfg.listen_only:
+                    self._agw(AgwFrame("X", port, call))
+
+    async def _vara_loop(self) -> None:
+        while True:
+            self._vara_tick()
+            await asyncio.sleep(self.vara_check_s)
+
+    def _vara_monitor(self, ch: Channel, text: str, d: str = "rx", src: str = "", dst: str = "") -> None:
+        self.bus.publish("monitor", dir=d, channel=ch.key, net=self.net_of(ch.key), src=src or "VARA",
+                         dst=dst or ch.call, path=[], info=text)
+
+    def _on_vara(self, ch: Channel, ev) -> None:
+        st, link = self.vara_state[ch.key], self.vara[ch.key]
+        k = ev.kind
+        if k in ("up", "down"):
+            st["up"] = k == "up"
+            self.bus.publish("link", link=ch.key, up=st["up"], text=ev.text)
+            self._vara_tick()
+        elif k == "connected":
+            remote = link.connected
+            self._vara_remote[ch.key] = remote
+            self._vara_monitor(ch, ev.text, src=ev.caller, dst=ev.answerer)
+            if (ch.port, remote) in self._pending_out:
+                self._pending_out.discard((ch.port, remote))
+                self.terms[remote] = TermSession(ch.port, ch.call)
+                self.bus.publish("term", call=remote, text=f"*** CONNECTED to {remote} (VARA {ev.width})", state="up")
+            else:
+                self.sessions[remote] = PktSession(ch.port, ch.call, ch.key)
+                self.store.saw(remote, ch.key)
+                if self.heard is not None and hasattr(self.heard, "observe_direct"):
+                    self.heard.observe_direct(ch.key, ch.band, remote, "vara", text="VARA connect")
+                    self.bus.publish("heard", call=remote, channel=ch.key)
+                self.bus.publish("session", call=remote, channel=ch.key, state="up")
+                r = self.engine.handle(remote, "?", tier="menu", channel=ch.key)
+                grid = f" ({self.cfg.grid})" if self.cfg.grid else ""
+                self._say(ch.port, ch.call, remote, f"{ch.call} HAMLET de {self.cfg.call}{grid}\n{r.text}")
+            st["remote"] = remote
+            self._vara_tick()
+        elif k == "disconnected":
+            remote = self._vara_remote.pop(ch.key, "")
+            self._vara_monitor(ch, "DISCONNECTED", src=remote or "VARA")
+            for port, call in list(self._pending_out):
+                if port == ch.port and call not in self.terms:
+                    self._pending_out.discard((port, call))
+                    self.bus.publish("term", call=call, text=f"*** No answer from {call}", state="down")
+            if remote in self.terms and self.terms[remote].port == ch.port:
+                self.terms.pop(remote)
+                self.bus.publish("term", call=remote, text="*** DISCONNECTED", state="down")
+            if remote in self.sessions and self.sessions[remote].port == ch.port:
+                s = self.sessions.pop(remote)
+                self.engine.end(remote, s.channel)
+                self.pages.pop(remote, None)
+                self.bus.publish("session", call=remote, channel=s.channel, state="down")
+            st["remote"] = ""
+            self._vara_tick()
+        elif k == "data":
+            remote = link.connected
+            if remote in self.terms:
+                self.bus.publish("term", call=remote, text=_txt(ev.data))
+            elif remote in self.sessions:
+                s = self.sessions[remote]
+                s.buf += ev.data
+                *lines, s.buf = s.buf.replace(b"\n", b"\r").split(b"\r")
+                for ln in lines:
+                    self._on_line(remote, s, _txt(ln).strip())
+        elif k == "ptt":
+            st["ptt"] = ev.on
+            self.bus.publish("link", link=ch.key, tx=ev.on, channel=ch.key)
+        elif k == "busy":
+            st["busy"] = ev.on
+        elif k == "sn":
+            st["sn"] = ev.value
+        elif k == "bitrate":
+            st["bitrate"] = ev.text
+            self._vara_monitor(ch, ev.text, src=link.connected or "VARA")
+        elif k == "pending":
+            for port, call in self._pending_out:
+                if port == ch.port:
+                    self.bus.publish("term", call=call, state="attempt", attempt=1, text=f"... calling {call} (VARA)")
 
     # ---------------------------------------------------------------- callsign lookups (optional, internet)
     async def lookup_call(self, call: str) -> dict | None:
@@ -700,7 +881,7 @@ class Station:
         for call, s in self.sessions.items():
             if s.mode == "chat":
                 s.mode = "menu"
-                self._agw_data(s.port, s.own, call, f"*** {who} stepped away. Leave a message: MSG <text>", kind="unprompted")
+                self._say(s.port, s.own, call, f"*** {who} stepped away. Leave a message: MSG <text>", kind="unprompted")
                 self.bus.publish("chat", call=call, text="(chat ended: operator away)", dir="sys")
 
     # ---------------------------------------------------------------- beacons (quiet by default)

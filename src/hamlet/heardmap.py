@@ -163,6 +163,17 @@ class HeardMap:
         for t in touched:
             self._save(t)
 
+    def observe_direct(self, ch: str, band: str, call: str, kind: str, text: str = "") -> None:
+        """A station we worked directly over a connected-mode modem (VARA...): heard direct, no path."""
+        if not call:
+            return
+        s = self._get(call)
+        self._heard(s, ch, band, True, None)
+        s["kinds"].add(kind)
+        if text:
+            s["comment"] = text[:80]
+        self._save(s)
+
     def observe_js8(self, ch: str, call: str, grid: str = "", snr: int | None = None, text: str = "") -> None:
         """A JS8 station decoded by JS8Call (spot, heartbeat or directed message): always heard direct."""
         if not call or call.startswith("@"):

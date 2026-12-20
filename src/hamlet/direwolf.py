@@ -23,7 +23,7 @@ def direwolf_conf(cfg: Config) -> str:
     ]
     if cfg.listen_only:
         out += ["# LISTEN ONLY (M1): no PTT lines, so Direwolf cannot key any radio.", ""]
-    for ch in sorted((c for c in cfg.channels if c.kind != "js8"), key=lambda c: c.port):
+    for ch in sorted((c for c in cfg.channels if c.uses_direwolf), key=lambda c: c.port):
         if ch.port % 2:
             raise ConfigError(f"channel {ch.key}: with one sound card per radio, Direwolf channels are even "
                               f"(0, 2, 4...); port {ch.port} is not")

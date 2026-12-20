@@ -134,6 +134,8 @@ class FakeDirewolf:
         elif k == "X":
             self.registered.add((f.port, f.call_from.upper()))
             self._send(w, AgwFrame("X", f.port, f.call_from, data=b"\x01"))
+        elif k == "x":  # unregister: Direwolf stops accepting connects for that call
+            self.registered.discard((f.port, f.call_from.upper()))
         elif k == "m":
             self.monitoring = not self.monitoring
         elif k == "Y":

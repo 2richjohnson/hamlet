@@ -46,12 +46,31 @@ def test_block_and_direwolf_use_shared_devices():
     cfg = parse_config(CFG)
     blk = asound_block(cfg, chans=lambda c: 2 if c == "CODEC" else 1)
     assert 'pcm.hamlet_net105_snoop' in blk and 'slave { pcm "hw:CODEC,0" rate 48000 channels 2' in blk
-    assert 'playback.pcm "plughw:CODEC,0"' in blk and 'pcm "hw:AllInOneCable,0"' in blk
+    assert 'playback.pcm "plug:hamlet_card_CODEC_out"' in blk and 'pcm "hw:AllInOneCable,0"' in blk
     dw = direwolf_conf(cfg)
     assert "ADEVICE0 hamlet_aprs" in dw and "ADEVICE1 hamlet_net105" in dw and dw.count("ARATE 48000") == 2
     assert monitor_device(cfg, cfg.channel("net105")) == "plug:hamlet_net105_snoop"
     unmanaged = parse_config(CFG.replace('manage = "systemd-user"', 'manage = ""'))
     assert "ADEVICE1 plughw:CODEC,0" in direwolf_conf(unmanaged) and monitor_device(unmanaged, unmanaged.channel("net105")) is None
+
+
+def test_two_programs_on_one_card_share_one_dsnoop_and_one_dmix():
+    """Direwolf and XARA on the FT-991A's card: one capture share and one playback mixer for the card,
+    so both can listen and either can transmit (Direwolf keeps its output open)."""
+    cfg = parse_config(CFG + '''
+[[channel]]
+key = "vara"
+kind = "vara"
+port = 12
+freq = "14.105 USB"
+audio = "plughw:CARD=CODEC,DEV=0"
+''')
+    blk = asound_block(cfg, chans=lambda c: 2)
+    assert blk.count('pcm "hw:CODEC,0"') == 2  # one dsnoop + one dmix for the card, not one per channel
+    assert "type dmix" in blk and "pcm.hamlet_card_CODEC_in" in blk and "pcm.hamlet_card_CODEC_out" in blk
+    for key in ("net105", "vara"):
+        assert f"pcm.hamlet_{key} {{" in blk and f"pcm.hamlet_{key}_snoop {{" in blk
+    assert len({ln for ln in blk.splitlines() if "ipc_key" in ln}) == 4  # aprs in/out, CODEC in/out
 
 
 def test_merge_keeps_user_content_and_replaces_old_block():

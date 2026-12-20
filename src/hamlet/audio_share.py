@@ -1,8 +1,9 @@
 """Share each radio's sound card so Direwolf and the console's waterfall can listen at the same time.
 
 ALSA's dsnoop lets several programs capture from one card. HAMLET writes a marked block in ~/.asoundrc:
-    pcm.hamlet_<key>_snoop   shared capture from the card (what the waterfall reads)
-    pcm.hamlet_<key>         Direwolf's device: shared capture + the card's normal playback (TX audio)
+    pcm.hamlet_card_<card>_in/_out  one dsnoop (shared capture) and one dmix (shared playback) per card
+    pcm.hamlet_<key>_snoop          a channel's capture (what the waterfall reads)
+    pcm.hamlet_<key>                a channel's device for its modem: shared capture + shared playback
 Anything else in ~/.asoundrc is left alone.
 """
 from __future__ import annotations
@@ -56,30 +57,59 @@ def monitor_device(cfg: Config, ch) -> str | None:
     return f"plug:hamlet_{ch.key}_snoop"
 
 
-def asound_block(cfg: Config, chans=capture_channels) -> str:
-    out = [BEGIN]
+def playback_channels(card: str, root: Path = Path("/proc/asound")) -> int:
+    try:
+        text = (root / card / "stream0").read_text()
+        play = text[text.index("Playback"):text.index("Capture") if "Capture" in text else None]
+        m = re.search(r"Channels:\s*(\d+)", play)
+        return int(m[1]) if m else 2
+    except (OSError, ValueError):
+        return 2
+
+
+def asound_block(cfg: Config, chans=capture_channels, pchans=playback_channels) -> str:
+    """Per sound card: one dsnoop (shared capture) and one dmix (shared playback). Per channel: its own
+    names on top, so Direwolf, XARA, JF8Call and the waterfall can all use one radio's card."""
+    out, cards = [BEGIN], {}
     for ch in cfg.channels:
         c = card_of(ch.audio)
-        if ch.kind == "js8" or c is None:
-            continue
-        card, dev = c
-        key = 4100 + zlib.crc32(ch.key.encode()) % 50000  # stable ipc key per channel
+        if ch.kind != "js8" and c is not None:
+            cards.setdefault(c, []).append(ch)
+    for (card, dev), chs in cards.items():
+        base = f"hamlet_card_{re.sub(r'[^A-Za-z0-9]', '_', card)}" + (f"_{dev}" if dev else "")
+        key = 4100 + zlib.crc32(f"{card},{dev}".encode()) % 50000  # stable ipc keys per card
+        names = ", ".join(c.name for c in chs)
         out += [
-            f"pcm.hamlet_{ch.key}_snoop {{",
-            f"  type dsnoop",
-            f"  hint {{ show on description \"HAMLET shared input: {ch.name}\" }}",
+            f"pcm.{base}_in {{",
+            "  type dsnoop",
             f"  ipc_key {key}",
-            f"  ipc_perm 0660",
+            "  ipc_perm 0660",
             f"  slave {{ pcm \"hw:{card},{dev}\" rate {RATE} channels {chans(card)} format S16_LE"
             f" period_size 1024 buffer_size 8192 }}",
             "}",
-            f"pcm.hamlet_{ch.key} {{",
-            "  type asym",
-            f"  hint {{ show on description \"HAMLET: {ch.name}\" }}",
-            f"  capture.pcm \"plug:hamlet_{ch.key}_snoop\"",
-            f"  playback.pcm \"plughw:{card},{dev}\"",
+            f"pcm.{base}_out {{",
+            "  type dmix",
+            f"  ipc_key {key + 1}",
+            "  ipc_perm 0660",
+            f"  slave {{ pcm \"hw:{card},{dev}\" rate {RATE} channels {pchans(card)} format S16_LE"
+            f" period_size 1024 buffer_size 8192 }}",
             "}",
         ]
+        for ch in chs:
+            out += [
+                f"pcm.hamlet_{ch.key}_snoop {{",
+                "  type plug",
+                f"  slave.pcm \"{base}_in\"",
+                f"  hint {{ show on description \"HAMLET shared input: {ch.name}\" }}",
+                "}",
+                f"pcm.hamlet_{ch.key} {{",
+                "  type asym",
+                f"  hint {{ show on description \"HAMLET: {ch.name}\" }}",
+                f"  capture.pcm \"plug:{base}_in\"",
+                f"  playback.pcm \"plug:{base}_out\"",
+                "}",
+            ]
+        _ = names
     out.append(END)
     return "\n".join(out) + "\n"
 

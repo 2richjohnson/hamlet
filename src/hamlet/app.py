@@ -66,5 +66,15 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
         r = cfg.rig
         rig = Rig(r.get("host", "127.0.0.1"), int(r.get("port", 4532)), float(r.get("max_watts", 100)),
                   r.get("name", "Radio"), r.get("channel", ""), bus, presets=r.get("presets"))
-        station.guard.actual_mhz = lambda ch: rig.actual_mhz() if ch.key == rig.channel else None
+        from .audio_share import card_of
+
+        def on_rig(ch, cfg=cfg) -> bool:  # the rig's channel, or another channel on the same radio (sound card)
+            if ch.key == rig.channel:
+                return True
+            try:
+                rc = cfg.channel(rig.channel)
+            except KeyError:
+                return False
+            return bool(ch.audio and rc.audio and (card_of(ch.audio) or ch.audio) == (card_of(rc.audio) or rc.audio))
+        station.guard.actual_mhz = lambda ch: rig.actual_mhz() if on_rig(ch) else None
     return Hamlet(cfg, data_dir, store, engine, bus, station, heard, rig)

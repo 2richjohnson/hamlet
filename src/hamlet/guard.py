@@ -33,9 +33,21 @@ def in_auto_segment(f: float) -> bool:
 
 
 def _bandwidth(ch) -> int:
+    if ch.kind == "vara":
+        return ch.bw
     if ch.kind in KIND_BW:
         return KIND_BW[ch.kind]
     return 500 if getattr(ch, "modem", 1200) == 300 else 3000
+
+
+def span(ch, dial: float) -> tuple[float, float]:
+    """Frequencies the signal occupies (MHz). Wide sound-card modes sit around 1500 Hz audio, above the dial
+    on USB and below it on LSB; narrow ones are treated as the dial frequency."""
+    bw = _bandwidth(ch)
+    if ch.kind != "vara":
+        return dial, dial
+    lo, hi = (1500 - bw / 2) / 1e6, (1500 + bw / 2) / 1e6
+    return (dial - hi, dial - lo) if "LSB" in (ch.freq or "").upper() else (dial + lo, dial + hi)
 
 
 def plain_text(payload: bytes) -> bool:
@@ -102,24 +114,36 @@ class Guard:
             return True, "assumed VHF/UHF (no frequency set)"
         if f > HF_MAX_MHZ:
             return True, "VHF/UHF: automatic control allowed"
-        if in_auto_segment(f):
-            return True, f"{f:g} MHz inside §97.221(b) auto-control segment"
+        lo, hi = span(ch, f)
+        if in_auto_segment(lo) and in_auto_segment(hi) and any(a <= lo and hi <= b for a, b in AUTO_SEGMENTS):
+            return True, (f"{f:g} MHz inside §97.221(b) auto-control segment" if lo == hi else
+                          f"{lo:.4f}-{hi:.4f} MHz inside a §97.221(b) auto-control segment")
         if kind == "reply" and _bandwidth(ch) <= MAX_AUTO_BW_HZ:
             return True, f"{f:g} MHz: reply to interrogation, ≤500 Hz (§97.221(c))"
-        return False, f"{f:g} MHz is outside the §97.221(b) segments: unattended stations may only reply (§97.221(c))"
+        where = f"{f:g} MHz" if lo == hi else f"{lo:.4f}-{hi:.4f} MHz ({_bandwidth(ch)} Hz wide)"
+        return False, (f"{where} is outside the §97.221(b) segments: unattended stations may only reply, "
+                       "≤500 Hz wide (§97.221(c))")
+
+    def evaluate(self, ch, kind: str, payload: bytes | None = None) -> Decision:
+        """The decision check() would make, without touching attendance or the audit log."""
+        state = self.state()
+        ok, rule = self._decide(ch, kind, payload, state)
+        return Decision(ok, rule, state)
+
+    def _decide(self, ch, kind, payload, state) -> tuple[bool, str]:
+        if self.listen_only:
+            return False, "listen-only station ([station] listen_only = true)"
+        if getattr(ch, "receive_only", False):
+            return False, f"receive-only channel ({ch.key}: receive_only = true)"
+        if payload is not None and not plain_text(payload):
+            return False, "not plain text (§97.113(a)(4))"
+        return self._rule(ch, kind, state)
 
     def check(self, ch, kind: str, payload: bytes | None = None) -> Decision:
         if kind == "sysop":
             self.activity()
         state = self.state()
-        if self.listen_only:
-            ok, rule = False, "listen-only station ([station] listen_only = true)"
-        elif getattr(ch, "receive_only", False):
-            ok, rule = False, f"receive-only channel ({ch.key}: receive_only = true)"
-        elif payload is not None and not plain_text(payload):
-            ok, rule = False, "not plain text (§97.113(a)(4))"
-        else:
-            ok, rule = self._rule(ch, kind, state)
+        ok, rule = self._decide(ch, kind, payload, state)
         entry = {"ts": self.now(), "channel": ch.key, "kind": kind, "state": state,
                  "result": "sent" if ok else "refused", "rule": rule}
         if not ok or kind != "reply":
