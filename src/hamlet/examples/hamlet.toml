@@ -58,13 +58,13 @@ beacon_every = 15        # only if stations on this channel already beacon
 audio = "plughw:2,0"
 ptt = "/dev/ttyACM1 DTR -RTS"
 
-# [[channel]]            # HF packet, e.g. Network 105 (14.105 LSB, 300 bd)
+# [[channel]]            # HF packet, 300 bd: Network 105 (14.105), Net 40 (7.104), Net 30 (10.144), all LSB
 # key = "net105"
 # name = "Net 105 14.105"
 # kind = "packet"
 # port = 4
 # call = "N0CALL-7"
-# freq = "14.105 LSB"
+# freq = "14.105 LSB, 7.104 LSB, 10.144 LSB"
 # modem = 300
 # beacon = "Network 105: N0CALL-7/N GRID  HAMLET: C N0CALL-7"
 # beacon_every = 20
@@ -76,6 +76,6 @@ ptt = "/dev/ttyACM1 DTR -RTS"
 # name = "JS8 14.078"
 # kind = "js8"
 # call = "N0CALL"
-# freq = "14.078"
+# freq = "7.078 USB, 14.078 USB"
 # host = "127.0.0.1"
 # api_port = 2442

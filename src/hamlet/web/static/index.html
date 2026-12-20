@@ -1729,7 +1729,7 @@ function radAddForm() {
   kind.onchange = () => {
     const k = kind.value;
     const base = (($("#st-call") && $("#st-call").value.trim()) || RAD.station.call || "N0CALL").toUpperCase();
-    $("#ad-freq").value = {aprs: "144.390", vhf: "145.010", hf: "14.105 LSB", vara: "7.105 USB, 14.105 USB", fldigi: "7.070 USB, 14.070 USB"}[k];
+    $("#ad-freq").value = {aprs: "144.390", vhf: "145.010", hf: "14.105 LSB, 7.104 LSB, 10.144 LSB", vara: "7.105 USB, 14.105 USB", fldigi: "7.070 USB, 14.070 USB"}[k];
     $("#ad-call").value = base.replace(/-\d+$/, "") + (k === "aprs" ? "-10" : k === "vara" || k === "fldigi" ? "" : "-7");
     $("#ad-bwwrap").style.display = k === "vara" ? "" : "none";
     $("#ad-kbwrap").style.display = k === "fldigi" ? "" : "none";

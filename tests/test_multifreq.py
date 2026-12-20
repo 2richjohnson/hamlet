@@ -49,3 +49,20 @@ def test_net_label_knows_the_sideband():
     assert net_label(14.105, "PKTUSB").startswith("VarAC 20m")
     assert net_label(14.105).startswith("Net 105")
     assert net_label(7.078, "PKTUSB").startswith("JS8 40m")
+
+
+
+def test_every_rig_preset_lands_on_the_default_channel_for_its_mode():
+    """A preset with no channel at its frequency+sideband gives the 'No channel is set up' warning (Net 40 did)."""
+    import re
+    from pathlib import Path
+    from hamlet.config import Channel
+    from hamlet.rig import PRESETS
+    html = (Path(__file__).parent.parent / "src/hamlet/web/static/index.html").read_text()
+    defaults = dict(re.findall(r'(\w+): "([^"]+)"', re.search(r'\$\("#ad-freq"\)\.value = \{([^}]*)\}', html).group(1)))
+    ex = (Path(__file__).parent.parent / "src/hamlet/examples/hamlet.toml").read_text()
+    defaults["js8"] = re.search(r'kind = "js8"[\s\S]*?freq = "([^"]+)"', ex).group(1)  # JS8 comes from the example config
+    chans = [Channel(key=k, name=k, kind="packet", port=0, call="N0CALL", freq=f) for k, f in defaults.items()]
+    for label, hz, mode in PRESETS:
+        mhz, side = hz / 1e6, "LSB" if "LSB" in mode else "USB"
+        assert any((n := c.freq_near(mhz)) and abs(n[0] - mhz) < 0.002 and n[1] in (side, "") for c in chans), label
