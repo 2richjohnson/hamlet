@@ -1014,7 +1014,7 @@ function opDraw() {
   // macros: they fill the box, you press Send
   const call = c.call, grid = (S.station && S.station.grid || "").slice(0, 6), name = S.station && S.station.sysop ? S.station.sysop.split(" ")[0] : "";
   const M = js8 ? [["CQ", "", `CQ CQ ${grid.slice(0, 4)}`], ["SNR?", null, "SNR?"], ["Name/QTH", null, `${name ? "NAME " + name.toUpperCase() + " " : ""}QTH ${grid.slice(0, 4)}`], ["HAMLET", "", `HAMLET MICROSITE ON THE AIR. TO VISIT SEND ${me.split("-")[0]} MENU`], ["73", null, "73 TNX"]]
-    : [["CQ", "", `CQ CQ CQ de ${call} ${call} ${call} pse K`], ["Reply", null, "TNX FOR THE CALL, UR RST 599 599"], ["Name/QTH", null, `${name ? "Name " + name + ", " : ""}QTH ${grid}`], ["HAMLET", "", `HAMLET microsite on the air. To visit, send: ${call} DE <your call> MENU K`], ["73", null, "73 TNX QSO SK"]];
+    : [["CQ", "", `CQ CQ CQ de ${call} ${call} ${call} pse K`], ["Reply", null, "TNX FOR THE CALL, UR RST 599 599"], ["Name/QTH", null, `${name ? "Name " + name + ", " : ""}QTH ${grid}`], ["HAMLET", "", `HAMLET microsite on the air. To visit, send: ${call} DE YOURCALL MENU K`], ["73", null, "73 TNX QSO SK"]];
   $("#opmacros").innerHTML = '<span class="muted">Fill in:</span> ' + M.map((m, i) => `<button class="btn" data-m="${i}">${m[0]}</button>`).join(" ");
   $("#opmacros").querySelectorAll("button").forEach(b => b.onclick = () => { const m = M[+b.dataset.m]; if (m[1] !== null) $("#opto").value = m[1]; $("#optext").value = m[2]; $("#optext").focus(); });
   $("#ophelp").innerHTML = js8 ? "Sent by JF8Call at the next JS8 slot. Blank To = @ALLCALL. Typing here counts as being at the console."
