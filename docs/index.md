@@ -11,7 +11,7 @@ full hypertext on fast data, numbered menus on PSK31/JS8, 67-char cards on APRS,
     See [Integration, not replacement](integration.md).
 
 !!! info "Status"
-    **Released 0.2.0** (PyPI and a Windows installer). The design notes continue here. Nothing is decided until it lands in [Decisions](#decisions).
+    **Released 0.3.0** (PyPI and a Windows installer). The design notes continue here. Nothing is decided until it lands in [Decisions](#decisions).
 
 ## Pages
 
