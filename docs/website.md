@@ -18,3 +18,10 @@ The trail on the left shows where you are, and every screen has its own link (`#
 [**Open mockup 2 full screen →**](mockup/simple/index.html){ target=_blank }
 
 <iframe src="../mockup/simple/index.html" title="HAMLET website mockup 2" style="width:100%;height:860px;border:1px solid var(--md-default-fg-color--lightest);border-radius:12px"></iframe>
+
+## Logo options
+
+Six radio-flavoured marks, shown large, at night, beside the wordmark and at favicon size. Each one has a *Try it in the mockup* button.
+Mockup 2 takes `?logo=bars|mast|signal-h|dial|handheld|morse`.
+
+[**Open the logo options →**](mockup/logos/index.html){ target=_blank }

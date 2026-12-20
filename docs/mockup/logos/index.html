@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET logo options</title>
+<style>
+  :root{--paper:#f5f0e6;--paper-2:#ece5d7;--ink:#1c1a17;--muted:#655e53;--rule:#d8cfbf;--accent:#b8401a;--night:#121418;--lcd:#ffb547;
+        --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+        --mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:Charter,"Bitstream Charter",Cambria,Georgia,serif;font-size:17px;line-height:1.5}
+  .wrap{max-width:1160px;margin:0 auto;padding:36px 24px 60px}
+  .eyebrow{font-family:var(--mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  h1{font-family:var(--serif);font-weight:600;font-size:44px;margin:8px 0 8px}
+  .lede{color:#3a352f;max-width:44em;margin:0 0 30px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  @media (max-width:980px){.grid{grid-template-columns:1fr 1fr}}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+  .opt{border:1.5px solid var(--ink);border-radius:10px;overflow:hidden;background:#fbf8f2;display:flex;flex-direction:column}
+  .stage{display:grid;grid-template-columns:1fr 1fr}
+  .stage>div{display:grid;place-items:center;padding:26px 0}
+  .stage .big{width:120px;height:120px}
+  .stage .dark{background:var(--night)}
+  .lock{display:flex;align-items:center;gap:10px;padding:14px 18px;border-top:1px solid var(--rule)}
+  .lock .m{width:36px;height:36px}
+  .lock b{font-family:var(--serif);font-size:24px;letter-spacing:.08em}
+  .sizes{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .sizes span{display:block}
+  .tab{display:flex;align-items:center;gap:6px;background:#dcd3c2;border-radius:6px 6px 0 0;padding:4px 8px;font-family:system-ui,sans-serif;font-size:11px;color:#333}
+  .about{padding:14px 18px 18px;border-top:1px solid var(--rule);flex:1;display:flex;flex-direction:column}
+  .about h2{font-family:var(--serif);font-size:22px;margin:0 0 4px}
+  .about h2 small{font-family:var(--mono);font-size:12px;color:var(--accent);margin-right:6px}
+  .about p{margin:0 0 14px;color:#3a352f;font-size:15.5px}
+  .about a{margin-top:auto;align-self:start;font-family:var(--mono);font-size:13.5px;color:var(--ink);border:1.5px solid var(--ink);border-radius:6px;padding:9px 14px;text-decoration:none}
+  .about a:hover{border-color:var(--accent);color:var(--accent)}
+  .note{font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:28px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Design options · draft</div>
+  <h1>A more radio-ey HAMLET mark</h1>
+  <p class="lede">Six directions. Each one is shown large on paper and at night, next to the wordmark, and at real favicon sizes (32 and 16 px)
+    in a browser tab, which is where most marks fail. Press <i>Try it in the mockup</i> to see one in the site header.</p>
+  <div class="grid" id="grid"></div>
+  <p class="note">Any of these can be redrawn by hand once a direction is picked. Colours are the mockup's ink and rust, with amber at night.</p>
+</div>
+<script src="logos.js"></script>
+<script>
+  var day = {ink:"#1c1a17", acc:"#b8401a", bg:"#fbf8f2"}, night = {ink:"#e9e4da", acc:"#ffb547", bg:"#121418"}, tab = {ink:"#1c1a17", acc:"#b8401a", bg:"#dcd3c2"};
+  document.getElementById("grid").innerHTML = HAMLET_LOGOS.map(function(l, i){
+    return "<article class='opt'><div class='stage'><div><span class='big'>"+l.draw(day)+"</span></div><div class='dark'><span class='big'>"+l.draw(night)+"</span></div></div>"
+      + "<div class='lock'><span class='m'>"+l.draw(day)+"</span><b>HAMLET</b><span class='sizes'>"
+      + "<span style='width:32px;height:32px'>"+l.draw(day)+"</span>"
+      + "<span class='tab'><span style='width:16px;height:16px;display:block'>"+l.draw(tab)+"</span>HAMLET</span></span></div>"
+      + "<div class='about'><h2><small>"+String.fromCharCode(65+i)+"</small>"+l.name+"</h2><p>"+l.idea+"</p>"
+      + "<a href='../simple/index.html?logo="+l.id+"'>Try it in the mockup →</a></div></article>";
+  }).join("");
+</script>
+</body>
+</html>

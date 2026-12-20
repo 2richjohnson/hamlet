@@ -103,6 +103,15 @@
   .qsl dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:14px 0 0;font-family:var(--mono);font-size:13.5px}
   .qsl dt{color:var(--muted)} .qsl dd{margin:0}
 
+  /* illustrations */
+  .art{max-width:640px;margin:22px 0 4px}
+  .art svg{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 22px 44px -30px rgba(28,26,23,.6)}
+  .art .ping{transform-box:fill-box;transform-origin:center;animation:ping 2.6s ease-out infinite}
+  .art .p2{animation-delay:1.3s}
+  @keyframes ping{0%{transform:scale(.4);opacity:.95}100%{transform:scale(2.2);opacity:0}}
+  .art .flow{animation:flow 1.4s linear infinite}
+  @keyframes flow{to{stroke-dashoffset:-24}}
+  @media (prefers-reduced-motion:reduce){.art .ping,.art .flow{animation:none}}
   @media (prefers-reduced-motion:reduce){.screen{animation:none}.menu .go{transition:none}}
 </style>
 </head>
@@ -112,13 +121,7 @@
 <div class="shell">
   <aside class="id">
     <button class="brand" data-go="home" aria-label="HAMLET home">
-      <svg width="38" height="30" viewBox="0 0 38 30" aria-hidden="true">
-        <path d="M2 28V16l7-6 7 6v12z" fill="none" stroke="#1c1a17" stroke-width="2"/>
-        <path d="M14 28V12l8-7 8 7v16z" fill="#b8401a" stroke="#1c1a17" stroke-width="2"/>
-        <path d="M28 28V18l5-4 5 4v10" fill="none" stroke="#1c1a17" stroke-width="2"/>
-        <path d="M22 5V0" stroke="#1c1a17" stroke-width="2"/><circle cx="22" cy="1" r="1.6" fill="#1c1a17"/>
-        <path d="M0 29h38" stroke="#1c1a17" stroke-width="2"/>
-      </svg>
+      <span id="mark" style="width:40px;height:40px;display:block"></span>
       <span>HAMLET</span>
     </button>
     <p class="tag">Every station is a hamlet.</p>
@@ -130,6 +133,8 @@
   <main id="screen" class="screen" aria-live="polite"></main>
 </div>
 
+<script src="../logos/logos.js"></script>
+<script src="art.js"></script>
 <script>
 (function(){
   var REL = "https://github.com/2richjohnson/hamlet/releases/latest";
@@ -238,6 +243,8 @@
     if(!S[k]) k = "home";
     cur = k; var s = S[k];
     var h = "<div class='eyebrow'>"+s.eyebrow+"</div><h1>"+s.h+"</h1><div class='body'>"+s.b+"</div>";
+    var A = window.HAMLET_ART && HAMLET_ART[k];
+    if(A) h += "<figure class='art' style='margin-left:0;margin-right:0'>" + A() + "</figure>";
     if(s.demo){
       h += "<div class='seg' role='group' aria-label='Mode'>" + Object.keys(DEMO).map(function(m,i){
         return "<button data-demo='"+m+"' aria-pressed='"+(i===0)+"'>"+m+"</button>"; }).join("") + "</div>"
@@ -257,7 +264,7 @@
     }).join(" / ");
     document.title = (k==="home" ? "" : s.t+" · ") + "HAMLET";
     var want = k==="home" ? "" : k;
-    if(location.hash.slice(1) !== want) history.pushState(null, "", want ? "#"+want : location.pathname);
+    if(location.hash.slice(1) !== want) history.pushState(null, "", want ? "#"+want : location.pathname + location.search);
     window.scrollTo(0, 0);
   }
 
@@ -278,6 +285,8 @@
     else if(/^[1-9]$/.test(e.key) && s.m && s.m[+e.key-1]){ render(s.m[+e.key-1][0]); }
   });
   window.addEventListener("popstate", function(){ render(location.hash.slice(1) || "home"); });
+  var logo = (location.search.match(/logo=([\w-]+)/) || [])[1] || "bars";
+  document.getElementById("mark").innerHTML = window.hamletLogo ? hamletLogo(logo) : "";
   render(location.hash.slice(1) || "home");
 })();
 </script>
