@@ -253,6 +253,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <div class="row" style="margin-bottom:10px">
     <select id="monchan"><option value="">All channels</option></select>
     <select id="mondir"><option value="">Received &amp; sent</option><option value="rx">Received only</option><option value="tx">Sent only</option></select>
+    <label class="small" title="Only traffic to or from this hamlet's callsigns (any SSID), including APRS messages addressed to it"><input type="checkbox" id="monmine"> this hamlet only</label>
     <label class="small"><input type="checkbox" id="monpause"> pause</label>
     <span class="small muted" id="moncount"></span>
     <button class="btn" id="monclear">Clear</button>
@@ -563,9 +564,18 @@ function fillPorts() {
 
 // --- monitor & activity
 const ACT = {guard:"⛔ Guard", attend:"Control", notified:"Notice acked", aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", qrv:"QRV"};
-function monShown(d) {  // a line is shown when it matches the channel filter and the RX/TX choice
+function monShown(d) {  // a line is shown when it matches the channel filter, the RX/TX choice and "this hamlet only"
   const f = $("#monchan").value, dir = $("#mondir").value;
-  return (!f || d.dataset.ch === f) && (!dir || d.className === dir);
+  return (!f || d.dataset.ch === f) && (!dir || d.className === dir) && (!$("#monmine").checked || d.dataset.mine === "1");
+}
+// Traffic that involves this hamlet: anything it sent, or anything from/to one of its calls (any SSID, so the
+// sysop's handheld counts), or an APRS message addressed to it.
+function monMine(e) {
+  if (e.dir === "tx") return true;
+  const base = c => String(c || "").toUpperCase().replace(/\*$/, "").split("-")[0];
+  const mine = new Set((S && S.channels || []).map(c => base(c.call)).filter(Boolean));
+  const m = /^:([A-Z0-9-]{3,9}) *:/i.exec(e.info || "");
+  return [e.src, e.dst, m && m[1]].some(c => c && mine.has(base(c)));
 }
 function monFilter() {
   let n = 0;
@@ -575,6 +585,7 @@ function monFilter() {
 function addMonitor(e) {
   if ($("#monpause").checked) return;
   const d = document.createElement("div"); d.className = e.dir; d.dataset.ch = e.channel;
+  d.dataset.mine = monMine(e) ? "1" : "";
   d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}: ${e.info}`;
   d.style.display = monShown(d) ? "" : "none";  // kept even when hidden, so changing the filter shows it
   const m = $("#monitor"); m.prepend(d); while (m.children.length > 800) m.lastChild.remove();
@@ -592,6 +603,8 @@ function addActivity(e) {
 $("#monclear").onclick = () => { $("#monitor").innerHTML = ""; monFilter(); };
 $("#monchan").onchange = monFilter;
 $("#mondir").onchange = monFilter;
+$("#monmine").checked = localStorage.getItem("monmine") === "1";
+$("#monmine").onchange = () => { localStorage.setItem("monmine", $("#monmine").checked ? "1" : ""); monFilter(); };
 
 // --- messages
 $("#msend").onclick = async () => {
