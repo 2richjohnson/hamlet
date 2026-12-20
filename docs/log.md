@@ -109,3 +109,9 @@ Newest first.
 
 ## 2026-12-20 Operate window (idea)
 - Rich: a reduced chat window per mode (JS8, PSK31...) to send calls and chat. Drafted [Operate](operate.md): one layout for every mode (heard list, conversation, send box and macros, STOP TX). Threads are per callsign across modes. Build order: JS8 and PSK31 first, then move the Terminal tab in.
+
+## 2026-12-20 Coexisting with the user's own fldigi / JS8Call
+- **Problem:** HAMLET's fldigi used fldigi's default control port (7362), the same as a desktop fldigi, so HAMLET could end up driving the user's copy.
+- **Fix:** HAMLET now spots any fldigi that isn't its own (it recognises its own by its settings folder), and any JS8Call window while the JS8 channel uses JF8Call. A JS8Call channel set to use JS8Call is fine and isn't flagged.
+- **Dashboard banner:** [Close it and let HAMLET take over] [Leave it]. Closing is gentle (SIGTERM or taskkill without /F, so the program can save its settings) and targets one process id, re-checked first. Force close is offered only if it won't go. HAMLET then restarts its own copy.
+- **Tested on the Pi:** a throwaway fldigi was spotted, closed from the dashboard, and HAMLET's PSK31 channel came back up.
