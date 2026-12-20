@@ -21,6 +21,10 @@ The trail on the left shows where you are, and every screen has its own link (`#
 any mode out, linking *(coming)*, the Part 97 gate, integration, try it). It has play/pause, scene dots and arrow keys, and is linked
 from mockup 2's home screen. [**Open the demo →**](mockup/demo/index.html){ target=_blank }
 
+**Workflows (proposed, not built):** five diagrams for the "last hop" and catch-up ideas: the escalation ladder ending in
+Winlink, a minute-by-minute Winlink handoff through Pat, one radio taking turns, Pause / Back / catch-up, and a message's
+life (ID, TTL, one keeper). [**Open the workflows →**](mockup/workflows/index.html){ target=_blank }
+
 <iframe src="../mockup/simple/index.html" title="HAMLET website mockup 2" style="width:100%;height:860px;border:1px solid var(--md-default-fg-color--lightest);border-radius:12px"></iframe>
 
 ## Logo options

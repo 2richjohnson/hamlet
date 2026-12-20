@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET workflows: last hop, Winlink, catch-up</title>
+<style>
+  :root{
+    --paper:#f5f0e6; --paper-2:#ece5d7; --ink:#1c1a17; --muted:#655e53; --rule:#d8cfbf;
+    --accent:#b8401a; --accent-ink:#8f2f10; --lcd:#ffb547; --night:#121418;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --text:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif;
+    --mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--text);font-size:18px;line-height:1.55}
+  .draft{background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:12px;text-align:center;padding:6px 12px}
+  .draft b{color:var(--lcd)} .draft a{color:var(--paper)}
+  .shell{max-width:1320px;margin:0 auto;padding:34px 26px 70px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:44px}
+  @media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr);gap:18px;padding:20px 14px 50px}}
+  aside{position:sticky;top:26px;align-self:start}
+  @media (max-width:900px){aside{position:static}}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand b{font-family:var(--serif);font-size:26px;letter-spacing:.08em}
+  .brand span.mk{width:36px;height:36px}
+  aside p{font-family:var(--serif);font-style:italic;color:#2f2b26;margin:14px 0 18px}
+  aside ol{list-style:none;padding:0;margin:0;border-top:2px solid var(--ink)}
+  aside li{border-bottom:1px solid var(--rule)}
+  aside a{white-space:normal;display:grid;grid-template-columns:28px 1fr;padding:10px 4px;text-decoration:none;color:var(--ink);font-family:var(--serif);font-size:17px;line-height:1.25}
+  aside a i{font-style:normal;font-family:var(--mono);font-size:13px;color:var(--accent);padding-top:2px}
+  aside a:hover{background:var(--paper-2)}
+  @media (max-width:900px){aside ol{display:flex;flex-wrap:wrap;gap:6px;border:0} aside li{border:0} aside a{border:1px solid var(--rule);border-radius:6px;padding:4px 10px;display:block;font-size:14px} aside a i{display:none}}
+  section{margin:0 0 64px;scroll-margin-top:20px}
+  .eyebrow{font-family:var(--mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  .eyebrow .prop{border:1.5px dashed var(--accent);border-radius:4px;padding:1px 7px;margin-left:8px}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(34px,4.4vw,52px);line-height:1.05;margin:8px 0 12px;text-wrap:balance}
+  h2{font-family:var(--serif);font-weight:600;font-size:clamp(27px,3.2vw,38px);line-height:1.1;margin:6px 0 10px;text-wrap:balance}
+  .lede{max-width:44em;color:#2f2b26;margin:0 0 18px;text-wrap:pretty}
+  figure{margin:0}
+  figure svg{display:block;width:100%;height:auto;border-radius:14px;box-shadow:0 26px 50px -34px rgba(28,26,23,.75)}
+  .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px 28px;margin-top:16px;max-width:60em}
+  .notes p{margin:0;font-size:16px;color:#2f2b26}
+  .notes b{font-family:var(--serif)}
+  .mono{font-family:var(--mono);font-size:.9em}
+  /* motion */
+  .ap{opacity:0;animation:ap .7s ease-out forwards} @keyframes ap{to{opacity:1}}
+  .flow{stroke-dasharray:9 11;animation:flow 1s linear infinite} @keyframes flow{to{stroke-dashoffset:-20}}
+  .ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s ease-out infinite}
+  @keyframes ring{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.2);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.ap{opacity:1;animation:none}.flow,.ring{animation:none}}
+</style>
+</head>
+<body>
+<div class="draft">DESIGN MOCKUP · <b>proposed workflows</b> · nothing on this page is built yet · <a href="../simple/">mockup 2</a> · <a href="../demo/">demo</a></div>
+<div class="shell">
+  <aside>
+    <div class="brand"><span class="mk" id="mk"></span><b>HAMLET</b></div>
+    <p>Last hop, Winlink and catching up. Workflows for discussion.</p>
+    <ol>
+      <li><a href="#lasthop"><i>1</i>The last hop</a></li>
+      <li><a href="#handoff"><i>2</i>A Winlink handoff, minute by minute</a></li>
+      <li><a href="#turns"><i>3</i>One radio, taking turns</a></li>
+      <li><a href="#catchup"><i>4</i>Pause, back, catch up</a></li>
+      <li><a href="#life"><i>5</i>A message's life</a></li>
+    </ol>
+  </aside>
+  <main>
+    <div class="eyebrow">Workflows<span class="prop">PROPOSED</span></div>
+    <h1>Getting the message to the ham, wherever he is.</h1>
+    <p class="lede">A hamlet often watches one HF radio while its operator is somewhere else. These are the paths a message could take to reach him, from a push on his phone to a Winlink gateway that has been sitting idle, and how a part-time hamlet catches up when it comes back on the air.</p>
+
+    <section id="lasthop"><div class="eyebrow">1 · The last hop</div><h2>Try the quick ways first. Winlink catches the rest.</h2>
+      <p class="lede">A message for the sysop climbs a short ladder. Each step is tried only if the one before didn't get through. The last step needs no internet at the station, only RF to the nearest Winlink gateway.</p>
+      <figure id="f1"></figure>
+      <div class="notes"><p><b>Live first.</b> If he was heard on APRS lately, the message goes straight to his handheld, as today.</p>
+        <p><b>Phone push</b> (ntfy, APRS-IS or a webhook) when the Pi has internet. It takes seconds.</p>
+        <p><b>Winlink</b> after a wait with no read or ack, or right away when there's no internet. Pat, the open-source Winlink client, does the Winlink part.</p></div>
+    </section>
+
+    <section id="handoff"><div class="eyebrow">2 · Winlink handoff</div><h2>From a JS8 caller to Rich's phone, minute by minute.</h2>
+      <p class="lede">K4ABC leaves a message on JS8 at 1902Z. Rich is out, and the station's internet is down. Two hours later HAMLET hands the message to Winlink, which delivers it to his email.</p>
+      <figure id="f2"></figure>
+      <div class="notes"><p><b>HAMLET never speaks Winlink itself.</b> It drops the message in Pat's outbox and asks Pat to connect, the same way it drives JF8Call, XARA and fldigi.</p>
+        <p><b>Marked "handed to Winlink"</b>, so no neighbour hamlet delivers it a second time.</p>
+        <p><b>Low volume by design:</b> one escalation per message, a digest when several pile up, personal traffic only.</p></div>
+    </section>
+
+    <section id="turns"><div class="eyebrow">3 · One radio, taking turns</div><h2>Pat borrows the modem, then gives it back.</h2>
+      <p class="lede">With one radio, a Winlink connection means HAMLET stops listening for VARA callers for a minute or two. The compliance guard decides whether the connection may go out unattended: VHF yes, HF only inside the automatic-control segments.</p>
+      <figure id="f3"></figure>
+    </section>
+
+    <section id="catchup"><div class="eyebrow">4 · Pause, back, catch up</div><h2>Ragchew for a while. Nothing gets lost.</h2>
+      <p class="lede"><b>Pause</b> replaces shutting HAMLET down. It goes quiet on HF, but it keeps its queues and keeps sending phone alerts. <b>Back</b> offers a catch-up HELLO. Neighbours answer with the mail they hold for you, and your hamlet pulls it in.</p>
+      <figure id="f4"></figure>
+      <div class="notes"><p><b>"Mail for" in the HELLO</b> is the packet BBS's old <span class="mono">Mail for: W4ERJ</span> beacon, in HAMLET's line.</p>
+        <p><b>Pull, don't flood.</b> Mail moves only to the hamlet that asked for it, over VARA or packet, which suit bulk transfer.</p></div>
+    </section>
+
+    <section id="life"><div class="eyebrow">5 · A message's life</div><h2>An ID, a lifetime, and one keeper at a time.</h2>
+      <p class="lede">Every message carries a small header, so it's delivered once, can't loop, and doesn't sit forever. Exactly one hamlet "holds" a message at a time, and handing it on is acknowledged.</p>
+      <figure id="f5"></figure>
+    </section>
+  </main>
+</div>
+
+<script src="../logos/logos.js"></script>
+<script>
+(function () {
+  var REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var C = {bg:"#121418", panel:"#1b1f25", line:"#3b424c", edge:"#4a525d", text:"#e9e4da", dim:"#8d96a1",
+           lcd:"#ffb547", ok:"#7ccf8a", warn:"#ffb547", bad:"#e0643a",
+           aprs:"#f2a93b", pkt:"#45c4b0", js8:"#e8d44d", vara:"#6cb6ff", fld:"#9be89b", wl:"#d98cb3", net:"#a0c4ff"};
+  var MONO = "ui-monospace,'JetBrains Mono','DejaVu Sans Mono',monospace";
+  var SERIF = "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif";
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+  function ap(d){ return REDUCED ? "" : ` class="ap" style="animation-delay:${d}s"`; }
+  function T(x, y, s, o){ o = o || {};
+    return `<text x="${x}" y="${y}" font-family="${o.serif ? SERIF : MONO}" font-size="${o.size || 16}" fill="${o.fill || C.text}" text-anchor="${o.anchor || "start"}" font-weight="${o.weight || 400}"${o.italic ? ' font-style="italic"' : ""}>${esc(s)}</text>`; }
+  function TL(x, y, arr, o){ o = o || {}; var st = o.step || (o.size || 16) * 1.35; return arr.map(function (s, i){ return T(x, y + i * st, s, o); }).join(""); }
+  function box(x, y, w, h, col, fill, dash, r){ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r == null ? 12 : r}" fill="${fill || C.panel}" stroke="${col || C.edge}" stroke-width="2"${dash ? ' stroke-dasharray="7 6"' : ""}/>`; }
+  function logo(x, y, s){ return window.hamletLogo ? hamletLogo("radios", {ink: C.text, acc: C.lcd, bg: C.panel}).replace("<svg ", `<svg x="${x}" y="${y}" width="${s}" height="${s}" `) : ""; }
+  function wrap(w, h, body, label){ return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(label)}"><rect width="${w}" height="${h}" fill="${C.bg}"/>${body}</svg>`; }
+  function dot(d, col, begin, dur, r, rep){
+    if (REDUCED) return "";
+    var rp = rep ? ` repeatCount="indefinite"` : "";
+    return `<circle r="${r || 8}" fill="${col}"><animateMotion path="${d}" begin="${begin}s" dur="${dur}s"${rp} fill="freeze"/>`
+      + (rep ? "" : `<set attributeName="opacity" to="0" begin="${begin + dur}s"/>`) + `</circle>`;
+  }
+  function arrowHead(x, y, dir, col){ var s = 9; return dir > 0 ? `<path d="M${x - s} ${y - s * .7} L${x} ${y} L${x - s} ${y + s * .7} Z" fill="${col}"/>` : `<path d="M${x + s} ${y - s * .7} L${x} ${y} L${x + s} ${y + s * .7} Z" fill="${col}"/>`; }
+  function pill(x, y, s, col, anchor, dark){ var w = s.length * 9.4 + 24, x0 = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
+    return `<rect x="${x0}" y="${y - 19}" width="${w}" height="28" rx="14" fill="${col}"/>${T(x0 + w / 2, y, s, {size: 14.5, fill: dark === false ? C.text : "#121418", anchor: "middle", weight: 700})}`; }
+  function node(x, y, w, h, col, title, sub, opts){ opts = opts || {};
+    return box(x, y, w, h, col, opts.fill || "#0d0f12", opts.dash) + T(x + w / 2, y + (sub ? h / 2 - 4 : h / 2 + 6), title, {size: opts.size || 18, anchor: "middle", weight: 700, fill: col})
+      + (sub ? TL(x + w / 2, y + h / 2 + 20, [].concat(sub), {size: 13.5, anchor: "middle", fill: C.dim, step: 18}) : ""); }
+  function diamond(cx, cy, w, h, txt){
+    return `<path d="M${cx} ${cy - h / 2} L${cx + w / 2} ${cy} L${cx} ${cy + h / 2} L${cx - w / 2} ${cy} Z" fill="#191510" stroke="${C.lcd}" stroke-width="2"/>`
+      + TL(cx, cy - (txt.length - 1) * 9 + 5, txt, {size: 14, anchor: "middle", step: 18}); }
+  function HT(x, y, col, scr){ return `<g transform="translate(${x} ${y})"><rect x="22" y="-30" width="6" height="34" rx="3" fill="${C.edge}"/>${box(0, 0, 54, 104, col, C.panel, false, 10)}<rect x="7" y="10" width="40" height="26" rx="3" fill="#2a1c08"/>${T(27, 28, scr, {size: 10, fill: C.lcd, anchor: "middle"})}${[0, 1, 2].map(function (r){ return [0, 1, 2].map(function (c){ return `<rect x="${9 + c * 13}" y="${48 + r * 15}" width="9" height="9" rx="2" fill="${C.line}"/>`; }).join(""); }).join("")}</g>`; }
+  function PHONE(x, y, col, lines){ return `<g transform="translate(${x} ${y})">${box(0, 0, 120, 210, col, "#0d0f12", false, 18)}<rect x="10" y="22" width="100" height="160" rx="6" fill="#16202b"/>${TL(18, 46, lines, {size: 11, step: 16})}<rect x="44" y="192" width="32" height="5" rx="2.5" fill="${C.edge}"/></g>`; }
+  function TOWER(x, y, col){ return `<g transform="translate(${x} ${y})"><path d="M0 70 L14 0 L28 70 M4 50 L24 50 M7 34 L21 34 M10 18 L18 18" stroke="${col}" stroke-width="2.5" fill="none"/>`
+      + (REDUCED ? "" : `<circle cx="14" cy="0" r="10" fill="none" stroke="${col}" stroke-width="2" class="ring"/>`) + `</g>`; }
+
+  // ---------------------------------------------------------------- 1. last hop ladder
+  (function (){
+    var W = 1240, H = 640, s = "";
+    // source
+    s += `<g${ap(.1)}>` + node(30, 250, 210, 120, C.js8, "K4ABC on JS8", ["MSG W4ERJ ANTENNA IS", "UP, CALL ME ON 40"]) + `</g>`;
+    s += `<g${ap(.4)}>` + box(300, 238, 190, 144, C.lcd, "#191510") + logo(320, 254, 46) + T(445, 280, "HAMLET", {size: 22, anchor: "middle", serif: 1, weight: 700}) + T(395, 330, "message for", {size: 14, anchor: "middle", fill: C.dim}) + T(395, 352, "the sysop (W4ERJ)", {size: 14, anchor: "middle", fill: C.dim}) + `</g>`;
+    s += `<path d="M240 310 L300 310" stroke="${C.js8}" stroke-width="3"/>` + arrowHead(298, 310, 1, C.js8);
+    // decisions
+    s += `<g${ap(.8)}>` + diamond(600, 310, 190, 110, ["Heard on APRS", "in the last", "30 min?"]) + `</g>`;
+    s += `<path d="M490 310 L505 310" stroke="${C.lcd}" stroke-width="3"/>`;
+    s += `<g${ap(1.2)}>` + `<path d="M600 255 L600 150 L700 150" stroke="${C.aprs}" stroke-width="3" fill="none"/>` + arrowHead(700, 150, 1, C.aprs) + T(612, 200, "yes", {size: 14, fill: C.aprs})
+      + node(705, 95, 250, 110, C.aprs, "1 · Live on air", ["APRS message to W4ERJ-9,", "the handheld in his pocket"]) + HT(1000, 100, C.aprs, "MSG!") + `</g>`;
+    s += `<g${ap(1.6)}>` + `<path d="M695 310 L760 310" stroke="${C.lcd}" stroke-width="3"/>` + T(714, 300, "no", {size: 14, fill: C.dim}) + diamond(850, 310, 170, 100, ["Internet", "at the Pi?"]) + `</g>`;
+    s += `<g${ap(2)}>` + `<path d="M935 310 L990 310" stroke="${C.net}" stroke-width="3"/>` + arrowHead(992, 310, 1, C.net) + T(948, 300, "yes", {size: 14, fill: C.net})
+      + node(995, 255, 215, 110, C.net, "2 · Phone push", ["ntfy · APRS-IS · webhook", "seconds"]) + `</g>`;
+    s += `<g${ap(2.4)}>` + `<path d="M850 360 L850 430" stroke="${C.lcd}" stroke-width="3"/>` + T(862, 400, "no", {size: 14, fill: C.dim})
+      + `<path d="M1102 365 L1102 405 L935 405" stroke="${C.net}" stroke-width="2" stroke-dasharray="6 6" fill="none"/>` + T(1100, 395, "not read?", {size: 13, fill: C.dim, anchor: "end"})
+      + node(745, 430, 210, 92, C.lcd, "Wait 2 hours", ["for a read or an ack"]) + `</g>`;
+    s += `<g${ap(2.9)}>` + `<path d="M955 476 L1000 476" stroke="${C.wl}" stroke-width="3"/>` + arrowHead(1000, 476, 1, C.wl)
+      + node(1002, 420, 215, 112, C.wl, "3 · Winlink", ["Pat sends it via the", "nearest RMS gateway"]) + `</g>`;
+    s += `<g${ap(3.4)}>` + TOWER(1050, 556, C.wl) + T(1092, 596, "RMS gateway", {size: 13, fill: C.dim}) + T(1092, 614, "W4XYZ-10", {size: 13, fill: C.wl}) + `</g>`;
+    s += `<g${ap(.1)}>${T(30, 56, "The last hop", {size: 30, serif: 1, weight: 700})}${T(30, 84, "a message for the sysop climbs until something gets through", {size: 15, fill: C.dim})}</g>`;
+    s += `<g${ap(3.6)}>${T(30, 600, "Each step happens only if the one before didn't get through. Step 3 needs no internet at the station.", {size: 14, fill: C.dim})}</g>`;
+    // the travelling message: JS8 -> hamlet -> no -> no -> wait -> Winlink -> tower
+    s += dot("M240 310 L395 310 L600 310 L850 310 L850 476 L1000 476 L1064 476 L1064 556", C.wl, 3.8, 5, 9, true);
+    s += dot("M240 310 L395 310 L600 310 L600 150 L705 150", C.aprs, 1.4, 2.2, 7, true);
+    document.getElementById("f1").innerHTML = wrap(W, H, s, "Escalation ladder: live APRS delivery, phone push, then Winlink after two hours unread");
+  })();
+
+  // ---------------------------------------------------------------- 2. Winlink handoff swimlane
+  (function (){
+    var lanes = [["K4ABC", "JS8 · 40 m", C.js8], ["W4ERJ hamlet", "the Pi", C.lcd], ["Pat", "Winlink client · Pi", C.wl], ["RMS gateway", "W4XYZ-10 · 2 m packet", C.pkt], ["Winlink", "the internet side", C.net], ["Rich's phone", "email", C.vara]];
+    var W = 1260, top = 120, lw = W / lanes.length, X = function (i){ return lw * i + lw / 2; };
+    var ev = [
+      ["1902Z", 0, 1, "MSG W4ERJ ANTENNA IS UP, CALL ME", C.js8, 0],
+      ["1902Z", 1, 1, "stored · push failed: no internet", C.warn, 1],
+      ["2102Z", 1, 1, "2 h, not read → escalate", C.lcd, 2],
+      ["2102Z", 1, 2, "drop in Pat's outbox, ask it to connect", C.lcd, 3],
+      ["2103Z", 2, 3, "connect W4XYZ-10 (2 m packet)", C.pkt, 4],
+      ["2104Z", 2, 3, "send 1 message · disconnect", C.pkt, 5],
+      ["2104Z", 3, 4, "into the Winlink system", C.net, 6],
+      ["2105Z", 4, 5, "to: W4ERJ + rich@… (email)", C.vara, 7],
+      ["2105Z", 5, 5, "phone buzzes: new mail", C.ok, 8, "end"]];
+    var H = top + 70 + ev.length * 64 + 40, s = "";
+    lanes.forEach(function (l, i){
+      s += `<g${ap(i * .12)}>` + box(X(i) - 92, 26, 184, 64, l[2], "#0d0f12") + T(X(i), 54, l[0], {size: 18, anchor: "middle", weight: 700, fill: l[2]}) + T(X(i), 76, l[1], {size: 12, anchor: "middle", fill: C.dim})
+        + `<path d="M${X(i)} 96 L${X(i)} ${H - 30}" stroke="${C.line}" stroke-width="2" stroke-dasharray="3 7"/></g>`;
+    });
+    ev.forEach(function (e, k){
+      var y = top + 40 + k * 64, d = .9 + k * .75, x1 = X(e[1]), x2 = X(e[2]);
+      s += `<g${ap(d)}>` + T(18, y + 5, e[0], {size: 14, fill: C.dim});
+      if (e[1] === e[2]) {
+        s += `<circle cx="${x1}" cy="${y}" r="7" fill="${e[4]}"/>` + (e[6] === "end" ? T(x1 - 16, y + 5, e[3], {size: 15, fill: e[4], anchor: "end"}) : T(x1 + 16, y + 5, e[3], {size: 15, fill: e[4]}));
+      } else {
+        var dir = x2 > x1 ? 1 : -1;
+        s += `<path d="M${x1} ${y} L${x2 - dir * 10} ${y}" stroke="${e[4]}" stroke-width="3"/>` + arrowHead(x2, y, dir, e[4]) + T((x1 + x2) / 2, y - 11, e[3], {size: 15, anchor: "middle"});
+        s += dot(`M${x1} ${y} L${x2} ${y}`, e[4], d, .9, 6);
+      }
+      s += `</g>`;
+    });
+    var yE = top + 40 + 3 * 64;
+    s += `<g${ap(4)}>` + pill(X(2) + 30, yE + 5, "marked: handed to Winlink", C.wl) + `</g>`;
+    document.getElementById("f2").innerHTML = wrap(W, H, s, "Swimlane: a JS8 message stored, escalated after two hours, sent through Pat and a 2 m gateway into Winlink and on to email");
+  })();
+
+  // ---------------------------------------------------------------- 3. one radio, taking turns
+  (function (){
+    var W = 1240, H = 480, x0 = 230, x1 = 1200, t0 = 0, t1 = 10, X = function (m){ return x0 + (x1 - x0) * (m - t0) / (t1 - t0); };
+    var s = `<g${ap(.1)}>${T(30, 50, "One radio, taking turns", {size: 28, serif: 1, weight: 700})}${T(30, 78, "2100Z to 2110Z on the FT-991A, which also covers 2 m", {size: 14.5, fill: C.dim})}</g>`;
+    for (var m = 0; m <= 10; m++) { s += `<path d="M${X(m)} 110 L${X(m)} 350" stroke="${C.line}" stroke-width="1" opacity=".6"/>` + T(X(m), 104, "21" + String(m).padStart(2, "0") + "Z", {size: 12, anchor: "middle", fill: C.dim}); }
+    var rows = [
+      ["VARA HF listening", C.vara, [[0, 2.8, "listening for callers"], [6.6, 10, "listening again"]]],
+      ["Pat → gateway", C.wl, [[3.1, 6.2, "2 m packet: connect, send, bye"]]],
+      ["Guard check", C.lcd, [[2.8, 3.1, ""]]],
+      ["CW ID", C.dim, [[6.2, 6.6, "ID"]]]];
+    rows.forEach(function (r, i){
+      var y = 130 + i * 56;
+      s += `<g${ap(.3 + i * .25)}>` + T(30, y + 27, r[0], {size: 16, weight: 700, fill: r[1]});
+      r[2].forEach(function (b){ s += `<rect x="${X(b[0])}" y="${y + 6}" width="${X(b[1]) - X(b[0])}" height="34" rx="7" fill="${r[1]}" opacity="${r[0] === "CW ID" ? .45 : .82}"/>` + T(X(b[0]) + 12, y + 28, b[2], {size: 13.5, fill: "#121418", weight: 700}); });
+      s += `</g>`;
+    });
+    s += `<g${ap(1.6)}>` + pill(X(2.95), 380, "2 m: automatic control OK → go", C.ok, "middle") + `</g>`;
+    s += `<g${ap(2.2)}>` + box(30, 404, 1180, 58, C.edge, "#0d0f12", true, 8) + TL(48, 428, ["On HF the same check says go only if the gateway sits inside a §97.221(b) segment, or you're at the console.", "Otherwise the message waits for a VHF gateway, or for you."], {size: 14, fill: C.dim, step: 20}) + `</g>`;
+    if (!REDUCED) s += `<path d="M${X(0)} 116 L${X(0)} 344" stroke="${C.text}" stroke-width="2"><animateTransform attributeName="transform" type="translate" from="0 0" to="${X(10) - X(0)} 0" dur="10s" repeatCount="indefinite"/></path>`;
+    document.getElementById("f3").innerHTML = wrap(W, H, s, "Timeline: VARA listening pauses while Pat connects to a 2 m gateway, after a guard check, then a CW ID and listening resumes");
+  })();
+
+  // ---------------------------------------------------------------- 4. pause / back / catch-up
+  (function (){
+    var W = 1240, H = 600, s = `<g${ap(.1)}>${T(30, 50, "Pause, back, catch up", {size: 28, serif: 1, weight: 700})}${T(30, 78, "Rich ragchews on 40 m for two hours. Meanwhile K4QRS's hamlet is holding two messages for him.", {size: 14.5, fill: C.dim})}</g>`;
+    var y = 170;
+    s += `<path d="M60 ${y} L1180 ${y}" stroke="${C.line}" stroke-width="4"/>`;
+    var steps = [
+      [110, "HAMLET on", "answering callers", C.ok],
+      [330, "Pause", "radio is Rich's", C.warn],
+      [600, "Back", "prompt: catch-up HELLO", C.ok],
+      [860, "HELLO?", "on Net 105 · 14.105", C.pkt],
+      [1100, "Mail in", "2 messages", C.lcd]];
+    steps.forEach(function (p, i){
+      s += `<g${ap(.4 + i * .5)}><circle cx="${p[0]}" cy="${y}" r="15" fill="${C.bg}" stroke="${p[3]}" stroke-width="4"/>` + T(p[0], y - 32, p[1], {size: 19, anchor: "middle", weight: 700, fill: p[3]}) + T(p[0], y + 44, p[2], {size: 13.5, anchor: "middle", fill: C.dim}) + `</g>`;
+    });
+    s += `<g${ap(1)}>` + `<rect x="345" y="${y - 7}" width="240" height="14" rx="7" fill="${C.warn}" opacity=".35"/>` + box(260, 240, 400, 104, C.warn, "#241a0c", true) + TL(282, 270, ["While paused:", "· HF stays quiet, queues are kept", "· phone alerts still go out"], {size: 14.5, step: 22}) + `</g>`;
+    // neighbour and exchange
+    s += `<g${ap(2.6)}>` + box(760, 380, 210, 96, C.pkt, "#0d0f12") + logo(774, 394, 36) + T(890, 420, "K4QRS", {size: 22, anchor: "middle", serif: 1, weight: 700}) + T(890, 446, "hamlet · EM84", {size: 13, anchor: "middle", fill: C.dim}) + `</g>`;
+    s += `<g${ap(3)}>` + box(990, 400, 230, 112, C.lcd, "#191510") + TL(1008, 430, ["HAMLET HELLO DE K4QRS", "EM84 M=PKT,VARA", "H=W4ERJ Q=W4ERJ:2"], {size: 13.5, step: 22}) + T(1105, 502, "\"I hold 2 for you\"", {size: 12.5, anchor: "middle", fill: C.lcd, italic: 1}) + `</g>`;
+    s += `<g${ap(3.6)}><path d="M860 ${y + 60} C 860 300 860 330 865 380" stroke="${C.pkt}" stroke-width="2.5" fill="none" class="flow"/>`
+      + `<path d="M970 410 C 1010 330 1100 330 1100 ${y + 60}" stroke="${C.lcd}" stroke-width="2.5" fill="none" class="flow"/>`
+      + pill(865, 560, "pull over VARA / packet connect", C.lcd, "middle") + `</g>`;
+    s += dot(`M970 410 C 1010 330 1100 330 1100 ${y + 18}`, C.lcd, 4.2, 1.6, 8, true);
+    s += `<g${ap(4)}>` + box(30, 400, 700, 120, C.edge, "#0d0f12", true) + TL(50, 432, ["Going the other way, mail Rich's hamlet holds for K4QRS's users is", "pushed while the link is up. Each message moves once, from one keeper", "to the next (see 5), and expired mail is dropped, with the sender told."], {size: 14.5, step: 24, fill: C.dim}) + `</g>`;
+    document.getElementById("f4").innerHTML = wrap(W, H, s, "Timeline: pause while ragchewing, back, a catch-up HELLO on Net 105, a neighbour answers that it holds two messages, which are pulled in");
+  })();
+
+  // ---------------------------------------------------------------- 5. message life
+  (function (){
+    var W = 1240, H = 560, s = `<g${ap(.1)}>${T(30, 50, "A message's life", {size: 28, serif: 1, weight: 700})}</g>`;
+    s += `<g${ap(.3)}>` + box(30, 84, 300, 160, C.lcd, "#191510") + T(50, 114, "header", {size: 13, fill: C.lcd, weight: 700})
+      + TL(50, 144, ["ID    W4ERJ-0042", "from  K4ABC (JS8)", "to    N4XYZ", "TTL   7 days", "hops  4 left"], {size: 15, step: 21}) + `</g>`;
+    function st(cx, y, w, col, title, sub, d){ return `<g${ap(d)}>` + box(cx - w / 2, y, w, 80, col, "#0d0f12") + T(cx, y + 34, title, {size: 19, anchor: "middle", weight: 700, fill: col}) + T(cx, y + 59, sub, {size: 12.5, anchor: "middle", fill: C.dim}) + `</g>`; }
+    function edge(d, col, delay, lbl, dash){ return `<g${ap(delay)}><path d="${d}" stroke="${col}" stroke-width="2.5" fill="none" ${dash ? 'stroke-dasharray="5 6"' : 'class="flow"'}/>${lbl ? T(lbl[0], lbl[1], lbl[2], {size: 12.5, fill: C.dim, anchor: lbl[3] || "start"}) : ""}</g>`; }
+    var y1 = 120, y2 = 380;
+    s += st(480, y1, 190, C.text, "Created", "ID + TTL set", .5);
+    s += st(720, y1, 190, C.lcd, "Held", "keeper: W4ERJ", .8);
+    s += st(1000, y1, 290, C.pkt, "Advertised", "\"Mail for N4XYZ\" in HELLO", 1.1);
+    s += edge(`M575 160 L625 160`, C.lcd, .7);
+    s += edge(`M815 160 L855 160`, C.pkt, 1);
+    s += st(300, y2, 240, C.bad, "Expired", "sender told: not delivered", 2.4);
+    s += st(565, y2, 250, C.wl, "Handed to Winlink", "Winlink delivers it", 2.1);
+    s += st(840, y2, 250, C.pkt, "Handed on", "keeper → K4QRS · hops 3", 1.8);
+    s += st(1110, y2, 200, C.ok, "Delivered", "N4XYZ acked", 1.5);
+    s += edge(`M690 200 L690 270 L300 270 L300 ${y2}`, C.bad, 2.3, [312, 262, "TTL runs out"], true);
+    s += edge(`M740 200 L740 310 L565 310 L565 ${y2}`, C.wl, 2, [577, 302, "unread too long"]);
+    s += edge(`M960 200 L960 310 L840 310 L840 ${y2}`, C.pkt, 1.7, [950, 256, "his home hamlet pulls it", "end"]);
+    s += edge(`M1040 200 L1040 290 L1110 290 L1110 ${y2}`, C.ok, 1.4, [1052, 250, "recipient visits"]);
+    s += edge(`M965 420 L995 420 L1010 420`, C.ok, 2.6, [987, 446, "then", "middle"]);
+    s += `<g${ap(3)}>` + T(30, 516, "Same ID twice? Delivered once. Hops at 0? Not passed on. One keeper at a time, and every hand-off is acknowledged.", {size: 14.5, fill: C.dim}) + `</g>`;
+    document.getElementById("f5").innerHTML = wrap(W, H, s, "State diagram: a message is created, held, advertised, then delivered, handed on, handed to Winlink, or expires");
+  })();
+
+  document.getElementById("mk").innerHTML = window.hamletLogo ? hamletLogo("radios") : "";
+})();
+</script>
+</body>
+</html>
