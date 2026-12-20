@@ -330,7 +330,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
         <label id="oprawlbl" title="Raw shows everything fldigi prints, including noise. Clean shows only lines with a callsign in them."><input type="checkbox" id="opraw"> raw text</label></div>
       <div id="opconv"></div>
       <div class="row" style="margin-top:8px">
-        <input type="text" id="opto" placeholder="To (blank = CQ / @ALLCALL)" style="max-width:190px;text-transform:uppercase">
+        <input type="text" id="opto" placeholder="To: blank = all" style="max-width:170px;text-transform:uppercase">
         <input type="text" id="optext" placeholder="Type and press Enter" style="flex:1;min-width:200px">
         <button class="btn pri" id="opsend">Send</button>
       </div>
@@ -991,7 +991,7 @@ function opDraw() {
   $("#oprawlbl").style.display = js8 ? "none" : "";
   $("#opconvtitle").textContent = js8 ? "JS8 traffic" : `${c.name}: what fldigi hears`;
   const now = Date.now() / 1000;
-  const heard = Object.values(OP.heard).filter(h => h.ch === c.key && now - h.ts < 3 * 3600).sort((a, b) => b.ts - a.ts).slice(0, 40);
+  const heard = Object.values(OP.heard).filter(h => h.ch === c.key && now - h.ts < 3 * 3600 && CALLRX.test(h.call)).sort((a, b) => b.ts - a.ts).slice(0, 40);
   const to = $("#opto").value.toUpperCase();
   $("#opheard").innerHTML = `<div data-call="" class="${to ? "" : "sel"}"><b>${js8 ? "@ALLCALL" : "CQ (everyone)"}</b></div>`
     + heard.map(h => `<div data-call="${esc(h.call)}" class="${to === h.call ? "sel" : ""}"><b class="mono">${esc(h.call)}</b><span class="muted">${h.grid ? esc(h.grid.slice(0, 4)) : ""}${h.snr != null ? " " + h.snr + " dB" : ""} · ${ago(h.ts).replace(" ago", "")}</span></div>`).join("")
