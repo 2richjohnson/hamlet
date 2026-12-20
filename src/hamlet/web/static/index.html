@@ -462,8 +462,11 @@ function renderChans() {
   if ($("#chans").querySelector("details[open]")) return;  // don't wipe a beacon being edited
   $("#chans").innerHTML = S.channels.map(c => {
     const vs = c.kind === "vara" ? ((S.status.vara || {})[c.key] || {}) : null;
+    const ks = c.kind === "keyboard" ? ((S.status.keyboard || {})[c.key] || {}) : null;
     const bk = vs ? (vs.remote ? `<b class="ok">connected with ${esc(vs.remote)}</b>${vs.ptt ? " · <b class='warnc'>TX</b>" : ""}`
                     : vs.listening ? `<b class="ok">answering VARA calls</b>` : `<span class="warnc">not answering</span>: ${esc(vs.why || "")}`)
+             : ks ? (ks.up ? `<b class="ok">fldigi up</b> · ${esc(ks.modem)}${ks.tx ? " · <b class='warnc'>TX</b>" : ""} · answers <span class="mono">${esc(c.call)} DE &lt;call&gt; … K</span>`
+                       : `<span class="warnc">fldigi not connected</span>${ks.error ? ": " + esc(ks.error) : ""}`)
              : c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
     const btext = c.kind === "aprs" ? c.status : c.beacon;
@@ -488,7 +491,7 @@ function renderChans() {
           <button class="btn" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('Announcement queued on ${esc(c.name)}'))">Send now</button></div>
         <div class="small muted" style="margin-top:4px">Sent to @ALLCALL when you press Send now (the JS8 frequencies are outside the automatic-control segments, so announcements need you here). Keep it short: JS8 sends about 1 character a second. Callers send <span class="mono">${esc(c.call)} MENU</span> to get your menu.</div>
       </details>` : ""}
-      ${c.kind !== "js8" && c.kind !== "vara" ? `<details style="margin-top:8px"><summary class="small">Edit beacon</summary>
+      ${c.kind !== "js8" && c.kind !== "vara" && c.kind !== "keyboard" ? `<details style="margin-top:8px"><summary class="small">Edit beacon</summary>
         <textarea id="bt-${c.key}" rows="2" style="margin-top:6px" oninput="bcount('${c.key}', ${c.kind === "aprs" ? 62 : 128})">${esc(btext || "")}</textarea>
         <div class="row small"><span id="bc-${c.key}" class="muted"></span><span class="spacer"></span>
           every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.kind === "aprs" ? c.status_every : c.beacon_every}" style="width:70px"> min (0 = off)</div>
@@ -732,7 +735,7 @@ $("#spline").onkeydown = async e => {
 
 // --- heard map
 const TYPES = {
-  hamlet:["#f2a93b","H","HAMLET"], winlink:["#b58cff","W","Winlink RMS"], bbs:["#ff7eb6","B","BBS"], vara:["#ff6b6b","V","VARA station"],
+  hamlet:["#f2a93b","H","HAMLET"], winlink:["#b58cff","W","Winlink RMS"], bbs:["#ff7eb6","B","BBS"], vara:["#ff6b6b","V","VARA station"], keyboard:["#8ce99a","K","Keyboard mode (PSK/Olivia/RTTY)"],
   net105:["#ff9e57","105","Net 105"], js8:["#e8d44d","J8","JS8"], node:["#45c4b0","N","Packet node"], digi:["#6cb6ff","D","Digipeater"],
   igate:["#8fb8de","I","iGate"], wx:["#7ee0ff","WX","Weather"], mobile:["#9be89b","M","Mobile"],
   station:["#d0d7de","S","APRS station"], packet:["#c9b37e","P","Packet user"]};
@@ -1076,7 +1079,12 @@ function radRender() {
     ${fld(`r-${c.key}-freq`, "Frequency (what this channel is for)", c.freq, "", "e.g. 144.390 or 14.105 LSB. The transmit gate uses it to pick the Part 97 rules.")}
     ${c.kind === "vara" ? `<label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="r-${c.key}-bw" style="display:block;margin-top:3px">
       ${[500, 2300, 2750].map(b => `<option value="${b}" ${b === c.bw ? "selected" : ""}>${b} Hz${b === 500 ? " (may answer unattended outside the segments)" : ""}</option>`).join("")}</select></label>` : ""}
-    ${c.kind === "js8" || c.kind === "vara" ? "" : `<label class="small" style="display:block;margin-top:8px">Modem<select id="r-${c.key}-modem" style="display:block;margin-top:3px">
+    ${c.kind === "keyboard" ? `<label class="small" style="display:block;margin-top:8px">Mode<select id="r-${c.key}-preset" style="display:block;margin-top:3px">
+      ${(RAD.keyboard_modes || []).map(m => `<option value="${m.key}" ${m.key === c.preset ? "selected" : ""}>${esc(m.label)} (${m.bw} Hz)</option>`).join("")}</select></label>
+      ${fld(`r-${c.key}-carrier`, "Audio offset (Hz)", c.carrier, 'type="number" min="200" max="2800" step="10"', "Where on the waterfall the mode sits. 1500 is the usual place.")}
+      ${fld(`r-${c.key}-audio`, "Sound card", c.audio, 'list="dl-audio"')}
+      ${fld(`r-${c.key}-ptt`, "Push-to-talk", c.ptt, 'list="dl-serial"', "HAMLET keys the radio for fldigi through rigctld: <span class='mono'>RIG 2 localhost:4532</span>")}` : ""}
+    ${c.kind === "js8" || c.kind === "vara" || c.kind === "keyboard" ? "" : `<label class="small" style="display:block;margin-top:8px">Modem<select id="r-${c.key}-modem" style="display:block;margin-top:3px">
         ${RAD.modems.map(m => `<option value="${m}"${m === c.modem ? " selected" : ""}>${m} baud${m === 300 ? " (HF)" : m === 1200 ? " (VHF/UHF)" : ""}</option>`).join("")}</select></label>
       ${fld(`r-${c.key}-audio`, "Sound card", c.audio, 'list="dl-audio"', "Pick from what's plugged in: " + (RAD.devices.audio.map(a => esc(a.label)).join(", ") || "none found"))}
       ${fld(`r-${c.key}-ptt`, "Push-to-talk (Direwolf PTT)", c.ptt, 'list="dl-serial"', "e.g. <span class='mono'>RIG 2 localhost:4532</span> (via rigctld), <span class='mono'>/dev/serial/by-id/…AIOC… DTR -RTS</span>, or <span class='mono'>CM108</span>")}`}
@@ -1150,7 +1158,10 @@ function radAddForm() {
       <div><label class="small" style="display:block;margin-top:8px">What is it for?<select id="ad-kind" style="display:block;width:100%;margin-top:3px">
           <option value="aprs">APRS (VHF 144.390, 1200 baud)</option><option value="vhf">VHF/UHF packet (1200 baud, e.g. 145.010)</option>
           <option value="hf">HF packet (300 baud, e.g. Net 105 on 14.105)</option>
-          <option value="vara">VARA HF via XARA (Winlink/VarAC-compatible, e.g. 14.105 USB)</option></select></label>
+          <option value="vara">VARA HF via XARA (Winlink/VarAC-compatible, e.g. 14.105 USB)</option>
+          <option value="fldigi">Keyboard modes via fldigi (PSK31, Olivia, RTTY…)</option></select></label>
+        <div id="ad-kbwrap" style="display:none"><label class="small" style="display:block;margin-top:8px">Mode<select id="ad-preset" style="display:block;width:100%;margin-top:3px">
+          ${(RAD.keyboard_modes || []).map(m => `<option value="${m.key}">${esc(m.label)} (${m.bw} Hz)</option>`).join("")}</select></label></div>
         <div id="ad-bwwrap" style="display:none"><label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="ad-bw" style="display:block;width:100%;margin-top:3px">
           <option value="2300">2300 Hz (standard)</option><option value="500">500 Hz (narrow: may answer unattended anywhere in the data segments)</option>
           <option value="2750">2750 Hz (wide)</option></select></label></div>
@@ -1170,17 +1181,19 @@ function radAddForm() {
   kind.onchange = () => {
     const k = kind.value;
     const base = (($("#st-call") && $("#st-call").value.trim()) || RAD.station.call || "N0CALL").toUpperCase();
-    $("#ad-freq").value = {aprs: "144.390", vhf: "145.010", hf: "14.105 LSB", vara: "14.105 USB"}[k];
-    $("#ad-call").value = base.replace(/-\d+$/, "") + (k === "aprs" ? "-10" : k === "vara" ? "" : "-7");
+    $("#ad-freq").value = {aprs: "144.390", vhf: "145.010", hf: "14.105 LSB", vara: "14.105 USB", fldigi: "7.070 USB"}[k];
+    $("#ad-call").value = base.replace(/-\d+$/, "") + (k === "aprs" ? "-10" : k === "vara" || k === "fldigi" ? "" : "-7");
     $("#ad-bwwrap").style.display = k === "vara" ? "" : "none";
+    $("#ad-kbwrap").style.display = k === "fldigi" ? "" : "none";
     $("#ad-pathwrap").style.display = k === "aprs" ? "" : "none";
-    if (k === "hf" || k === "vara") $("#ad-ptt").value = RAD.platform === "win32" ? (RAD.rig && RAD.rig.device ? `${RAD.rig.device} RTS` : "") : "RIG 2 localhost:4532";
+    if (k === "hf" || k === "vara" || k === "fldigi") $("#ad-ptt").value = RAD.platform === "win32" ? (RAD.rig && RAD.rig.device ? `${RAD.rig.device} RTS` : "") : "RIG 2 localhost:4532";
   };
   $("#ad-go").onclick = () => {
     const a = {kind: kind.value, name: $("#ad-name").value.trim() || kind.selectedOptions[0].text.split(" (")[0],
                freq: $("#ad-freq").value.trim(), call: $("#ad-call").value.trim().toUpperCase(),
                audio: $("#ad-audio").value || $("#ad-audio2").value.trim(), ptt: $("#ad-ptt").value,
-               path: $("#ad-path").value.split(",").map(s => s.trim()).filter(Boolean), bw: +$("#ad-bw").value};
+               path: $("#ad-path").value.split(",").map(s => s.trim()).filter(Boolean), bw: +$("#ad-bw").value,
+               preset: $("#ad-preset") ? $("#ad-preset").value : ""};
     if (!a.audio) { toast("Pick the sound card this radio is plugged into"); return; }
     RAD.adds.push(a); radAddForm(); toast("Added. Press Apply to save.");
   };
@@ -1202,7 +1215,8 @@ function radCollect() {
   const chans = RAD.channels.map(c => {
     const o = {key: c.key, name: v(`r-${c.key}-name`), call: v(`r-${c.key}-call`), freq: v(`r-${c.key}-freq`)};
     if (c.kind !== "js8") Object.assign(o, {audio: v(`r-${c.key}-audio`), ptt: v(`r-${c.key}-ptt`)});
-    if (c.kind !== "js8" && c.kind !== "vara") o.modem = +v(`r-${c.key}-modem`);
+    if (c.kind !== "js8" && c.kind !== "vara" && c.kind !== "keyboard") o.modem = +v(`r-${c.key}-modem`);
+    if (c.kind === "keyboard") Object.assign(o, {preset: v(`r-${c.key}-preset`), carrier: +v(`r-${c.key}-carrier`)});
     if (c.kind === "vara") o.bw = +v(`r-${c.key}-bw`);
     if (c.kind === "aprs") o.path = v(`r-${c.key}-path`).split(",").map(s => s.trim()).filter(Boolean);
     return o;

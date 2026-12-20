@@ -28,6 +28,7 @@ Every link carries traffic **through the transmit gate**: no interface can trans
 | Family | What it carries | Standard used | Swap by | Status |
 |---|---|---|---|---|
 | **Frame link** | AX.25 frames (APRS, UI beacons) and connected-mode sessions | **KISS over TCP**, **AGWPE** | `[tnc] host / kiss_port / agw_port` | working (Direwolf) |
+| **Keyboard link** | free-text keyboard modes (PSK, Olivia, RTTY...) | **XML-RPC**, described by a profile | `[[channel]] kind = "keyboard"`, `driver = "fldigi"` | working (fldigi), §3b |
 | **Message link** | directed text messages, heartbeats/spots (JS8-style keyboard modes) | **JSON over TCP lines or WebSocket**, described by a **profile** | `[[channel]] driver = "<profile>"` | working (JS8Call, JF8Call) |
 | **Session link** | ARQ connected streams (VARA HF/FM-style) | VARA TCP host interface (command + data ports) | planned | design |
 | **Radio control** | frequency, mode, PTT, power, meters | **Hamlib `rigctld` network protocol** | `[rig] host / port / model / device` | working |
@@ -146,6 +147,38 @@ in CR; session data goes to `api_port + 1`.
 - **`driver = "xara"`:** HAMLET starts XARA itself (a systemd user unit, or the built-in supervisor). Its command line
   comes from the channel. A listen-only station or a `receive_only` channel starts XARA without `--radio`,
   so it can't key the transmitter at all.
+
+## 3b. Keyboard links (fldigi XML-RPC)
+
+Free-text keyboard modes: PSK31/63, Olivia, RTTY, MFSK16, THOR16. Code: `src/hamlet/keyboard.py`; profile: `profiles/fldigi.toml`.
+
+| | |
+|---|---|
+| **Program** | fldigi, run as `xvfb-run -a fldigi --config-dir <data>/fldigi-<key> --xmlrpc-server-port <api_port>` (systemd user unit `fldigi-<key>.service`, or the built-in supervisor). The user never opens it |
+| **Settings HAMLET writes** | `fldigi_def.xml` in that config dir: `MYCALL`, PortAudio in/out device (the channel's shared ALSA name), no exit/save dialogs, RSID off. Every other key fldigi saved is kept |
+| **On connect** | `modem.get_names` → pick the preset's mode from the profile's spellings → `modem.set_by_name`, `modem.set_carrier`, RSID and TXID off, squelch on. Discard old received text |
+| **Receive** | Poll `rx.get_data` (bytes since the last call) every 0.5 s. The framer finds overs addressed to the channel's call: `W4ERJ DE K1ABC <text> K` (also KN/BK/SK/AR, or 6 s of silence) |
+| **Transmit** | `text.clear_tx`, `text.add_tx("<over>^r")`, HAMLET keys PTT (rigctld), `main.tx`, poll `main.get_trx_state` until `RX`, unkey. A transmission still running after its expected time plus margin is stopped with `main.abort` and unkeyed |
+| **Reply format** | `K1ABC DE W4ERJ` / reply text / `K1ABC DE W4ERJ K`: identified at both ends |
+| **Gate** | The guard (occupied span = dial + carrier ± width/2), plus: the radio on the channel's frequency and sideband. Answer-only; there are no keyboard beacons |
+
+Channel config:
+
+```toml
+[[channel]]
+key = "psk"
+name = "PSK31 40m (fldigi)"
+kind = "keyboard"
+preset = "psk31"          # psk31 | psk63 | olivia-8-250 | olivia-16-500 | rtty45 | mfsk16 | thor16
+freq = "7.070 USB"
+carrier = 1500            # audio offset, Hz
+audio = "plughw:CARD=CODEC,DEV=0"
+ptt = "RIG 2 localhost:4532"
+port = 20                 # HAMLET's channel number
+# driver = "fldigi", api_port = 7362 (defaults)
+```
+
+A different program with an XML-RPC keyboard API is a new profile (`family = "keyboard"`, `transport = "xmlrpc"`), not new code.
 
 ## 4. Radio control (rigctld)
 

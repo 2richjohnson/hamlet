@@ -17,7 +17,7 @@ class ConfigError(ValueError):
     pass
 
 
-KINDS = ("aprs", "packet", "js8", "vara")
+KINDS = ("aprs", "packet", "js8", "vara", "keyboard")
 DIREWOLF_KINDS = ("aprs", "packet")  # channels Direwolf runs (the others have their own modem program)
 
 
@@ -25,7 +25,7 @@ DIREWOLF_KINDS = ("aprs", "packet")  # channels Direwolf runs (the others have t
 class Channel:
     key: str
     name: str
-    kind: str  # "aprs" | "packet" | "js8" | "vara"
+    kind: str  # "aprs" | "packet" | "js8" | "vara" | "keyboard" (fldigi modes)
     port: int
     call: str
     path: list[str] = field(default_factory=list)
@@ -44,6 +44,8 @@ class Channel:
     receive_only: bool = False  # this channel never transmits (and asks its program not to either)
     url: str = ""  # js8: websocket URL override (e.g. ws://127.0.0.1:2102 for JF8Call)
     bw: int = 2300  # vara: HF bandwidth 500 | 2300 | 2750 (Hz)
+    preset: str = ""  # keyboard: which mode (psk31, olivia-8-250, rtty45...: hamlet.keyboard.MODES)
+    carrier: int = 1500  # keyboard: audio offset (Hz) the mode sits at above the dial
 
     @property
     def uses_direwolf(self) -> bool:
@@ -54,7 +56,7 @@ class Channel:
         """aprs | packet | hf: used by the heard map's live windows and layers."""
         if self.kind == "js8":
             return "hf"
-        if self.kind == "vara":
+        if self.kind in ("vara", "keyboard"):
             m = re.search(r"\d+(?:\.\d+)?", self.freq or "")
             return "hf" if not m or float(m.group()) < 30 else "packet"
         return "aprs" if self.kind == "aprs" else ("hf" if self.modem == 300 else "packet")
@@ -68,10 +70,16 @@ class Channel:
             return "JS8"
         if self.kind == "vara":
             return f"VARA HF {self.bw}" if self.band == "hf" else "VARA FM"
+        if self.kind == "keyboard":
+            from .keyboard import MODES
+            return MODES[self.preset].label if self.preset in MODES else "Keyboard"
         return {300: "HF packet 300", 1200: "Packet 1200", 9600: "Packet 9600"}.get(self.modem, f"Packet {self.modem}")
 
     @property
     def tier(self) -> str:
+        if self.kind == "keyboard":
+            from .keyboard import MODES
+            return MODES[self.preset].tier if self.preset in MODES else "aprs"
         return "menu" if self.kind in ("packet", "vara") else "aprs"
 
 
@@ -152,12 +160,23 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      audio=c.get("audio", ""), ptt=c.get("ptt", ""),
                      host=c.get("host", "127.0.0.1"), api_port=int(c.get("api_port", 0)),
                      driver=c.get("driver", "js8call"), url=c.get("url", ""),
-                     receive_only=bool(c.get("receive_only", False)), bw=int(c.get("bw", 2300)))
+                     receive_only=bool(c.get("receive_only", False)), bw=int(c.get("bw", 2300)),
+                     preset=str(c.get("preset", "")).lower(), carrier=int(c.get("carrier", 1500)))
         if ch.kind == "vara":
             if "driver" not in c:
                 ch.driver = "xara"
             if not ch.api_port:
                 ch.api_port = 8300
+        if ch.kind == "keyboard":
+            from .keyboard import MODES
+            if "driver" not in c:
+                ch.driver = "fldigi"
+            if not ch.api_port:
+                ch.api_port = 7362
+            if ch.preset not in MODES:
+                raise ConfigError(f"channel {ch.key}: preset must be one of {', '.join(MODES)}")
+            if not 200 <= ch.carrier <= 2800:
+                raise ConfigError(f"channel {ch.key}: carrier (audio offset) must be 200-2800 Hz")
         if ch.kind not in KINDS:
             raise ConfigError(f"channel {ch.key}: kind must be one of {', '.join(KINDS)}")
         if ch.kind == "vara" and ch.bw not in (500, 2300, 2750):

@@ -1,0 +1,35 @@
+# HAMLET keyboard-link profile: fldigi (W1HKJ) through its XML-RPC API (default port 7362).
+# fldigi needs a display, so HAMLET runs it as `xvfb-run fldigi` and never shows it.
+# Spec: docs/interfaces.md ("keyboard links"). Method list: `fldigi --xmlrpc-list`.
+
+name = "fldigi"
+family = "keyboard"
+transport = "xmlrpc"
+url = "http://127.0.0.1:7362/"
+end_tx = "^r"                  # fldigi goes back to receive when it reaches ^r in the text
+
+[methods]
+rx = "rx.get_data"             # everything received since the last call
+add_tx = "text.add_tx"
+clear_tx = "text.clear_tx"
+tx = "main.tx"
+abort = "main.abort"
+trx_state = "main.get_trx_state"   # "RX" | "TX" | "TUNE"
+modem_names = "modem.get_names"
+set_modem = "modem.set_by_name"
+set_carrier = "modem.set_carrier"
+set_rsid = "main.set_rsid"
+set_txid = "main.set_txid"
+set_squelch = "main.set_squelch"
+version = "fldigi.version"
+
+# Preset -> fldigi's modem name. Several spellings, because they differ between fldigi versions;
+# HAMLET picks whichever this fldigi reports in modem.get_names.
+[modes]
+psk31 = ["BPSK31"]
+psk63 = ["BPSK63"]
+olivia-8-250 = ["OLIVIA-8-250", "OLIVIA-8/250", "OLIVIA 8/250", "OL 8-250"]
+olivia-16-500 = ["OLIVIA-16-500", "OLIVIA-16/500", "OLIVIA 16/500", "OL 16-500"]
+rtty45 = ["RTTY-45", "RTTY"]
+mfsk16 = ["MFSK16"]
+thor16 = ["THOR16"]

@@ -20,7 +20,7 @@ project to HAMLET or builds a compatible station. When enough projects do that, 
 | **The agent guide**: `HAMLET-INTEGRATION.md` | The agent | Short and direct: pick your path, the steps, the rules you must not break, how to test, when to ask your human |
 | **The conformance kit**: `hamlet conform` | Both | Plays the recorded exchanges against the new profile or implementation and prints pass/fail. Runs with no radio |
 | **A reference implementation** | Both | The `hamlet` app: when the spec is unclear, its tests show the intended behaviour |
-| **Discovery** | Agents | `llms.txt` on w4erj.com, plus the guide in the repo root. It could also be published in the SKILL.md format several coding agents already read |
+| **Discovery** | Agents | `llms.txt` on w4erj.com, plus the guide in the repo root. **Also published as a skill** (SKILL.md format) that coding agents load automatically (Rich: yes) |
 
 ## The agent guide (outline)
 

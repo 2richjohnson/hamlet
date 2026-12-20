@@ -73,6 +73,7 @@ class Station:
         self._warned = False
         self.kiss_up = self.agw_up = self.js8_up = False
         self.links: dict[str, MessageLink] = {}  # js8-family channels, one link (program) each
+        self.keyboards: dict = {}  # keyboard channels (fldigi), one KeyboardLink each
         self.vara: dict[str, VaraLink] = {}  # vara channels: the modem's host interface (XARA, VARA...)
         self.vara_state: dict[str, dict] = {}  # per vara channel: listening, why, remote, ptt, sn...
         self.vara_check_s = 5.0
@@ -118,6 +119,9 @@ class Station:
             if c.kind == "js8":
                 self.links[c.key] = self._make_link(c)
                 coros.append(self.links[c.key].run())
+            elif c.kind == "keyboard":
+                self.keyboards[c.key] = self._make_keyboard(c)
+                coros.append(self.keyboards[c.key].run())
             elif c.kind == "vara":
                 self.vara[c.key] = VaraLink(c.host, c.api_port or 8300, c.call, c.bw if c.band == "hf" else 0,
                                             on_event=lambda ev, ch=c: self._on_vara(ch, ev))
@@ -155,6 +159,8 @@ class Station:
                 "sessions": [{"call": c, "channel": s.channel, "mode": s.mode, "since": s.since}
                              for c, s in self.sessions.items()],
                 "terms": list(self.terms), "pages": list(self.pages), "vara": self.vara_state,
+                "keyboard": {k: {"up": l.up, "modem": l.modem, "error": l.error, "tx": l.transmitting}
+                             for k, l in self.keyboards.items()},
                 "outbox": sum(len(q) for q in self.outbox.values())}
 
     # ---------------------------------------------------------------- KISS side
@@ -520,6 +526,76 @@ class Station:
         r = self.engine.handle(ev.frm, ev.text, tier="aprs", channel=ch.key)
         self._js8_send(ch, ev.frm, r.text)
         self._events(r, ev.frm, ch)
+
+    # ---------------------------------------------------------------- keyboard modes (fldigi)
+    def _make_keyboard(self, ch: Channel):
+        from .keyboard import KeyboardLink, load_profile
+        user_dir = [self.cfg.path.parent / "profiles"] if self.cfg.path else []
+        prof = load_profile(ch.driver, user_dir)
+
+        def state(up: bool) -> None:
+            self.bus.publish("link", link="keyboard", up=up, channel=ch.key, program=prof.name)
+
+        def rx(chars: str) -> None:
+            self.bus.publish("keyboard_rx", channel=ch.key, text=chars)
+
+        return KeyboardLink(prof, ch.preset, ch.call, lambda o: self._on_over(ch, o),
+                            url=ch.url or f"http://{ch.host}:{ch.api_port}/", carrier=ch.carrier,
+                            on_state=state, on_rx=rx)
+
+    def _on_over(self, ch: Channel, over) -> None:
+        """A whole over addressed to us on a keyboard mode: `W4ERJ DE K1ABC <text> K`."""
+        frm, text = over.frm, over.text
+        self.bus.publish("monitor", dir="rx", channel=ch.key, src=frm, dst=ch.call, path=[], info=text)
+        if self._mine(frm):
+            return
+        if self.heard is not None:
+            self.heard.observe_direct(ch.key, ch.band, frm, "keyboard", text=f"{ch.mode}: {text}")
+            self.bus.publish("heard", call=frm, channel=ch.key)
+        self.store.saw(frm, ch.key)
+        if not self._rate_ok(frm, time.time()):
+            return
+        r = self.engine.handle(frm, text, tier=ch.tier, channel=ch.key)
+        self._events(r, frm, ch)
+        asyncio.get_running_loop().create_task(self.keyboard_send(ch, frm, r.text))
+
+    def keyboard_ready(self, ch: Channel) -> tuple[bool, str]:
+        """Is the radio where this keyboard channel needs it (frequency and sideband)?"""
+        from .guard import mhz
+        link = self.keyboards.get(ch.key)
+        if not link or not link.up:
+            return False, (link.error if link and link.error else "fldigi isn't running")
+        real, want = self.guard.actual_mhz(ch), mhz(ch.freq)
+        if real is not None and want is not None and abs(real - want) > 0.002:
+            return False, f"radio is on {real:.4f} MHz, not this channel's {want:g} MHz"
+        mode = (self.actual_mode(ch) or "").upper()
+        side = "LSB" if "LSB" in (ch.freq or "").upper() else "USB"
+        if mode and side not in mode:
+            return False, f"radio is in {mode}, this channel needs {side}"
+        return True, f"{ch.mode} on {link.modem}"
+
+    async def keyboard_send(self, ch: Channel, to: str, text: str, kind: str = "reply") -> bool:
+        from .cwid import ptt_for
+        from .keyboard import frame_reply
+        ok, why = self.keyboard_ready(ch)
+        if not ok:
+            self.bus.publish("guard", channel=ch.key, kind=kind, state=self.guard.state(), text=f"not sent: {why}")
+            return False
+        over = frame_reply(to, ch.call, text)
+        if not self._allowed(ch, kind, over.encode("utf-8", "replace")):
+            return False
+        ptt = ptt_for(ch.ptt)
+        if ptt is None:
+            self.bus.publish("error", text=f"{ch.name}: HAMLET can't key this radio for fldigi (set ptt = "
+                                           "\"RIG 2 localhost:4532\" to key through rigctld)")
+            return False
+        try:
+            await self.keyboards[ch.key].send(over, ptt=ptt)
+        except Exception as e:
+            self.bus.publish("error", text=f"{ch.name}: {e}")
+            return False
+        self.bus.publish("monitor", dir="tx", channel=ch.key, src=ch.call, dst=to, path=[], info=over.strip())
+        return True
 
     # ---------------------------------------------------------------- AGW side (connected mode)
     async def _agw_loop(self) -> None:

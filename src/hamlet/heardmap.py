@@ -11,7 +11,7 @@ from .engine import is_call
 from .netrom import NETROM_PID, parse_nodes
 from .store import Store, base_call
 
-TYPE_ORDER = ["hamlet", "winlink", "bbs", "vara", "net105", "js8", "node", "digi", "igate", "wx", "mobile", "station", "packet"]
+TYPE_ORDER = ["hamlet", "winlink", "bbs", "vara", "keyboard", "net105", "js8", "node", "digi", "igate", "wx", "mobile", "station", "packet"]
 POS_RANK = {"aprs": 0, "manual": 1, "grid": 2, "lookup": 3}
 LIVE_MIN = {"aprs": 60, "packet": 120, "hf": 120}
 MOBILE_SYMBOLS = set(">kjv<bRuUp[Os'XYfaP")

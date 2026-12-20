@@ -69,7 +69,7 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
         from .audio_share import card_of
 
         def on_rig(ch, cfg=cfg) -> bool:  # the rig's channel, or another channel on the same radio (sound card)
-            if ch.key == rig.channel or ch.kind == "js8":  # JS8 programs use the station's rig too
+            if ch.key == rig.channel or ch.kind in ("js8", "keyboard"):  # JS8/fldigi programs use the station's rig too
                 return True
             try:
                 rc = cfg.channel(rig.channel)

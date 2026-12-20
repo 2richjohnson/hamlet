@@ -21,8 +21,9 @@ BAUDS = (4800, 9600, 19200, 38400, 57600, 115200)
 ADD_KINDS = {  # what the "Add a radio" form offers -> (channel kind, modem, suggested SSID)
     "aprs": ("aprs", 1200, 10), "vhf": ("packet", 1200, 7), "hf": ("packet", 300, 7),
     "vara": ("vara", 0, 0),  # VARA HF through XARA: the plain callsign, like Winlink/VarAC stations
+    "fldigi": ("keyboard", 0, 0),  # PSK31 / Olivia / RTTY... through fldigi: the plain callsign
 }
-CHANNEL_FIELDS = ("name", "call", "freq", "modem", "audio", "ptt", "path", "bw")
+CHANNEL_FIELDS = ("name", "call", "freq", "modem", "audio", "ptt", "path", "bw", "preset", "carrier")
 RIG_FIELDS = ("name", "channel", "model", "device", "baud", "max_watts", "options")
 
 
@@ -33,6 +34,8 @@ def radios_view(cfg: Config) -> dict:
              "modem": c.modem, "audio": c.audio, "ptt": c.ptt, "path": list(c.path)}
         if c.kind == "vara":
             d["bw"] = c.bw
+        if c.kind == "keyboard":
+            d.update(preset=c.preset, carrier=c.carrier)
         chans.append(d)
     r = cfg.rig
     rig = {"name": r.get("name", ""), "channel": r.get("channel", ""), "model": r.get("model", 0),
@@ -44,7 +47,13 @@ def radios_view(cfg: Config) -> dict:
     return {"station": station, "channels": chans, "rig": rig if r else None, "first_run": cfg.call == "N0CALL",
             "managed": cfg.system.get("manage") in ("systemd-user", "supervisor"), "platform": sys.platform,
             "listen_only": cfg.listen_only, "modes": list(MODES), "modems": sorted(MODEMS), "bauds": list(BAUDS),
-            "default_presets": [{"label": l, "hz": hz, "mode": m} for l, hz, m in PRESETS]}
+            "default_presets": [{"label": l, "hz": hz, "mode": m} for l, hz, m in PRESETS],
+            "keyboard_modes": _keyboard_modes()}
+
+
+def _keyboard_modes() -> list[dict]:
+    from .keyboard import MODES as KM
+    return [{"key": k, "label": m.label, "bw": m.bw} for k, m in KM.items()]
 
 
 def apply_edit(text: str, edit: dict) -> str:
@@ -91,7 +100,20 @@ def apply_edit(text: str, edit: dict) -> str:
         fields = {}
         for f in CHANNEL_FIELDS:
             if f not in c or (f == "path" and ch.kind != "aprs") or (f == "modem" and not ch.uses_direwolf) \
-                    or (f == "bw" and ch.kind != "vara"):
+                    or (f == "bw" and ch.kind != "vara") or (f in ("preset", "carrier") and ch.kind != "keyboard"):
+                continue
+            if f == "preset":
+                from .keyboard import MODES as KM
+                if c[f] not in KM:
+                    raise ConfigError(f"{ch.name}: mode must be one of {', '.join(KM)}")
+                if c[f] != ch.preset:
+                    fields["preset"] = c[f]
+                continue
+            if f == "carrier":
+                if not 200 <= int(c[f]) <= 2800:
+                    raise ConfigError(f"{ch.name}: audio offset must be 200-2800 Hz")
+                if int(c[f]) != ch.carrier:
+                    fields["carrier"] = int(c[f])
                 continue
             if f == "bw":
                 if int(c[f]) not in (500, 2300, 2750):
@@ -141,6 +163,14 @@ def apply_edit(text: str, edit: dict) -> str:
             used_api = {c.api_port for c in mid.channels if c.kind == "vara"}
             del fields["modem"]
             fields.update(bw=bw, api_port=next(p for p in range(8300, 8400, 10) if p not in used_api))
+        if kind == "keyboard":
+            from .keyboard import MODES as KM
+            preset = str(a.get("preset") or "psk31")
+            if preset not in KM:
+                raise ConfigError(f"{name}: mode must be one of {', '.join(KM)}")
+            used_api = {c.api_port for c in mid.channels if c.kind == "keyboard"}
+            del fields["modem"]
+            fields.update(preset=preset, api_port=next(p for p in range(7362, 7462, 10) if p not in used_api))
         if kind == "aprs":
             fields["path"] = [p.strip().upper() for p in a.get("path") or ["WIDE2-1"] if p.strip()]
         text = append_channel(text, fields)
@@ -206,6 +236,23 @@ WantedBy=default.target
 """
 
 
+def fldigi_unit(cfg: Config, ch, exe: str = "/usr/bin/fldigi") -> str:
+    from .keyboard import fldigi_cmd
+    import shlex
+    return f"""[Unit]
+Description=fldigi for {ch.name} (HAMLET; runs on an invisible display, driven over XML-RPC)
+After=sound.target rigctld.service
+
+[Service]
+ExecStart={shlex.join(fldigi_cmd(cfg, ch, exe, "/usr/bin/xvfb-run"))}
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+"""
+
+
 def xara_unit(cfg: Config, ch, exe: str = "%h/bin/xara") -> str:
     from .supervisor import xara_args
     import shlex
@@ -264,6 +311,14 @@ class Applier:
                     exe = new.programs.get("xara") or "%h/bin/xara"
                     exe = exe.get("path") if isinstance(exe, dict) else exe
                     files[self.unit_dir / f"xara-{ch.key}.service"] = xara_unit(new, ch, exe)
+                if ch.kind == "keyboard" and ch.driver == "fldigi":
+                    from .keyboard import fldigi_config_dir, fldigi_device, merge_fldigi_defaults
+                    exe = new.programs.get("fldigi") or "/usr/bin/fldigi"
+                    exe = exe.get("path") if isinstance(exe, dict) else exe
+                    files[self.unit_dir / f"fldigi-{ch.key}.service"] = fldigi_unit(new, ch, exe)
+                    defs = fldigi_config_dir(new, ch) / "fldigi_def.xml"
+                    files[defs] = merge_fldigi_defaults(defs.read_text() if defs.exists() else "", ch.call,
+                                                        fldigi_device(new, ch))
         return files
 
     async def apply(self, edit: dict) -> dict:
@@ -340,14 +395,16 @@ class Applier:
         return None
 
     async def _restart(self, changed: set[Path]) -> str | None:
-        xara = sorted(p.stem for p in changed if p.name.startswith("xara-") and p.suffix == ".service")
+        xara = sorted(p.stem for p in changed if p.name.startswith(("xara-", "fldigi-")) and p.suffix == ".service")
+        xara += sorted(f"fldigi-{p.parent.name[7:]}" for p in changed if p.name == "fldigi_def.xml"
+                       and p.parent.name.startswith("fldigi-") and f"fldigi-{p.parent.name[7:]}" not in xara)
         if xara:
             await self.sys.run("systemctl", "--user", "daemon-reload")
             for u in xara:
                 await self.sys.run("systemctl", "--user", "enable", u)
                 await self.sys.run("systemctl", "--user", "restart", u)
         if any(p.name == ".asoundrc" for p in changed):  # other programs on the shared cards pick up the new layout
-            for u in ("jf8call",):
+            for u in ("jf8call", *sorted(p.stem for p in self.unit_dir.glob("fldigi-*.service"))):
                 if (self.unit_dir / f"{u}.service").exists():
                     await self.sys.run("systemctl", "--user", "try-restart", u)
         unit_changed = any(p.name == "rigctld.service" for p in changed)

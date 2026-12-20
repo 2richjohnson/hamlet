@@ -5,6 +5,7 @@ Which programs run comes from configuration:
   - direwolf  when there are radio channels    (path from [programs] direwolf, or found automatically)
   - rigctld   when [rig] has model + device
   - jf8call   when a js8 channel uses driver = "jf8call" and the program is found
+  - fldigi    one per keyboard channel (driver = "fldigi"), on an invisible display where there's xvfb-run
   - anything listed as [programs.<name>] with path (and optional args): your own helpers
 """
 from __future__ import annotations
@@ -110,6 +111,19 @@ def programs_for(cfg: Config) -> list[Program]:
             exe = path_of("xara")
             if exe:
                 out.append(Program(f"xara-{ch.key}", [exe, *xara_args(cfg, ch)]))
+    for ch in cfg.channels:
+        if ch.kind == "keyboard" and ch.driver == "fldigi":
+            exe = path_of("fldigi")
+            if exe:
+                from .keyboard import fldigi_cmd, fldigi_config_dir, fldigi_device, merge_fldigi_defaults
+                d = fldigi_config_dir(cfg, ch)
+                with contextlib.suppress(OSError):  # its settings: our call, sound device, no first-run wizard
+                    d.mkdir(parents=True, exist_ok=True)
+                    f = d / "fldigi_def.xml"
+                    f.write_text(merge_fldigi_defaults(f.read_text() if f.exists() else "", ch.call,
+                                                       fldigi_device(cfg, ch)))
+                xvfb = None if IS_WINDOWS else find_program("xvfb-run", extra)
+                out.append(Program(f"fldigi-{ch.key}", fldigi_cmd(cfg, ch, exe, xvfb)))
     known = {p.name for p in out}
     for name, v in pcfg.items():  # your own helpers: [programs.<name>] path = "...", args = [...]
         if isinstance(v, dict) and name not in known and v.get("path") and v.get("start", True):

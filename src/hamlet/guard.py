@@ -35,6 +35,9 @@ def in_auto_segment(f: float) -> bool:
 def _bandwidth(ch) -> int:
     if ch.kind == "vara":
         return ch.bw
+    if ch.kind == "keyboard":
+        from .keyboard import MODES
+        return MODES[ch.preset].bw if ch.preset in MODES else 3000
     if ch.kind in KIND_BW:
         return KIND_BW[ch.kind]
     return 500 if getattr(ch, "modem", 1200) == 300 else 3000
@@ -44,9 +47,10 @@ def span(ch, dial: float) -> tuple[float, float]:
     """Frequencies the signal occupies (MHz). Wide sound-card modes sit around 1500 Hz audio, above the dial
     on USB and below it on LSB; narrow ones are treated as the dial frequency."""
     bw = _bandwidth(ch)
-    if ch.kind != "vara":
+    if ch.kind not in ("vara", "keyboard"):
         return dial, dial
-    lo, hi = (1500 - bw / 2) / 1e6, (1500 + bw / 2) / 1e6
+    centre = getattr(ch, "carrier", 1500) if ch.kind == "keyboard" else 1500
+    lo, hi = (centre - bw / 2) / 1e6, (centre + bw / 2) / 1e6
     return (dial - hi, dial - lo) if "LSB" in (ch.freq or "").upper() else (dial + lo, dial + hi)
 
 
