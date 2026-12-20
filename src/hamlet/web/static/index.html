@@ -724,7 +724,7 @@ $("#spline").onkeydown = async e => {
 
 // --- heard map
 const TYPES = {
-  hamlet:["#f2a93b","H","HAMLET"], winlink:["#b58cff","W","Winlink RMS"], bbs:["#ff7eb6","B","BBS"],
+  hamlet:["#f2a93b","H","HAMLET"], winlink:["#b58cff","W","Winlink RMS"], bbs:["#ff7eb6","B","BBS"], vara:["#ff6b6b","V","VARA station"],
   net105:["#ff9e57","105","Net 105"], js8:["#e8d44d","J8","JS8"], node:["#45c4b0","N","Packet node"], digi:["#6cb6ff","D","Digipeater"],
   igate:["#8fb8de","I","iGate"], wx:["#7ee0ff","WX","Weather"], mobile:["#9be89b","M","Mobile"],
   station:["#d0d7de","S","APRS station"], packet:["#c9b37e","P","Packet user"]};
@@ -771,7 +771,7 @@ function chOn(s) {
 function bandOf(s) { const c = Object.values(s.channels).sort((a,b) => b.last - a.last)[0]; return c ? c.band : "packet"; }
 function popup(s) {
   const ch = Object.entries(s.channels).map(([k,c]) => `${esc(c.nets ? Object.keys(c.nets).join(", ") : k)}: ${c.direct ? "direct" : "via " + esc(c.via || "?")}, ${ago(c.last)} (${c.count}×)`).join("<br>");
-  return `<b class="mono">${esc(s.call)}</b>${s.alias ? " · " + esc(s.alias) : ""}<br>${TYPES[s.type][2]}${s.live ? " · <b class='ok'>live</b>" : ""}<br>${ch || (s.via ? "known via " + esc(s.via) + " node table" : "")}`
+  return `<b class="mono">${esc(s.call)}</b>${s.alias ? " · " + esc(s.alias) : ""}<br>${TYPES[s.type][2]}${s.live ? " · <b class='ok'>live</b>" : ""}<br>${(s.modes || []).length ? "Mode: <b>" + s.modes.map(esc).join(", ") + "</b><br>" : ""}${ch || (s.via ? "known via " + esc(s.via) + " node table" : "")}`
     + (s.comment ? `<br><i>${esc(s.comment)}</i>` : "") + (s.neighbours.length ? `<br>Routes to: ${s.neighbours.map(esc).join(", ")}` : "")
     + `<br><span class="muted">position: ${s.pos_source === "lookup" ? "licence grid via " + esc(s.pos_via || "lookup") + ", square centre" : esc(s.pos_source || "unknown")}${s.grid ? " (" + esc(s.grid) + ")" : ""}</span>`
     + ` <a href="#" onclick="sendTo('${esc(s.call)}');return false">message</a>`;
@@ -802,7 +802,7 @@ function drawMap() {
     if (!pos[s.call]) return;
     const [c, letter] = TYPES[s.type], sz = s.type === "hamlet" || s.type === "node" ? 24 : 20;
     L.marker(pos[s.call], {icon:L.divIcon({className:"", html:`<div class="mk ${s.live ? "" : "old"} ${s.approx ? "approx" : ""}" style="width:${sz}px;height:${sz}px;background:${c}">${letter}</div>`, iconSize:[sz,sz]})})
-      .bindPopup(popup(s)).bindTooltip(s.call).addTo(mLayer);
+      .bindPopup(popup(s)).bindTooltip(s.call + ((s.modes || []).length ? " · " + s.modes.join(", ") : "")).addTo(mLayer);
   });
   if (!mFitted) { fit(false); mFitted = true; }
 }

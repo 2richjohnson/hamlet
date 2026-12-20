@@ -11,7 +11,7 @@ from .engine import is_call
 from .netrom import NETROM_PID, parse_nodes
 from .store import Store, base_call
 
-TYPE_ORDER = ["hamlet", "winlink", "bbs", "net105", "js8", "node", "digi", "igate", "wx", "mobile", "station", "packet"]
+TYPE_ORDER = ["hamlet", "winlink", "bbs", "vara", "net105", "js8", "node", "digi", "igate", "wx", "mobile", "station", "packet"]
 POS_RANK = {"aprs": 0, "manual": 1, "grid": 2, "lookup": 3}
 LIVE_MIN = {"aprs": 60, "packet": 120, "hf": 120}
 MOBILE_SYMBOLS = set(">kjv<bRuUp[Os'XYfaP")
@@ -28,6 +28,8 @@ SCHEMA = "CREATE TABLE IF NOT EXISTS stations(call TEXT PRIMARY KEY, data TEXT, 
 
 
 class HeardMap:
+    mode_of: dict = {}  # channel key -> mode label ("APRS 1200", "VARA HF 500"...), set by app.build
+
     def __init__(self, store: Store, home: tuple[float, float] | None = None, now=time.time):
         self.store, self.home, self.now = store, home, now
         self.store._q(SCHEMA)
@@ -214,8 +216,9 @@ class HeardMap:
                              and base_call(o["call"]) == base_call(s["call"])), None)
                 if twin:
                     pos, approx = {**twin["pos"], "source": "samecall"}, True
+            modes = sorted({self.mode_of.get(k, "") for k in chans} - {""})
             out.append({
-                "call": s["call"], "type": typ, "kinds": sorted(kinds), "alias": s["alias"], "comment": s["comment"],
+                "call": s["call"], "type": typ, "kinds": sorted(kinds), "modes": modes, "alias": s["alias"], "comment": s["comment"],
                 "symbol": s["symbol"], "grid": s["grid"], "neighbours": s["neighbours"],
                 "direct": heard_direct, "via": via, "live": live, "last": last,
                 "channels": {k: {kk: c.get(kk) for kk in ("band", "last", "direct", "via", "count", "net", "nets")}

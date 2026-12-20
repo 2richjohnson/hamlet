@@ -279,3 +279,13 @@ async def test_cq_beacon_outside_the_segment_needs_you_attended(tmp_path):
         await h.station.stop()
         await dw.stop()
         await vara.stop()
+
+
+
+async def test_vara_callers_show_on_the_map_with_their_mode(st):
+    h, dw, vara = st
+    await until(lambda: vara.listening)
+    vara.ring("K4ABC")
+    await until(lambda: "K4ABC" in h.station.sessions)
+    s = next(x for x in h.heard.snapshot()["stations"] if x["call"] == "K4ABC")
+    assert s["type"] == "vara" and s["modes"] == ["VARA HF 2300"] and s["direct"]

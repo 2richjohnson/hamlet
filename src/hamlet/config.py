@@ -60,6 +60,17 @@ class Channel:
         return "aprs" if self.kind == "aprs" else ("hf" if self.modem == 300 else "packet")
 
     @property
+    def mode(self) -> str:
+        """What a station heard on this channel was using, in words."""
+        if self.kind == "aprs":
+            return "APRS 1200"
+        if self.kind == "js8":
+            return "JS8"
+        if self.kind == "vara":
+            return f"VARA HF {self.bw}" if self.band == "hf" else "VARA FM"
+        return {300: "HF packet 300", 1200: "Packet 1200", 9600: "Packet 9600"}.get(self.modem, f"Packet {self.modem}")
+
+    @property
     def tier(self) -> str:
         return "menu" if self.kind in ("packet", "vara") else "aprs"
 
