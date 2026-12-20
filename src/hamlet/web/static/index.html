@@ -26,12 +26,12 @@
 #flow .step::after{content:"";position:absolute;right:-24px;top:42px;border:10px solid transparent;border-left:14px solid var(--line)}
 #flow .step:last-child::after{display:none}
 @media (max-width:980px){#flow .step::after{display:none}}
-#flow .step.ok{border-color:#2c5a3a} #flow .step.todo{border-color:#7a5a1f} #flow .step.locked{opacity:.55}
+#flow .step.s-ok{border-color:#2c5a3a} #flow .step.s-todo{border-color:#7a5a1f} #flow .step.s-locked{opacity:.55}
 #flow .shead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 #flow .num{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 18px var(--mono);border:2px solid var(--line);flex:none}
-#flow .ok .num{border-color:var(--green);color:var(--green)} #flow .todo .num{border-color:var(--amber);color:var(--amber)} #flow .locked .num{color:var(--muted)}
+#flow .s-ok .num{border-color:var(--green);color:var(--green)} #flow .s-todo .num{border-color:var(--amber);color:var(--amber)} #flow .s-locked .num{color:var(--muted)}
 #flow .shead h3{margin:0;font-size:17px;text-transform:none;letter-spacing:0;color:var(--text)} #flow .shead .st{font:12px var(--mono);margin-top:2px}
-#flow .ok .st{color:var(--green)} #flow .todo .st{color:var(--amber)} #flow .locked .st{color:var(--muted)}
+#flow .s-ok .st{color:var(--green)} #flow .s-todo .st{color:var(--amber)} #flow .s-locked .st{color:var(--muted)}
 #flow .item{display:grid;grid-template-columns:18px 1fr;gap:2px 8px;padding:8px 0;border-top:1px solid var(--line)}
 #flow .item:first-of-type{border-top:0}
 #flow .item .i{font:700 13px var(--mono);padding-top:1px}
@@ -1194,7 +1194,7 @@ function wfStep1() {
   else if (wfHF().length === 0) it.push(["a", "No HF radio yet", "add one in Radios: rig, sound card and PTT"]);
   chans.forEach(c => {
     const tx = !c.receive_only && (c.ptt || c.kind === "js8");
-    const ptt = c.ptt ? c.ptt.replace(/\/dev\/serial\/by-id\/usb-([^_]+)_([^_]+).*?(?= |$)/, "$1 $2").replace(/_/g, " ") : "via the radio";
+    const ptt = /^RIG\b/i.test(c.ptt || "") ? "by CAT" : c.ptt ? c.ptt.replace(/\/dev\/serial\/by-id\/usb-([^_]+)_([^_]+).*?(?= |$)/, "$1 $2").replace(/_/g, " ") : "via the radio";
     const snd = c.audio ? " · sound " + c.audio.replace(/^plughw:CARD=/, "").replace(/,DEV=\d+$/, "") : "";
     it.push([c.receive_only ? "m" : tx ? "g" : "a", c.name, `${c.freq || ""}${snd} · ${c.receive_only ? "receive only" : tx ? "PTT " + ptt : "no PTT: can't transmit"}`]);
   });
@@ -1206,18 +1206,18 @@ function wfStep1() {
   (typeof CF !== "undefined" ? CF.list : []).forEach(c => bad.push(["a", `Your own ${c.program} is running`, "see the banner on the Dashboard"]));
   it.push(...(bad.length ? bad : [["g", "Helper programs", "Direwolf, radio control and modems all connected"]]));
   const todo = it.filter(i => i[0] === "a" || i[0] === "r").length;
-  return {ok: !todo, html: `<section class="step ${todo ? "todo" : "ok"}"><div class="shead"><div class="num">1</div><div><h3>Set up your radios</h3><div class="st">${todo ? todo + " to look at" : "done · " + chans.length + " channel" + (chans.length === 1 ? "" : "s")}</div></div></div>`
+  return {ok: !todo, html: `<section class="step ${todo ? "s-todo" : "s-ok"}"><div class="shead"><div class="num">1</div><div><h3>Set up your radios</h3><div class="st">${todo ? todo + " to look at" : "done · " + chans.length + " channel" + (chans.length === 1 ? "" : "s")}</div></div></div>`
     + it.map(wfItem).join("") + `<div class="sfoot"><button class="btn ${todo ? "pri" : ""} go" onclick="wfTab('radios')">${todo ? "Fix in Radios" : "Radios"}</button></div></section>`};
 }
 function wfStep2() {
   const hf = wfHF();
-  if (!hf.length || !S.rig) return `<section class="step locked"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">waiting for an HF radio</div></div></div>`
+  if (!hf.length || !S.rig) return `<section class="step s-locked"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">waiting for an HF radio</div></div></div>`
     + `<div class="empty">Once an HF radio with radio control is set up, choose what it listens on here: HF packet, JS8, VARA or PSK31. One radio, one mode at a time.</div></section>`;
   const live = typeof wfLive === "function" ? wfLive() : null;
   const cards = hf.map(c => {
     const on = live && live.key === c.key, k = WFKIND[c.kind], here = on ? chOnRadio(c, RIG) : null;
     const label = c.kind === "keyboard" ? (c.name.match(/PSK31|PSK63|Olivia|RTTY|MFSK|THOR/i) || ["fldigi"])[0] : k[0];
-    const sub = {js8: "JS8 · weak signals", vara: `VARA · ${c.bw || 500} Hz`, keyboard: "fldigi", packet: "300 baud"}[c.kind];
+    const sub = {js8: "weak-signal chat", vara: `VARA · ${c.bw || 500} Hz`, keyboard: "fldigi", packet: "300 baud"}[c.kind];
     const chips = chFreqs(c).map(f => `<span class="${here && here.mhz === f.mhz ? "on" : ""}" title="${f.mhz.toFixed(3)} ${f.side}">${wfBand(f.mhz)}</span>`).join("");
     return `<button class="mode ${on ? "on" : ""}" style="--c:${k[1]}" onclick="wfPick('${c.key}')" title="${esc(c.name)}"><div class="mn">${esc(label)}</div><div class="mf">${esc(sub)}</div><div class="bands">${chips}</div></button>`;
   }).join("");
@@ -1232,14 +1232,14 @@ function wfStep2() {
   const lcd = RIG && RIG.up ? `${(RIG.freq / 1e6).toFixed(3)} ${RIG.mode || ""}` : "radio not answering";
   const helloBtn = live && S.hello && S.hello[live.key] ? `<button class="btn pri" onclick="helloSend('${live.key}')">Send HELLO</button>` : live && live.kind === "vara" ? `<button class="btn pri" onclick="helloVaraCq('${live.key}')">Send VARA CQ</button>` : "";
   const opBtn = live && (live.kind === "js8" || live.kind === "keyboard") ? `<button class="btn go" onclick="wfTab('op')">Operate</button>` : live ? `<button class="btn go" onclick="wfTab('term')">Terminal</button>` : "";
-  return `<section class="step ${live ? "ok" : "todo"}"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">${live ? "on the air: " + esc(live.name) : "pick a mode"}</div></div></div>`
+  return `<section class="step ${live ? "s-ok" : "s-todo"}"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">${live ? "on the air: " + esc(live.name) : "pick a mode"}</div></div></div>`
     + `<div class="radio"><div class="rh"><b>${esc((RIG && RIG.name) || "HF radio")}</b><span class="lcd">${esc(lcd)}</span></div><div class="modes">${cards}</div>`
     + `<div class="small muted" style="margin-top:8px"><span class="dot ${up ? "" : "off"}"></span>${esc(state)}</div></div>`
     + `<div class="small muted">Click a mode to tune there. Click the one that's on to change band.</div>`
     + `<div class="sfoot">${helloBtn}${opBtn}<button class="btn go" onclick="wfTab('dash')">Radio</button></div></section>`;
 }
 function wfStep3(on) {
-  if (!on) return `<section class="step locked"><div class="shead"><div class="num">3</div><div><h3>Your direct links</h3><div class="st">waiting for step 2</div></div></div>`
+  if (!on) return `<section class="step s-locked"><div class="shead"><div class="num">3</div><div><h3>Your direct links</h3><div class="st">waiting for step 2</div></div></div>`
     + `<div class="empty">Other hamlets you hear directly, and anyone connected to you right now, show up here.</div></section>`;
   const hs = S.hamlets || [];
   const ham = hs.map(p => `<div class="link"><span class="c">${esc(p.call)}</span><span class="g">${esc(p.grid || "")}</span><span class="tag ${p.linked ? "two" : "heard"}">${p.linked ? "two-way" : "heard"}</span><span class="m">${esc(p.net || p.channel || "")}${(p.modes || []).length ? " · " + p.modes.map(esc).join(" ") : ""}</span><span class="ago">${ago(p.last).replace(" ago", "")}</span></div>`).join("");
@@ -1247,7 +1247,7 @@ function wfStep3(on) {
   (ss.sessions || []).forEach(x => live.push([x.call, `${wfChName(x.channel)} · ${x.mode === "chat" ? "chatting" : "browsing the menu"}`, x.since]));
   Object.entries(ss.vara || {}).forEach(([k, v]) => { if (v.remote && !live.some(l => l[0] === v.remote)) live.push([v.remote, `VARA · ${wfChName(k)}`, null]); });
   const ses = live.map(l => `<div class="link"><span class="c">${esc(l[0])}</span><span class="g"></span><span class="tag live">live</span><span class="m">${esc(l[1])}</span><span class="ago">${l[2] ? ago(l[2]).replace(" ago", "") : ""}</span></div>`).join("");
-  return `<section class="step ok"><div class="shead"><div class="num">3</div><div><h3>Your direct links</h3><div class="st">${hs.length} hamlet${hs.length === 1 ? "" : "s"} · ${live.length} connected now</div></div></div>`
+  return `<section class="step s-ok"><div class="shead"><div class="num">3</div><div><h3>Your direct links</h3><div class="st">${hs.length} hamlet${hs.length === 1 ? "" : "s"} · ${live.length} connected now</div></div></div>`
     + `<div class="small muted" style="margin:0 0 6px">Other hamlets</div><div class="links">${ham || '<div class="empty">None heard yet. Send a HELLO from step 2.</div>'}</div>`
     + `<div class="small muted" style="margin:12px 0 6px">Connected to you now</div><div class="links">${ses || '<div class="empty">Nobody right now.</div>'}</div>`
     + `<div class="small muted" style="margin-top:10px">${WFX.talking ? WFX.talking + " other conversation" + (WFX.talking === 1 ? "" : "s") + " on the air now" : "No other conversations heard in the last few minutes"}</div>`
