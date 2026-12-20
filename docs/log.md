@@ -75,3 +75,15 @@ Newest first.
 - JS8-family programs are now *message links* described by profiles (`js8call`, `jf8call`); a new program with a
   similar API = a profile file in `<data>/profiles/`.
 - Rich prefers not to run GUI programs on a virtual display; JF8Call (headless, WebSocket API) is the first target.
+
+## 2026-12-20 Windows release, XARA/VARA, JS8 transmit (paused here: see [Pick Up Here](resume.md))
+- **0.2.0 released:** PyPI and a Windows installer (Direwolf + Hamlib bundled, built-in supervisor, tested in CI on Windows).
+- **Monitor filter fixed;** filter widths per mode (JS8 needs 3 kHz).
+- **VARA via XARA** on the Pi, driven over the VARA host interface.
+    - The guard checks the occupied span.
+    - One radio, one conversation.
+    - 40 m at 7.105 USB, 500 Hz (Rich's choice).
+- **Shared audio** per card with dmix, because Direwolf held the playback device.
+- **CW ID** every 9 minutes in long sessions and after CQs (Rich: "trigger an id").
+- **VARA CQ beacon;** heard map V marker plus a mode on every station.
+- **JS8 transmit enabled:** @ALLCALL announcement from the console; JF8Call keys through rigctld.

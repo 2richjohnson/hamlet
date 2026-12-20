@@ -1,0 +1,98 @@
+# Pick Up Here (paused 2026-12-20)
+
+Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
+
+## Where we are
+
+**Released:** HAMLET **0.2.0** on PyPI (`hamlet-radio`) and on GitHub Releases. It includes the Windows installer,
+`HAMLET-0.2.0-windows-setup.exe`, which bundles Direwolf 1.8.1 and Hamlib 4.7.2.
+
+**On `main`, not released yet** (9 commits after v0.2.0):
+
+- **VARA channels** (`kind = "vara"`): HAMLET drives XARA (or VARA) over the VARA TCP host interface.
+    - Callers get the microsite menu. The Terminal tab can call out.
+    - `LISTEN ON` is sent only when all of these hold:
+        - the guard allows an unattended reply for the *whole occupied span*;
+        - the radio is on the channel's frequency **and sideband** (USB);
+        - no other channel on the same radio (sound card) has a session.
+    - While VARA has a session, Direwolf's calls on that radio are unregistered.
+- **CW ID**: HAMLET plays CW into the radio's audio, with PTT through rigctld.
+    - During VARA sessions it IDs every 9 minutes (XARA itself only IDs at the end of a session).
+    - It also IDs after every VARA CQ.
+    - If PTT isn't via rigctld, HAMLET instead tells the caller and ends the session at the ID time.
+- **VARA CQ beacon** (`CQFRAME`): carries only the callsign and bandwidth. It's an interval or "Send CQ now" setting on the
+  VARA card. Unattended CQs only go out inside the §97.221(b) segments.
+- **JS8 transmit**:
+    - an @ALLCALL announcement, sent from the console ("Send now", attended only);
+    - JF8Call keys through rigctld (`radio.connect` rig_model 2) when the channel may transmit;
+    - JS8 is refused unless the radio is on a JS8 dial frequency.
+- **Shared audio, per card**:
+    - one dsnoop and one **dmix** per sound card, with per-channel names on top;
+    - the capture ipc key is kept from the old per-channel layout, so running programs keep sharing;
+    - Apply restarts JF8Call when the layout changes.
+- **Heard map**: a red **V** marker for VARA stations, and every station shows its mode (tooltip and popup).
+- **Monitor tab**: the channel filter re-filters existing lines, plus a received/sent filter and a line count.
+- **Rig presets** set the filter width per mode (PKTUSB 3 kHz, PKTLSB 500 Hz). New presets: VARA 20m and VARA 40m.
+- **Windows**:
+    - the Windows CI matrix;
+    - the built-in supervisor, which also starts `xara-<key>` when `driver = "xara"`;
+    - `/api/shutdown`, `hamlet stop`.
+
+Tests: **231 pass** (Linux; the Windows CI job runs the same suite).
+
+## Station state (Pi `rich@192.168.1.219`)
+
+- **Pi:** a Pi 4 with 4 GB, running Debian 13 / Raspberry Pi OS. `~/hamlet-venv` has hamlet-radio from the `main` zip (it reports 0.2.0).
+- **User services**, all active: `rigctld` (4532), `direwolf` (AGW 8000 / KISS 8001), `jf8call` (WS 2102),
+  `xara-vara` (VARA cmd 8300 / data 8301), `hamlet` (:8090).
+- **Channels** in `~/.local/share/hamlet/hamlet.toml`:
+
+| key | what | notes |
+|---|---|---|
+| `aprs` | APRS 144.390, UV-K6 + AIOC, W4ERJ-10 | status beacon every 30 min |
+| `net105` | HF packet 300 baud, FT-991A, W4ERJ-7, 14.105 LSB | answer-only (beacon_every 0) |
+| `js8` | JF8Call, W4ERJ, 7.078 USB | **transmit enabled** now; announcement text set |
+| `vara` | XARA, W4ERJ, **7.105 USB, 500 Hz** | answers unattended when the radio is there (§97.221(c), ≤500 Hz) |
+
+- **Radio when paused:** **7.078 MHz PKTUSB, 3 kHz filter** (JS8 40m). VARA isn't answering ("radio is on 7.0780 MHz").
+- **Backups on the Pi:** `hamlet.toml.m1-listen-only`, `.pre-js8`, `.pre-vara`, `.pre-js8tx`; `~/.asoundrc.pre-vara`.
+- **Snapshot on the dev host:** `~/hamlet-pi-backup/20261220/pi-config.tgz`. It's outside the repo because it holds station details.
+- **Programs built on the Pi:**
+    - XARA: `~/src/xara` (NR5P fork `d4c1ef7`), built with
+      `cargo build --release -p xara --no-default-features --features alsa` (no libpulse; "registered" left out), installed at `~/bin/xara`.
+    - JF8Call: `~/src/jf8call` (`9f47f04`), at `~/bin/jf8call`.
+- **Update the Pi from main:**
+  `~/hamlet-venv/bin/pip install -q --force-reinstall --no-deps "hamlet-radio @ https://github.com/2richjohnson/hamlet/archive/refs/heads/main.zip" && systemctl --user restart hamlet`
+
+## Not verified on the air yet
+
+- A real **VARA** contact, incoming or outgoing. Also unknown: how VarAC shows a plain-text menu.
+- **CW ID** and **VARA CQ** over the air. The audio was checked into the shared device with PTT off.
+  Test with Rich at the radio: Send CW ID, then Send CQ now, and watch power/ALC.
+- A **JS8 announcement** over the air (JF8Call → rigctld PTT).
+- **FT-991A HF TX via rigctld** in general. The earlier power/SWR poll result was lost.
+- The **Windows installer** on a real PC with a radio. Rich has a Windows PC to test with.
+- The **connect-attempt counter** with real Direwolf monitoring output.
+
+## Next steps (in the order discussed)
+
+1. **On-air checks** with Rich present: CW ID, VARA CQ, JS8 announcement, a VARA connect.
+2. **Windows test** on Rich's PC with the FT-991A (the checklist is in the 0.2.0 release notes / chat).
+3. **Release 0.3.0** once the on-air checks pass. Tag `v0.3.0` after bumping `pyproject.toml` and `__init__.py`.
+4. The **APRS status text** could mention VARA (62-character limit). Offered, not decided.
+5. **`hamlet install jf8call` / `xara`** helpers. Today's build steps are above.
+6. The **Windows installer** doesn't include XARA or JF8Call yet. NR5P has a Windows test build of XARA.
+7. **Monitor history across restarts** (asked, not answered).
+
+## Deferred by Rich
+
+- **AI/MCP integration:** "hold on the ai".
+- **Per-band beacon text:** "we'll come back to that".
+
+## Decisions to remember
+
+- VARA is **USB** (not LSB like HF packet).
+- **40 m VARA:** 7.105 USB at 500 Hz (Rich's choice). 2300 Hz there spills past 7.105, so it would answer only while attended.
+- Station ID for long sessions: **trigger a CW ID** (Rich), not end sessions.
+- Only one radio, so one band and mode at a time. Whichever channel matches the rig's real frequency and sideband is live.
+- HAMLET can't put text in VARA CQs, and VarAC's beacon/broadcast format isn't published.
