@@ -52,6 +52,7 @@ nav:
   - Pluggable Node & Ham DNS (idea): pluggable.md
   - Ideas & Open Questions: ideas.md
   - Architecture: architecture.md
+  - Interfaces (draft spec): interfaces.md
   - Part 97 Compliance: part97.md
   - Notes Log: log.md
   - Original Spec: spec.md

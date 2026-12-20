@@ -1,0 +1,44 @@
+# HAMLET link profile: JF8Call (N0GQ) WebSocket API 1.0, a JS8Call-compatible station program.
+# Runs with --headless: no display needed. https://github.com/jfrancis42/jf8call
+# Spec: docs/interfaces.md  ("message links").
+
+name = "JF8Call"
+family = "message"
+transport = "websocket"
+url = "ws://127.0.0.1:2102"
+app_acks_msg = false          # JF8Call has no JS8Call-style MSG inbox: HAMLET confirms stored messages itself
+
+[[event]]
+when = { type = "event", event = "message.decoded", "data.type_name" = "Heartbeat" }
+kind = "spot"
+fields = { from = "data.from", text = "data.body", snr = "data.snr_db", audio_hz = "data.freq_hz" }
+
+[[event]]
+when = { type = "event", event = "message.decoded" }
+kind = "directed"            # broadcasts have an empty `to`; HAMLET only answers ones addressed to it
+fields = { from = "data.from", to = "data.to", text = "data.body", snr = "data.snr_db", audio_hz = "data.freq_hz" }
+
+[[event]]
+when = { type = "event", event = "tx.started" }
+kind = "tx_started"
+
+[[event]]
+when = { type = "event", event = "tx.finished" }
+kind = "tx_finished"
+
+[[event]]
+when = { type = "event", event = "error" }
+kind = "error"
+fields = { text = "data.message" }
+
+# Sent once after connecting. The program's own unprompted heartbeats go OFF (HAMLET sends them, through
+# the Part 97 gate, only when allowed); its automatic replies to @SNR?/@INFO? stay ON (replies are fine).
+[on_connect]
+app_heartbeat = false
+auto_reply = true
+
+[commands]
+send = { type = "cmd", cmd = "tx.send", data = { text = "{to} {text}" } }
+heartbeat = { type = "cmd", cmd = "tx.hb" }
+auto_reply = { type = "cmd", cmd = "config.set", data = { autoReply = "{on}" } }
+app_heartbeat = { type = "cmd", cmd = "config.set", data = { heartbeatEnabled = "{on}" } }

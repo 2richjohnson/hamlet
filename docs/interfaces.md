@@ -1,0 +1,148 @@
+# HAMLET Interfaces (draft v0.1)
+
+How HAMLET talks to the software and hardware around it. The goal (principle 17, **bind by configuration,
+not by code**): any program that does one of these jobs can be plugged in by **settings and, at most, a profile
+file**, without changing HAMLET.
+
+```mermaid
+flowchart LR
+    subgraph HAMLET core
+      E[Engine: pages, menus, mail, chat]
+      G[Transmit gate: Part 97]
+    end
+    E <--> F[Frame links<br/>KISS / AGW]
+    E <--> M[Message links<br/>JSON profiles]
+    E <--> S[Session links<br/>planned: VARA-style TCP]
+    G --- F & M & S
+    F <--> DW[Direwolf, any KISS TNC,<br/>XARA's KISS port, hardware TNCs]
+    M <--> JS[JS8Call, JF8Call,<br/>anything with a JSON API]
+    S <--> VA[VARA, XARA]
+    R[Radio control<br/>Hamlib rigctld protocol] <--> RIG[rigctld, flrig-compat., any Hamlib rig]
+    A[Audio<br/>ALSA devices] <--> SND[sound cards, shared via dsnoop]
+```
+
+Every link carries traffic **through the transmit gate**: no interface can transmit around the Part 97 rules.
+
+## 1. Interface families
+
+| Family | What it carries | Standard used | Swap by | Status |
+|---|---|---|---|---|
+| **Frame link** | AX.25 frames (APRS, UI beacons) and connected-mode sessions | **KISS over TCP**, **AGWPE** | `[tnc] host / kiss_port / agw_port` | working (Direwolf) |
+| **Message link** | directed text messages, heartbeats/spots (JS8-style keyboard modes) | **JSON over TCP lines or WebSocket**, described by a **profile** | `[[channel]] driver = "<profile>"` | working (JS8Call, JF8Call) |
+| **Session link** | ARQ connected streams (VARA HF/FM-style) | VARA TCP host interface (command + data ports) | planned | design |
+| **Radio control** | frequency, mode, PTT, power, meters | **Hamlib `rigctld` network protocol** | `[rig] host / port / model / device` | working |
+| **Audio** | receive audio for the waterfall; Direwolf's audio | **ALSA device names**; HAMLET writes shared (`dsnoop`) devices | `[[channel]] audio` | working |
+| **Console API** | everything the web console does | HTTP JSON + WebSocket events (`/api/*`, `/ws`, `/ws/audio/<ch>`) | n/a (HAMLET's own) | working, to be documented |
+
+## 2. Message links (profiles)
+
+A **message link** connects one channel to one program. HAMLET's core only sees **normalized events** and
+asks for **named commands**. The profile translates.
+
+### 2.1 Normalized events (program -> HAMLET)
+
+| `kind` | Meaning | Fields HAMLET uses |
+|---|---|---|
+| `directed` | a decoded message (to someone, or a broadcast with empty `to`) | `from`, `to`, `cmd`, `text`, `grid`, `snr`, `audio_hz` |
+| `spot` | a station was heard (heartbeat, CQ, activity) | `from`, `grid`, `snr`, `text`, `audio_hz` |
+| `tx_started` / `tx_finished` | the program keyed / unkeyed | none |
+| `error` | the program reported a problem | `text` |
+| `status` | periodic status (reserved) | none |
+
+HAMLET cleans `text` the same way for every program: removes the `strip` characters, a leading `FROM:` header and
+the addressee, upper-cases it, and if the first word is a JS8 command (`MSG`, `SNR?`, `GRID?`, `@HB`, ...) moves it
+to `cmd`. Grids are found in heartbeat text when there's no `grid` field.
+
+### 2.2 Named commands (HAMLET -> program)
+
+| Command | When HAMLET uses it | Values available to the template |
+|---|---|---|
+| `send` **(required)** | every transmission (menu replies, ACKs, sysop messages) | `{to}`, `{text}` |
+| `heartbeat` | a heartbeat, only when the transmit gate allows it | `{grid4}` |
+| anything else | listed in `[on_connect]`, sent once after connecting | `{on}` |
+
+### 2.3 Profile format
+
+TOML. Built-in profiles ship in `hamlet/profiles/`; **your own go in `<data>/profiles/<name>.toml`** and take
+precedence (to fix a changed API without waiting for a release).
+
+```toml
+name = "JF8Call"
+family = "message"
+transport = "websocket"          # or "tcp-jsonl" (one JSON object per line)
+url = "ws://127.0.0.1:2102"      # websocket; tcp-jsonl uses `port` (channel host/api_port override)
+strip = []                        # characters to remove from text (JS8Call: its end-of-message diamond)
+app_acks_msg = false              # does the program itself ACK "MSG"? If not, HAMLET replies "ACK MSG STORED"
+
+[[event]]                         # first matching rule wins
+when = { type = "event", event = "message.decoded" }      # dotted paths must equal these values
+kind = "directed"
+fields = { from = "data.from", to = "data.to", text = "data.body", snr = "data.snr_db", audio_hz = "data.freq_hz" }
+
+[on_connect]                      # command name = value for {on}
+app_heartbeat = false             # the program's own unprompted heartbeats OFF: HAMLET decides, through the gate
+auto_reply = true
+
+[commands]                        # JSON templates; a string that is exactly "{name}" keeps the value's type
+send = { type = "cmd", cmd = "tx.send", data = { text = "{to} {text}" } }
+heartbeat = { type = "cmd", cmd = "tx.hb" }
+auto_reply = { type = "cmd", cmd = "config.set", data = { autoReply = "{on}" } }
+app_heartbeat = { type = "cmd", cmd = "config.set", data = { heartbeatEnabled = "{on}" } }
+```
+
+Channel settings that pick it:
+
+```toml
+[[channel]]
+key = "js8"
+kind = "js8"
+call = "W4ERJ"
+freq = "14.078 USB"
+driver = "jf8call"                # or "js8call", or your own profile's name
+# url = "ws://127.0.0.1:2102"     # override the profile's address
+# host = "127.0.0.1"; api_port = 2442   # for tcp-jsonl programs
+```
+
+### 2.4 Built-in profiles
+
+| Profile | Program | Transport | Notes |
+|---|---|---|---|
+| `js8call` | JS8Call 2.x / JS8Call-improved 3.x | tcp-jsonl :2442 | needs JS8Call's window running (virtual display on a headless Pi) |
+| `jf8call` | JF8Call (N0GQ) WebSocket API 1.0 | websocket :2102 | runs `--headless`; early alpha |
+
+### 2.5 Rules every message link follows
+
+- **Part 97:** every `send` and `heartbeat` passes the transmit gate first. Profiles turn the program's *own*
+  unprompted transmissions (heartbeats, beacons) **off** at connect wherever the program allows it, so the only
+  unprompted transmissions come from HAMLET, through the gate.
+- **Robustness:** an unreadable message is reported and skipped; it never drops the link. Links reconnect every 5 s.
+- **No program-specific code paths** in HAMLET's core. If a program can't be described by a profile, the profile
+  format grows (versioned) rather than the core gaining a special case.
+
+## 3. Frame links (KISS / AGW)
+
+Any TNC speaking **KISS over TCP** (frames: APRS, UI beacons) and **AGWPE** (connected mode) works. Direwolf is
+the reference; HAMLET generates a matching `direwolf.conf` when it manages the station. Ports: `[tnc]`.
+
+## 4. Radio control (rigctld)
+
+HAMLET speaks Hamlib's **`rigctld` network protocol** (`f`, `m`, `t`, `l RFPOWER_METER_WATTS`, `F`, `M`, `L`).
+Anything that serves it works: `rigctld` for any Hamlib-supported rig (pick the model in the Radios tab), or other
+programs that emulate it. One `rigctld` owns the CAT port; Direwolf, HAMLET and message-link programs all share it.
+
+## 5. Audio
+
+Channels name an **ALSA device**. When HAMLET manages the station it writes a marked section in `~/.asoundrc` that
+shares each sound card (`dsnoop`) so Direwolf, the waterfall and other modems can listen at once; transmit audio
+goes to the card directly.
+
+## 6. Versioning
+
+This document is **v0.1 (draft)**. Profiles will gain a `spec = "0.1"` line; HAMLET will refuse profiles that ask
+for a newer spec than it understands, with a clear message. Changes are additive where possible.
+
+## Open items
+
+- Session links (VARA/XARA TCP host interface): design, then a profile-style description of its command set.
+- Document the console API (HTTP + WebSocket) so other front-ends (and AI tools, later) can use it.
+- `status` events: map program status (transmitting, connected rig) into the console.

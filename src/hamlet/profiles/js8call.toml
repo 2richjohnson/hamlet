@@ -1,0 +1,39 @@
+# HAMLET link profile: JS8Call (2.x and JS8Call-improved 3.x) TCP API.
+# JS8Call needs its window running (a virtual display on a headless Pi).
+# Spec: docs/interfaces.md  ("message links").
+
+name = "JS8Call"
+family = "message"            # keyboard / directed-text modes
+transport = "tcp-jsonl"       # one JSON object per line
+port = 2442                   # Settings -> Reporting -> TCP Server API
+strip = ["\u2662"]            # JS8Call's end-of-message diamond
+app_acks_msg = true           # JS8Call itself ACKs "MSG" and keeps its own inbox copy
+
+# --- incoming: first matching rule wins. `when` compares dotted paths for equality.
+[[event]]
+when = { type = "RX.DIRECTED" }
+kind = "directed"
+fields = { from = "params.FROM", to = "params.TO", cmd = "params.CMD", text = "params.TEXT", grid = "params.GRID", snr = "params.SNR", audio_hz = "params.OFFSET" }
+
+[[event]]
+when = { type = "RX.SPOT" }
+kind = "spot"
+fields = { from = "params.CALL", grid = "params.GRID", snr = "params.SNR", audio_hz = "params.OFFSET" }
+
+[[event]]
+when = { type = "RX.ACTIVITY" }
+kind = "spot"
+fields = { from = "params.CALL", grid = "params.GRID", snr = "params.SNR", text = "value" }
+
+[[event]]
+when = { type = "RIG.PTT", value = "on" }
+kind = "tx_started"
+
+[[event]]
+when = { type = "RIG.PTT", value = "off" }
+kind = "tx_finished"
+
+# --- outgoing: JSON templates. {to}, {text}, {on} are filled in by HAMLET.
+[commands]
+send = { type = "TX.SEND_MESSAGE", value = "{to} {text}", params = {} }
+heartbeat = { type = "TX.SEND_MESSAGE", value = "@HB HEARTBEAT {grid4}", params = {} }

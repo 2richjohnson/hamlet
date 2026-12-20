@@ -39,7 +39,7 @@ hamlet = "hamlet.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-hamlet = ["web/static/*", "examples/*"]
+hamlet = ["web/static/*", "examples/*", "profiles/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

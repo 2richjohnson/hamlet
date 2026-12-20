@@ -67,3 +67,11 @@ Newest first.
 - Flagged Part 97 constraints beyond "no encryption": automatic control (§97.221), station ID (§97.119), third-party traffic.
 - Environment: Ubuntu 26.04, Python 3.14. No radio software installed yet.
 - Set up this docs site.
+
+## 2026-12-20 Bind by configuration
+- Rich: "the idea of HAMLET is not to be overly bound to one piece of software... tie together thru configuration
+  rather than code changes when possible... it would be nice to ultimately create an interface spec".
+- Principle 17 **"Bind by configuration, not by code"**. Draft spec: [Interfaces](interfaces.md).
+- JS8-family programs are now *message links* described by profiles (`js8call`, `jf8call`); a new program with a
+  similar API = a profile file in `<data>/profiles/`.
+- Rich prefers not to run GUI programs on a virtual display; JF8Call (headless, WebSocket API) is the first target.

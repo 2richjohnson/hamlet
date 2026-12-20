@@ -35,7 +35,9 @@ class Channel:
     audio: str = ""  # Direwolf ADEVICE, e.g. plughw:1,0
     ptt: str = ""  # Direwolf PTT, e.g. "/dev/ttyACM0 DTR -RTS" or "CM108"
     host: str = "127.0.0.1"  # js8: where JS8Call's API is
-    api_port: int = 2442  # js8: JS8Call TCP API port
+    api_port: int = 0  # js8: program's API port (0 = the profile's default, e.g. 2442 for JS8Call)
+    driver: str = "js8call"  # js8: link profile name (profiles/<driver>.toml; yours in <data>/profiles/ win)
+    url: str = ""  # js8: websocket URL override (e.g. ws://127.0.0.1:2102 for JF8Call)
 
     @property
     def band(self) -> str:
@@ -122,7 +124,8 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      beacon_every=float(c.get("beacon_every", 0)), paclen=int(c.get("paclen", 128)),
                      freq=c.get("freq", ""), modem=int(c.get("modem", 1200)),
                      audio=c.get("audio", ""), ptt=c.get("ptt", ""),
-                     host=c.get("host", "127.0.0.1"), api_port=int(c.get("api_port", 2442)))
+                     host=c.get("host", "127.0.0.1"), api_port=int(c.get("api_port", 0)),
+                     driver=c.get("driver", "js8call"), url=c.get("url", ""))
         if ch.kind not in ("aprs", "packet", "js8"):
             raise ConfigError(f"channel {ch.key}: kind must be aprs, packet or js8")
         if not _CALL.match(ch.call):

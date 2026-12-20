@@ -145,7 +145,9 @@ async def test_notice_not_repeated_for_same_mail(rig):
     await until(lambda: aprs_msgs_to(dw, "N0XYZ-9"))
     await dw.rx_raw(0, "N0XYZ-9", "APRS", b">mobile again")
     await asyncio.sleep(0.6)
-    assert len([1 for _, f in aprs_msgs_to(dw, "N0XYZ-9") if b"msg for you" in f.info]) == 1
+    # count distinct notices (message IDs): a retry of the same notice, if its ACK was slow, is not a repeat
+    ids = {f.info.rsplit(b"{", 1)[-1] for _, f in aprs_msgs_to(dw, "N0XYZ-9") if b"msg for you" in f.info}
+    assert len(ids) == 1
 
 
 async def test_chat_ends_when_operator_attendance_lapses(rig):

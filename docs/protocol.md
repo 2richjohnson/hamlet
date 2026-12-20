@@ -62,6 +62,10 @@ What's modern about it, compared with a classic BBS:
     Everywhere else it is **answer-only**: it transmits only when someone talks to it. It's advertised *from* the beacon channels.
 16. **Thin waist, open edges.** HAMLET requires very little. Everything above and below a tiny shared core (directories,
     message formats, page formats, modes, routing) is a **swappable extension**. Better ideas plug in next to old ones.
+17. **Bind by configuration, not by code.** HAMLET never depends on one particular program. Outside software
+    (TNCs, modems, chat programs, rig control) is reached through a small set of **documented interfaces**, and a
+    specific program is chosen and described in **configuration** (a profile file), not in HAMLET's code. Swapping
+    JS8Call for JF8Call, or Direwolf for another KISS TNC, is a settings change. See [Interfaces](interfaces.md).
 
 ## Extensibility: thin waist, open edges
 
