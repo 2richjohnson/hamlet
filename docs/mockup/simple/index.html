@@ -86,6 +86,17 @@
           padding:18px 20px;max-width:640px;white-space:pre-wrap;min-height:200px}
   .xcript .me{color:var(--lcd)} .xcript .dim{color:#7d8692}
 
+  /* modes */
+  .mh{font-family:var(--mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:26px 0 8px;font-weight:600}
+  table.mt{border-collapse:collapse;width:100%;max-width:640px;font-size:16px;margin-bottom:6px}
+  table.mt th{font-family:var(--serif);font-weight:600;font-size:19px;text-align:left;padding:8px 12px 8px 0;white-space:nowrap;vertical-align:top}
+  table.mt td{padding:8px 12px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+  table.mt th{border-bottom:1px solid var(--rule)}
+  table.mt td:last-child{font-family:var(--mono);font-size:13px;color:var(--muted);white-space:nowrap}
+  table.mt.soon th,table.mt.soon td{color:var(--muted)} table.mt.soon td:last-child{white-space:normal;font-family:var(--text);font-size:16px}
+  .new{font-family:var(--mono);font-size:11px;background:var(--accent);color:#fff;border-radius:4px;padding:1px 6px;vertical-align:middle}
+  @media (max-width:560px){table.mt td:last-child{white-space:normal}}
+
   /* downloads */
   .dl{display:grid;gap:12px;max-width:640px;margin-top:8px}
   .dl a{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;text-decoration:none;color:var(--ink);
@@ -147,6 +158,7 @@
       b:"<p>HAMLET turns your station into a small microsite with a notice board, a mailbox and a way to page you. Hams visit with whatever they already run. A message left by JS8 can reach a ham on an APRS handheld, and one left over VARA can be read on packet. No internet needed.</p><p><a class='demo' href='../demo/'>▶ Watch HAMLET in two minutes</a></p>",
       m:[["what","What is HAMLET?","The idea in one minute"],
          ["across","Talk across modes","JS8 to APRS, VARA to packet"],
+         ["modes","Modes","On the air now, and what's coming"],
          ["visit","Visit a hamlet","Try W4ERJ's from your radio"],
          ["run","Run your own","Windows, Raspberry Pi or Linux"],
          ["download","Download","Version 0.2.0"],
@@ -154,8 +166,8 @@
 
     what:{t:"What is HAMLET?", eyebrow:"The idea",
       h:"A modern BBS, for every mode.",
-      b:"<p>Packet bulletin boards gave hams a place to visit. HAMLET keeps that spirit: you write a few pages once, and HAMLET serves them at whatever size each visitor's mode can carry. That might be a 67-character card on APRS, a menu on packet, or a page on VARA.</p><p>It's plain text, open and documented, so anyone can build a compatible station.</p>",
-      m:[["looks","What a visitor sees","The same hamlet in four modes"],
+      b:"<p>Packet bulletin boards gave hams a place to visit. HAMLET keeps that spirit: you write a few pages once, and HAMLET serves them at whatever size each visitor's mode can carry. That might be a 67-character card on APRS, a menu on packet or PSK31, or a page on VARA.</p><p>It's plain text, open and documented, so anyone can build a compatible station.</p>",
+      m:[["looks","What a visitor sees","The same hamlet in five modes"],
          ["across","Talk across modes","Send in one, read in another"],
          ["inside","What's in a hamlet","Pages, messages, paging"],
          ["rules","How it stays legal","Part 97 built in"]]},
@@ -163,7 +175,31 @@
     across:{t:"Talk across modes", eyebrow:"Cross-mode",
       h:"Send in one mode. Read in another.",
       b:"<p>The hamlet keeps the messages, so the two hams never need the same mode, band or time. When the other ham is heard, by APRS for instance, a short message goes out live. A longer one waits, and they get a note to pick it up with <span class='mono'>R</span> on whatever they run.</p>",
-      m:[["visit","Try it on W4ERJ","Leave a message by any mode"]]},
+      m:[["visit","Try it on W4ERJ","Leave a message by any mode"],
+         ["modes","Which modes","Now and coming"]]},
+
+    modes:{t:"Modes", eyebrow:"Now and next",
+      h:"More modes, one hamlet.",
+      b:"<p>HAMLET doesn't bring its own modem. It works through the programs hams already use, so every program it can drive is another way in.</p>"
+       +"<h3 class='mh'>On the air at W4ERJ</h3><table class='mt'>"
+       +"<tr><th>APRS</th><td>144.390 · messages to <span class='mono'>W4ERJ-10</span></td><td>Direwolf</td></tr>"
+       +"<tr><th>VHF packet</th><td>145.010 · connect <span class='mono'>W4ERJ-7</span></td><td>Direwolf</td></tr>"
+       +"<tr><th>HF packet</th><td>Net 105 · 14.105 LSB · 300 baud</td><td>Direwolf</td></tr>"
+       +"<tr><th>JS8</th><td>7.078 or 14.078 USB</td><td>JF8Call</td></tr>"
+       +"<tr><th>VARA HF</th><td>7.105 or 14.105 USB · 500 Hz</td><td>XARA</td></tr>"
+       +"<tr><th>PSK31 <span class='new'>new</span></th><td>7.070 or 14.070 USB · 1500 Hz audio</td><td>fldigi</td></tr></table>"
+       +"<h3 class='mh'>Ready to switch on</h3><p class='note' style='margin-top:0'>Built in, one setting away. Pick one per channel in the Radios page.</p>"
+       +"<div class='freq'><span class='chip'>PSK63</span><span class='chip'>Olivia 8/250</span><span class='chip'>Olivia 16/500</span><span class='chip'>RTTY 45</span><span class='chip'>MFSK16</span><span class='chip'>THOR16</span></div>"
+       +"<h3 class='mh'>Coming</h3><table class='mt soon'>"
+       +"<tr><th>Hamlet links</th><td>Hamlets say hello on the HF packet nets and find stations for each other</td></tr>"
+       +"<tr><th>Cross-mode calls</th><td>Call W2ABC through a hamlet on another mode: it relays, or says \"not available\"</td></tr>"
+       +"<tr><th>MODES query</th><td>Ask any hamlet which modes and frequencies it's on right now</td></tr>"
+       +"<tr><th>Winlink &amp; BBS</th><td>Hand messages to Winlink gateways and packet BBS forwarding</td></tr>"
+       +"<tr><th>AREDN</th><td>Reach hamlets over the mesh as well as RF</td></tr>"
+       +"<tr><th>CW</th><td>Visit by keyboard CW (later)</td></tr></table>"
+       +"<p class='note'>PSK31 and the fldigi modes are in the next release. W4ERJ has one HF radio, so its HF modes take turns.</p>",
+      m:[["visit","Visit W4ERJ","Pick your mode"],
+         ["run","Run your own","Use the modes you like"]]},
 
     looks:{t:"What a visitor sees", eyebrow:"One hamlet, four modes",
       h:"Same pages, sized to the mode.", b:"<p>Pick a mode to see a visit to W4ERJ.</p>", demo:true},
@@ -181,8 +217,9 @@
       b:"<p>W4ERJ's hamlet is in Johnston, South Carolina (EM93). Choose your mode.</p>",
       m:[["v-aprs","APRS","Any APRS radio · 2 m"],
          ["v-pkt","HF packet","Net 105 · 20 m"],
-         ["v-js8","JS8","JS8Call or JF8Call · 40 m"],
-         ["v-vara","VARA","VarAC or VARA HF · 40 m"]]},
+         ["v-js8","JS8","JS8Call or JF8Call · 40 m or 20 m"],
+         ["v-vara","VARA","VarAC or VARA HF · 40 m or 20 m"],
+         ["v-psk","PSK31","fldigi or any PSK program · 40 m or 20 m"]]},
 
     "v-aprs":{t:"APRS", eyebrow:"Visit · APRS",
       h:"Send a question mark.",
@@ -194,11 +231,15 @@
 
     "v-js8":{t:"JS8", eyebrow:"Visit · JS8",
       h:"Ask for the menu.",
-      b:"<div class='freq'><span class='chip'><b>7.078</b> MHz USB</span><span class='chip'>to <b>W4ERJ</b></span></div><ol class='steps'><li>In JS8Call, send a directed message: <span class='say'>W4ERJ MENU</span></li><li>Answer with a number to read a page.</li></ol><p class='note'>W4ERJ has one HF radio, so the station is on one HF mode at a time. If you don't hear it here, try VARA or packet.</p>"},
+      b:"<div class='freq'><span class='chip'><b>7.078</b> or <b>14.078</b> MHz USB</span><span class='chip'>to <b>W4ERJ</b></span></div><ol class='steps'><li>In JS8Call, send a directed message: <span class='say'>W4ERJ MENU</span></li><li>Answer with a number to read a page.</li></ol><p class='note'>W4ERJ has one HF radio, so the station is on one HF mode at a time. If you don't hear it here, try VARA or packet.</p>"},
 
     "v-vara":{t:"VARA", eyebrow:"Visit · VARA",
       h:"Connect from VarAC.",
-      b:"<div class='freq'><span class='chip'><b>7.105</b> MHz USB</span><span class='chip'><b>500 Hz</b> mode</span><span class='chip'>connect <b>W4ERJ</b></span></div><ol class='steps'><li>Set VarAC to the 500 Hz bandwidth.</li><li>Call <span class='mono'>W4ERJ</span>. The hamlet answers with its menu as plain text.</li><li>Type a number to read a page, or <span class='say'>MSG your text</span>.</li></ol><p class='note'>500 Hz keeps the signal narrow enough to be answered without an operator present (§97.221(c)).</p>"},
+      b:"<div class='freq'><span class='chip'><b>7.105</b> or <b>14.105</b> MHz USB</span><span class='chip'><b>500 Hz</b> mode</span><span class='chip'>connect <b>W4ERJ</b></span></div><ol class='steps'><li>Set VarAC to the 500 Hz bandwidth.</li><li>Call <span class='mono'>W4ERJ</span>. The hamlet answers with its menu as plain text.</li><li>Type a number to read a page, or <span class='say'>MSG your text</span>.</li></ol><p class='note'>500 Hz keeps the signal narrow enough to be answered without an operator present (§97.221(c)).</p>"},
+
+    "v-psk":{t:"PSK31", eyebrow:"Visit · PSK31",
+      h:"Call it like a contact.",
+      b:"<div class='freq'><span class='chip'><b>7.070</b> or <b>14.070</b> MHz USB</span><span class='chip'>audio <b>1500 Hz</b> · on air 7.0715</span><span class='chip'>BPSK31</span></div><ol class='steps'><li>In fldigi (or any PSK31 program), put your cursor at <b>1500 Hz</b> on the waterfall.</li><li>Send <span class='say'>W4ERJ DE K1ABC MENU K</span></li><li>The menu comes back framed the usual way, ending <span class='mono'>K1ABC DE W4ERJ K</span>. Answer with a number, or <span class='say'>MSG your text</span>.</li></ol><p class='note'>Keep overs short. PSK31 types at about typing speed, so the hamlet sends menus, not long pages. New in the next release.</p>"},
 
     run:{t:"Run your own", eyebrow:"Set up a station",
       h:"Your hamlet, in an afternoon.",
@@ -222,7 +263,7 @@
 
     "r-need":{t:"What you'll need", eyebrow:"Run · gear",
       h:"Probably what you have.",
-      b:"<div class='freq'><span class='chip'>FT-991A · USB</span><span class='chip'>HT + AIOC</span><span class='chip'>Digirig</span><span class='chip'>Mobilinkd</span><span class='chip'>any KISS TNC</span></div><p>Packet and APRS run through Direwolf. JS8 runs through JF8Call and VARA through XARA, and HAMLET starts and supervises both. One radio can serve all of them, one mode at a time.</p>"},
+      b:"<div class='freq'><span class='chip'>FT-991A · USB</span><span class='chip'>HT + AIOC</span><span class='chip'>Digirig</span><span class='chip'>Mobilinkd</span><span class='chip'>any KISS TNC</span></div><p>Packet and APRS run through Direwolf. JS8 runs through JF8Call, VARA through XARA, and PSK31 and the other keyboard modes through fldigi. HAMLET starts and supervises them all. One radio can serve all of them, one mode at a time.</p>"},
 
     download:{t:"Download", eyebrow:"Version 0.2.0",
       h:"Get HAMLET.",
@@ -242,6 +283,7 @@
     APRS:"<span class='me'>you → W4ERJ-10: ?</span>\nW4ERJ hamlet, Johnston SC: 1=News 2=Station 3=HAMLET. MSG/? any\n<span class='me'>you → W4ERJ-10: 1</span>\nNEWS: Hamlet testing on APRS, 145.010 pkt &amp; Net 105. 0=Menu\n\n<span class='dim'>one APRS message per reply · 67 characters</span>",
     Packet:"<span class='me'>cmd: C W4ERJ-7</span>\n*** CONNECTED to W4ERJ-7\nWelcome to W4ERJ's hamlet in Johnston, South Carolina (EM93).\n 1 Station news\n 2 About the station\n 3 What is HAMLET?\nW4ERJ-7&gt; <span class='me'>1</span>\nThe hamlet is on the air for testing: APRS via the local digi,\npacket on 145.010, and 20 m HF packet on Network 105 (14.105).",
     JS8:"<span class='me'>YOU: W4ERJ MENU</span>\nW4ERJ: YOU W4ERJ HAMLET, JOHNSTON SC: 1=NEWS 2=STATION 3=HAMLET. MSG/? ANY\n<span class='me'>YOU: W4ERJ 3</span>\nW4ERJ: YOU HAMLET: OPEN ANY-MODE MICROSITE &amp; MSG PROTOCOL. 0=MENU\n\n<span class='dim'>short lines · JS8 sends about a character a second</span>",
+    PSK31:"<span class='me'>W4ERJ DE K1ABC MENU K</span>\nK1ABC DE W4ERJ\nW4ERJ HAMLET, JOHNSTON SC\n1 STATION NEWS  2 ABOUT  3 WHAT IS HAMLET?\nK1ABC DE W4ERJ K\n<span class='me'>W4ERJ DE K1ABC 1 K</span>\nK1ABC DE W4ERJ\nNEWS: HAMLET TESTING ON APRS, PACKET, JS8, VARA AND PSK31.\nK1ABC DE W4ERJ K\n\n<span class='dim'>framed overs · about 50 words a minute</span>",
     VARA:"<span class='dim'>*** connected W4ERJ · 500 Hz</span>\nWelcome to W4ERJ's hamlet in Johnston, South Carolina (EM93).\nRich Johnson, licensed since 1980. Read the news, leave me a\nmessage (MSG &lt;text&gt;), or type CHAT to page me.\n 1 Station news  2 About the station  3 What is HAMLET?\n<span class='me'>&gt; MSG Heard you fine on 40, 73</span>\nStored for W4ERJ. Tnx!"
   };
 

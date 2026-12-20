@@ -222,6 +222,12 @@
       "DATA-USB · VARA 500", "Your radio on 7.105 and VarAC connected to W4ERJ's hamlet");
   };
 
+  ART["v-psk"] = function () {
+    return hfVisit("7.070.00", "DATA-U", "fldigi · BPSK31", waterfall(8, 21, 184, 30, [[.12, .02, 3, .7], [.43, .02, 3, .95, C.lcd], [.7, .02, 3, .6]]) +
+      lines(14, 64, ["W4ERJ DE K1ABC MENU K", { t: "K1ABC DE W4ERJ", c: C.lcd }, { t: "1 NEWS 2 ABOUT 3 HAMLET?", c: C.lcd }, { t: "K1ABC DE W4ERJ K", c: C.lcd }], 11),
+      "DATA-USB · cursor at 1500 Hz", "Your radio on 7.070 and fldigi calling W4ERJ's hamlet in PSK31");
+  };
+
   ART["r-win"] = function () {
     var s = g(36, 30, 1.2, LAPTOP("HAMLET setup", lines(14, 36, [{ t: "Set up your station", c: C.text, b: 1 }, "1 Radio      FT-991A        ✓", "2 Sound      USB Audio CODEC ✓", "3 PTT        COM4 · RTS     ✓", { t: "4 Channels   APRS, HF packet", c: C.lcd }, { t: "[ Apply ]", c: C.text }], 12)));
     s += cap(156, 226, "Windows PC", "HAMLET.exe · opens in your browser");

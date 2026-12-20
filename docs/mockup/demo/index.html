@@ -276,16 +276,16 @@
   });
 
   SC.push(function (){
-    var W = [["APRS", "send  ?  to W4ERJ-10", "144.390", C.aprs], ["HF packet", "C W4ERJ-7", "14.105 LSB · Net 105", C.pkt], ["JS8", "W4ERJ MENU", "7.078 or 14.078", C.js8], ["VARA", "connect W4ERJ · 500 Hz", "7.105 or 14.105 USB", C.vara]];
+    var W = [["APRS", "send  ?  to W4ERJ-10", "144.390", C.aprs], ["HF packet", "C W4ERJ-7", "14.105 LSB · Net 105", C.pkt], ["JS8", "W4ERJ MENU", "7.078 or 14.078", C.js8], ["VARA", "connect W4ERJ · 500 Hz", "7.105 or 14.105 USB", C.vara], ["PSK31", "W4ERJ DE <call> MENU K", "7.070 or 14.070 · 1500 Hz", C.fld]];
     var out = `<g${ap(.2)}>${T(110, 150, "Visit W4ERJ's hamlet", {size: 54, serif: 1, weight: 700})}${T(112, 192, "Johnston, South Carolina · EM93 · one HF radio, so one HF mode at a time", {size: 18, fill: C.dim})}</g>`;
-    W.forEach(function (w, i){ var y = 250 + i * 110;
-      out += `<g${ap(.8 + i * .5)}>${box(110, y, 760, 88, w[3])}${T(140, y + 38, w[0], {size: 26, serif: 1, weight: 700, fill: w[3]})}${T(140, y + 68, w[2], {size: 15, fill: C.dim})}${T(840, y + 54, w[1], {size: 22, anchor: "end"})}</g>`; });
+    W.forEach(function (w, i){ var y = 236 + i * 92;
+      out += `<g${ap(.8 + i * .45)}>${box(110, y, 760, 76, w[3])}${T(140, y + 34, w[0], {size: 26, serif: 1, weight: 700, fill: w[3]})}${T(140, y + 60, w[2], {size: 15, fill: C.dim})}${T(840, y + 48, w[1], {size: 22, anchor: "end"})}</g>`; });
     out += `<g${ap(3.4)}>${box(960, 250, 530, 418, C.lcd, "#191510")}${T(990, 300, "Run your own", {size: 36, serif: 1, weight: 700})}`
       + T(990, 360, "Windows installer", {size: 20, fill: C.lcd}) + T(990, 388, "GitHub Releases · version 0.2.0", {size: 15, fill: C.dim})
       + T(990, 450, "Raspberry Pi / Linux", {size: 20, fill: C.lcd}) + T(990, 482, "$ pipx install hamlet-radio", {size: 18}) + T(990, 510, "$ hamlet setup", {size: 18})
       + T(990, 572, "No radio yet?", {size: 20, fill: C.lcd}) + T(990, 604, "$ hamlet --sim", {size: 18}) + `<rect x="1150" y="589" width="11" height="20" fill="${C.text}" class="blink"/></g>`;
     out += `<g${ap(5)}>${T(800, 790, "Any mode in. Any mode out.", {size: 40, serif: 1, italic: 1, anchor: "middle", fill: C.lcd})}</g>`;
-    return {t: "Try it", d: 12, cap: "Visit with the radio you have, or <b>run your own hamlet</b> in an afternoon. It's open source, and needs no internet on the air.",
+    return {t: "Try it", d: 13, cap: "Visit with the radio you have, or <b>run your own hamlet</b> in an afternoon. It's open source, and needs no internet on the air.",
       svg: out};
   });
 

@@ -88,7 +88,7 @@
     "Getting started":["What HAMLET is","Choose your setup","Your first hour on the air"],
     "Install":["Windows","Raspberry Pi","Linux","Simulator (no radio)","Upgrading"],
     "Radios":["Yaesu FT-991A","HT + AIOC cable","Digirig / Mobilinkd / KISS TNCs","Sound levels and ALC"],
-    "Modes":["APRS","Packet (VHF and Net 105)","JS8 (JF8Call)","VARA (XARA)","fldigi modes (planned)"],
+    "Modes":["APRS","Packet (VHF and Net 105)","JS8 (JF8Call)","VARA (XARA)","PSK31 and fldigi modes (new)","Olivia, RTTY, THOR: switching on","Coming: links, Winlink/BBS, AREDN, CW"],
     "Operating":["The console tour","Your pages (site.txt)","Messages and mail","MODES, CALL and cross-mode","Beacons and IDs"],
     "Reference":["Protocol","Part 97 and the guard","Config file reference","Interfaces for programs","FAQ","Troubleshooting"]
   };
@@ -100,7 +100,7 @@
       +blk("hero","Any mode in. Any mode out.","<div class='ph'>Big cross-mode diagram<br>(from mockup 2)</div>"+go("hamlet","What is HAMLET?",1)+" "+go("download","Download v0.2.0")+note("<b>Hero</b>: the cross-mode hub diagram and two buttons. No carousel."),"solid tall")
       +"<div class='grid'>"
       +blk("latest release","v0.2.0","<p class='meta'>Dec 20, 2026 · Windows installer, PyPI</p><p>Two-line summary of what's new.</p>"+go("download","Get it")+note("<b>Updates by itself</b>: read from GitHub Releases each time the site is built, so it never goes stale."))
-      +blk("on the air now","Hamlets up: n","<p class='meta'>n hamlets · APRS · packet · JS8 · VARA</p>"+go("map","See the map")+note("A tiny live count from the map feed."))
+      +blk("on the air now","Hamlets up: n","<p class='meta'>n hamlets · APRS · packet · JS8 · VARA · PSK31</p>"+go("map","See the map")+note("A tiny live count from the map feed."))
       +"</div></div>"
       +"<div class='grid g3' style='margin-top:16px'>"
       +blk("news","Latest posts","<ul class='list'>"+POSTS.map(function(p){return "<li><span class='meta'>"+p[0]+"</span><br><a href='#' data-go='post'>"+p[1]+"</a></li>"}).join("")+"</ul>"+note("Newest 3 posts, from the News section."))
@@ -137,8 +137,8 @@
       +"<div class='grid g2'>"+blk("map","","<div class='ph' style='min-height:360px'>Leaflet map of the US<br>markers = hamlets, colour = up / quiet / down</div>"
         +"<div class='legend'><span style='--c:#2f9e44'>up (reported &lt; 30 min)</span><span style='--c:#e0a100'>quiet (&lt; 24 h)</span><span style='--c:#9aa3ad'>down</span><span style='--c:#7a5cc4'>heard via another hamlet</span></div>"
         +note("<b>Data</b>: map.json from the collector (Bluehost PHP + MySQL). Grid squares only, never street addresses."),"solid")
-      +"<div class='grid'>"+blk("filters","Show","<p>☑ APRS ☑ Packet ☑ JS8 ☑ VARA ☐ fldigi<br>☑ 2 m ☑ 40 m ☑ 20 m …<br>☐ only hamlets up now</p>")
-      +blk("selected","W4ERJ · EM93","<p class='meta'>up · reported 4 min ago · v0.2.0</p><p>APRS 144.390 · PKT 14.105 · JS8 7.078 · <b>VARA 7.105 (on now)</b></p>"+note("The same text a <b>MODES</b> query returns over the air."))
+      +"<div class='grid'>"+blk("filters","Show","<p>☑ APRS ☑ Packet ☑ JS8 ☑ VARA ☑ PSK31/fldigi<br>☑ 2 m ☑ 40 m ☑ 20 m …<br>☐ only hamlets up now</p>")
+      +blk("selected","W4ERJ · EM93","<p class='meta'>up · reported 4 min ago · v0.2.0</p><p>APRS 144.390 · PKT 14.105 · JS8 7.078/14.078 · <b>VARA 7.105/14.105 (on now)</b> · PSK31 7.070/14.070</p>"+note("The same text a <b>MODES</b> query returns over the air."))
       +blk("list","Table view","<p>Sortable list of every hamlet (for screen readers and phones).</p>")+"</div></div>";}},
     news:{t:"News",h:"News",render:function(){
       return "<p class='lede'>Releases, station updates and on-the-air reports. RSS feed for anyone who wants to follow.</p>"
