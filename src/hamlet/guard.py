@@ -51,7 +51,9 @@ def span(ch, dial: float) -> tuple[float, float]:
         return dial, dial
     centre = getattr(ch, "carrier", 1500) if ch.kind == "keyboard" else 1500
     lo, hi = (centre - bw / 2) / 1e6, (centre + bw / 2) / 1e6
-    return (dial - hi, dial - lo) if "LSB" in (ch.freq or "").upper() else (dial + lo, dial + hi)
+    near = ch.freq_near(dial) if hasattr(ch, "freq_near") else None
+    side = near[1] if near else ("LSB" if "LSB" in (ch.freq or "").upper() else "USB")
+    return (dial - hi, dial - lo) if side == "LSB" else (dial + lo, dial + hi)
 
 
 def plain_text(payload: bytes) -> bool:
@@ -105,8 +107,9 @@ class Guard:
     def _rule(self, ch, kind: str, state: str) -> tuple[bool, str]:
         if kind == "sysop" or state == "attended":
             return True, "attended (local/remote control, §97.109)"
-        want = mhz(ch.freq)
         real = self.actual_mhz(ch)
+        near = ch.freq_near(real) if hasattr(ch, "freq_near") else None
+        want = near[0] if near else mhz(ch.freq)
         f = real if real is not None else want
         if real is not None and want is not None and abs(real - want) > 0.002 and kind != "reply":
             return False, (f"radio is on {real:.4f} MHz, not on this channel's {want:g} MHz: "

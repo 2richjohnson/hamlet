@@ -466,14 +466,14 @@ function renderChans() {
     const ks = c.kind === "keyboard" ? ((S.status.keyboard || {})[c.key] || {}) : null;
     const bk = vs ? (vs.remote ? `<b class="ok">connected with ${esc(vs.remote)}</b>${vs.ptt ? " · <b class='warnc'>TX</b>" : ""}`
                     : vs.listening ? `<b class="ok">answering VARA calls</b>` : `<span class="warnc">not answering</span>: ${esc(vs.why || "")}`)
-             : ks ? (ks.up ? `<b class="ok">fldigi up</b> · ${esc(ks.modem)}${ks.tx ? " · <b class='warnc'>TX</b>" : ""} · answers <span class="mono">${esc(c.call)} DE &lt;call&gt; … K</span> at ${(parseFloat(c.freq) + (c.carrier || 1500) / 1e6).toFixed(4)} MHz (dial ${esc(c.freq)}, ${c.carrier || 1500} Hz)`
+             : ks ? (ks.up ? `<b class="ok">fldigi up</b> · ${esc(ks.modem)}${ks.tx ? " · <b class='warnc'>TX</b>" : ""} · answers <span class="mono">${esc(c.call)} DE &lt;call&gt; … K</span> at ${chFreqs(c).map(f => (f.mhz + (c.carrier || 1500) / 1e6).toFixed(4)).join(" / ")} MHz (dial ${esc(c.freq)}, ${c.carrier || 1500} Hz)`
                        : `<span class="warnc">fldigi not connected</span>${ks.error ? ": " + esc(ks.error) : ""}`)
              : c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
     const btext = c.kind === "aprs" ? c.status : c.beacon;
     return `<div class="card chan ${c.kind}">
       <div class="row"><span class="name">${esc(c.name)}</span><span class="spacer"></span><span class="chip">${c.kind}</span><span class="chip">ch${c.port}</span></div>
-      ${c.net ? `<div class="small" style="margin-top:4px">Now on <b class="mono">${esc(c.net)}</b>${c.freq && c.net.indexOf(parseFloat(c.freq).toFixed(3)) < 0 ? ` <span class="warnc">(configured for ${esc(c.freq)})</span>` : ""}</div>` : ""}
+      ${c.net ? `<div class="small" style="margin-top:4px">Now on <b class="mono">${esc(c.net)}</b>${c.freq && !chFreqs(c).some(f => c.net.indexOf(f.mhz.toFixed(3)) >= 0) ? ` <span class="warnc">(configured for ${esc(c.freq)})</span>` : ""}</div>` : ""}
       <div class="mono" style="margin:6px 0">${esc(c.call)}${c.path.length? " <span class='muted small'>via "+esc(c.path.join(","))+"</span>":""}</div>
       <div class="small muted">${bk}</div>
       ${btext? `<div class="small mono" style="margin-top:4px">"${esc(btext)}"</div>`:""}
@@ -874,12 +874,21 @@ function wfColor(v) {  // 0..1 -> dark blue, cyan, yellow, red
   }
   return stops[stops.length - 1].slice(1);
 }
+// A channel can list several frequencies ("7.105 USB, 14.105 USB"). Is the radio on one of them, sideband included?
+function chFreqs(c) {
+  return String(c.freq || "").split(/[,;|]/).map(p => { const m = p.match(/\d+(?:\.\d+)?/); if (!m) return null;
+    const u = p.toUpperCase(); return {mhz: +m[0], side: u.includes("LSB") ? "LSB" : u.includes("USB") ? "USB" : ""}; }).filter(Boolean);
+}
+function chOnRadio(c, r) {
+  if (!r || !r.up) return null;
+  const mhz = r.freq / 1e6, mode = (r.mode || "").toUpperCase();
+  return chFreqs(c).find(f => Math.abs(mhz - f.mhz) <= 0.002 && (!f.side || !/USB|LSB/.test(mode) || mode.includes(f.side))) || null;
+}
 // The waterfall shows the radio, whatever it's tuned to: no picker. Channels on the same radio share its sound card,
 // so the audio comes from any of them; the markers come from the channel the radio is actually on.
 function wfLive() {
   if (!RIG || !RIG.up || !S) return null;
-  const mhz = RIG.freq / 1e6;
-  return (S.channels || []).find(c => (c.on_rig || c.key === RIG.channel) && Math.abs(mhz - parseFloat(c.freq)) <= 0.002) || null;
+  return (S.channels || []).find(c => (c.on_rig || c.key === RIG.channel) && chOnRadio(c, RIG)) || null;
 }
 function wfAudio() {
   const list = (S.channels || []).filter(c => c.waterfall), live = wfLive();
@@ -1014,14 +1023,14 @@ function rigBuild(r) {
 function rigWhere(r) {
   const mine = S ? S.channels.filter(c => c.on_rig || c.key === r.channel) : [];
   if (!mine.length) return "";
-  const mhz = r.freq / 1e6, near = c => Math.abs(mhz - parseFloat(c.freq)) <= 0.002;
+  const mhz = r.freq / 1e6, near = c => !!chOnRadio(c, r);
   const live = mine.filter(near);
   if (live.length) {
     const rest = mine.filter(c => !near(c));
     return `<div class="small" style="margin-top:8px"><span class="ok">●</span> On <b>${live.map(c => esc(c.name)).join(", ")}</b>`
       + (rest.length ? `<span class="muted">. ${rest.map(c => esc(c.name)).join(", ")} ${rest.length > 1 ? "wait" : "waits"} until you tune there.</span>` : "") + `</div>`;
   }
-  return `<div class="alert" style="margin-top:8px">Radio is on ${(mhz).toFixed(3)} MHz, which isn't any channel's frequency (${mine.map(c => esc(c.name) + " " + esc(c.freq)).join(", ")}). Unattended beacons and sends on those channels are held until you tune to one.</div>`;
+  return `<div class="alert" style="margin-top:8px">Radio is on ${(mhz).toFixed(3)} ${esc(r.mode || "")}, which isn't any channel's frequency and sideband (${mine.map(c => esc(c.name) + " " + esc(c.freq)).join(", ")}). Unattended beacons and sends on those channels are held until you tune to one.</div>`;
 }
 function renderRig(r) {
   if (!r) return; RIG = r; $("#rigcard").style.display = ""; if (r.presets) rigBuild(r);
@@ -1104,7 +1113,7 @@ function radRender() {
       <button class="btn" style="padding:3px 9px" onclick="radToggleRemove('${c.key}')">${RAD.removes.includes(c.key) ? "Undo remove" : "Remove"}</button></div>
     ${fld(`r-${c.key}-name`, "Name", c.name)}
     ${fld(`r-${c.key}-call`, "Callsign-SSID", c.call, 'style="text-transform:uppercase"')}
-    ${fld(`r-${c.key}-freq`, "Frequency (what this channel is for)", c.freq, "", "e.g. 144.390 or 14.105 LSB. The transmit gate uses it to pick the Part 97 rules.")}
+    ${fld(`r-${c.key}-freq`, "Frequency (what this channel is for)", c.freq, "", "e.g. 144.390 or 14.105 LSB. Several are fine: 7.105 USB, 14.105 USB. The transmit gate uses it to pick the Part 97 rules.")}
     ${c.kind === "vara" ? `<label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="r-${c.key}-bw" style="display:block;margin-top:3px">
       ${[500, 2300, 2750].map(b => `<option value="${b}" ${b === c.bw ? "selected" : ""}>${b} Hz${b === 500 ? " (may answer unattended outside the segments)" : ""}</option>`).join("")}</select></label>` : ""}
     ${c.kind === "keyboard" ? `<label class="small" style="display:block;margin-top:8px">Mode<select id="r-${c.key}-preset" style="display:block;margin-top:3px">

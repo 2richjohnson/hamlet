@@ -151,7 +151,8 @@ class Station:
         except KeyError:
             return ""
         real = self.guard.actual_mhz(ch)
-        return net_label(real if real is not None else mhz(ch.freq))
+        near = ch.freq_near(None)
+        return net_label(real if real is not None else (near[0] if near else None))
 
     def status(self) -> dict:
         return {"kiss": self.kiss_up, "agw": self.agw_up, "js8": self.js8_up,
@@ -565,11 +566,13 @@ class Station:
         link = self.keyboards.get(ch.key)
         if not link or not link.up:
             return False, (link.error if link and link.error else "fldigi isn't running")
-        real, want = self.guard.actual_mhz(ch), mhz(ch.freq)
+        real = self.guard.actual_mhz(ch)
+        near = ch.freq_near(real)
+        want = near[0] if near else mhz(ch.freq)
         if real is not None and want is not None and abs(real - want) > 0.002:
             return False, f"radio is on {real:.4f} MHz, not this channel's {want:g} MHz"
         mode = (self.actual_mode(ch) or "").upper()
-        side = "LSB" if "LSB" in (ch.freq or "").upper() else "USB"
+        side = (near[1] if near else "") or "USB"
         if mode and side not in mode:
             return False, f"radio is in {mode}, this channel needs {side}"
         return True, f"{ch.mode} on {link.modem}"
@@ -813,10 +816,12 @@ class Station:
         link = self.vara[ch.key]
         if not link.up:
             return False, "the VARA modem isn't running"
-        real, want = self.guard.actual_mhz(ch), mhz(ch.freq)
+        real = self.guard.actual_mhz(ch)
+        near = ch.freq_near(real)
+        want = near[0] if near else mhz(ch.freq)
         if real is not None and want is not None and abs(real - want) > 0.003:
-            return False, f"radio is on {real:.4f} MHz, not this channel's {want:g} MHz"
-        side = next((sb for sb in ("USB", "LSB") if sb in (ch.freq or "").upper()), None)
+            return False, f"radio is on {real:.4f} MHz, not on any of this channel's frequencies ({ch.freq})"
+        side = (near[1] if near else "") or None
         mode = (self.actual_mode(ch) or "").upper()
         if side and mode and side not in mode:
             return False, f"radio is in {mode}, this channel needs {side}"

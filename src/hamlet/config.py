@@ -48,6 +48,27 @@ class Channel:
     carrier: int = 1500  # keyboard: audio offset (Hz) the mode sits at above the dial
 
     @property
+    def freqs(self) -> list[tuple[float, str]]:
+        """Every frequency this channel works on: freq may list several, e.g. "7.105 USB, 14.105 USB".
+        Each is (MHz, "USB" | "LSB" | "")."""
+        out = []
+        for part in re.split(r"[,;|]", self.freq or ""):
+            m = re.search(r"\d+(?:\.\d+)?", part)
+            if m:
+                side = next((sb for sb in ("USB", "LSB") if sb in part.upper()), "")
+                out.append((float(m.group()), side))
+        return out
+
+    def freq_near(self, mhz: float | None) -> tuple[float, str] | None:
+        """The configured frequency closest to where the radio is (the first one if that's unknown)."""
+        fs = self.freqs
+        if not fs:
+            return None
+        if mhz is None:
+            return fs[0]
+        return min(fs, key=lambda f: abs(f[0] - mhz))
+
+    @property
     def uses_direwolf(self) -> bool:
         return self.kind in DIREWOLF_KINDS
 
