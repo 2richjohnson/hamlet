@@ -1,0 +1,91 @@
+# Cross-Mode Calls (draft, not built)
+
+The idea: you're on CW (or RTTY, JS8 or APRS) and you send `CALL W2ABC` to W4ERJ's hamlet. HAMLET works out whether it can reach
+W2ABC. Then it introduces you, relays the conversation, or tells you W2ABC isn't available and offers to take a message.
+If it doesn't know where W2ABC is, it asks the hamlets it has links to.
+
+This builds on what the protocol already has: `CALL`, `WHERE`, `HOME`, `GATEWAY` and the "introduce, then step out" rendezvous
+([Protocol](protocol.md#people-first-rendezvous)). The new piece is a **live relay**, used only when an introduction can't work.
+
+## The order HAMLET tries things
+
+1. **Introduce.** "W2ABC is on APRS near you and says Y. Meet on 7.045 CW?" The two hams then work each other directly and the node steps out.
+   This is the people-first default.
+2. **Relay live, when that's practical.** Use it when the two of you share no mode or band that both can reach. HAMLET passes lines back and forth, labelled with who said what.
+3. **Store and forward.** "No answer from W2ABC. Leave a message: MSG W2ABC <text>." This already works today, across modes.
+
+## What the caller sees
+
+```text
+K1XYZ (CW)        : CALL W2ABC
+W4ERJ hamlet      : W2ABC HEARD 12 MIN AGO ON APRS. ASKING, STBY
+   (to W2ABC, APRS): K1XYZ ON CW WANTS TO CHAT VIA W4ERJ. Y/N/SKED
+W2ABC (APRS)      : Y
+W4ERJ hamlet      : W2ABC SAYS Y. GO AHEAD, YOU ARE RELAYED. END WITH 73
+K1XYZ (CW)        : GM OM UR 579 HR IN CT BK
+   (to W2ABC)     : K1XYZ: GM OM UR 579 HR IN CT
+W2ABC (APRS)      : TNX FB SIGS HR SC 73
+   (to K1XYZ, CW) : W2ABC: TNX FB SIGS HR SC 73 K
+```
+
+If W2ABC doesn't answer: `NO ANSWER FROM W2ABC (APRS, 2 TRIES). MSG W2ABC <TEXT> TO LEAVE ONE.`
+
+If the node knows nothing about W2ABC: `W2ABC NOT HEARD HERE. ASKING NEARBY HAMLETS, ANSWER IN ~5 MIN, OR MSG W2ABC <TEXT>`.
+
+## Is it reachable? What the node knows
+
+| Answer | Based on | What HAMLET does |
+|---|---|---|
+| **Here now** | Heard in the last few minutes on a channel this node can transmit on, legally, now | Ask W2ABC: `Y/N/SKED` |
+| **Around** | Heard in the last few hours, or a fresh `QRV` | Try once, then fall back to storing the message |
+| **Lives elsewhere** | `HOME W2ABC` = another hamlet, or a neighbour's answer to `WHERE` | Introduce ("send to W2ABC@K3HUB"). Forward the message there; that hamlet delivers live when it hears W2ABC |
+| **Unknown** | Nothing anywhere | Store the message; it's delivered if W2ABC turns up |
+
+## When a live relay is practical
+
+| Situation | Live relay? | Why |
+|---|---|---|
+| The two legs are on **different radios** (CW on the FT-991A, W2ABC on the VHF APRS radio) | Yes | Both legs can be up together |
+| Both legs on **one HF radio**, different frequencies or modes | No: store and forward, or introduce | One radio can be in only one place at a time |
+| Both legs on the **same channel** (both on Net 105) | Introduce instead | They can already hear each other; there's nothing to relay |
+| A leg on **slow HF** (JS8) | Turn-based only | A line takes about a minute; make the handover explicit (`BK`, `K`) |
+| W2ABC is at **another hamlet** | Not live: introduce and forward | Multi-hop HF links take minutes per turn. Live relay only over fast links (VHF packet) and only if both nodes support it |
+
+## Part 97: what allows it
+
+| Rule | What it means for a relay |
+|---|---|
+| **Third-party traffic (§97.115)** | Both ends are licensed hams, so a relay between them isn't third-party traffic. Never relay non-hams (for example unlicensed Meshtastic) onto amateur RF |
+| **Automatic control (§97.221)** | The node's message *to* W2ABC isn't a reply to W2ABC, so on HF that leg needs the automatic-control segments, or you at the console. VHF/UHF is fine unattended. Answering the caller is a reply (≤500 Hz anywhere on HF) |
+| **CW is not RTTY/data** | §97.221 covers RTTY and data only. A CW leg the node *sends* needs a control operator present, so CW relays are attended-only. Taking CW in (decoding) is fine. RTTY falls under §97.221 like data |
+| **Station ID (§97.119)** | The node identifies on every leg it transmits on, and labels relayed text `W2ABC:`. An ID at least every 10 minutes in long relays (HAMLET uses 9, as on VARA) |
+| **Plain text, logged** | Both legs go in the station log and show in the console Monitor |
+
+## Asking other hamlets ("where is W2ABC?")
+
+- **Ask your neighbours, not the whole network.** A `WHERE W2ABC` query goes only to hamlets this node already has a link to, with a hop limit of 2.
+  Each query has an id, so a hamlet that sees it twice drops the copy.
+- **Answers are small, stale-stamped facts:** `W2ABC HEARD 1855Z AT K3HUB VIA APRS`, or `HOME W2ABC = K3HUB`. They're cached for an hour.
+  "Not known" is cached too, so the same question isn't asked again right away.
+- **Mostly passive.** Hamlets that already forward mail to each other piggyback a short "heard lately" list on that session.
+  Most `WHERE` questions get answered from this cache, with no extra transmissions.
+- **Where it goes over the air:** between hamlets, on VHF packet or inside the HF automatic-control segments (Net 105 at 14.105 qualifies). Elsewhere on HF, only while attended.
+- **Privacy:** answers are coarse (which hamlet, which mode, how long ago), never a position. A ham can set `UNLISTED` at their home hamlet.
+- **Abuse limits:** a few `CALL` and `WHERE` requests per caller per hour. A probe to W2ABC isn't repeated if they said N, until they speak again.
+
+## New verbs (all optional, so older nodes simply ignore them)
+
+| Verb | Meaning |
+|---|---|
+| `CALL <call>` | Already in the protocol. Now it starts the flow above |
+| `Y` / `N` / `SKED <time> <freq>` | W2ABC's answer to a probe |
+| `73` or `B` | End the relay; either side can |
+| `WHERE <call> [id] [hops]` | Node-to-node form of the existing `WHERE` |
+| `CAPS ... relay/0` | "This node can do live relays" |
+
+## Open questions for Rich
+
+1. **Relay by default, or introduce by default?** People-first says introduce, and relay only as a fallback.
+2. **CW in:** decode CW ourselves, or use fldigi (which also covers RTTY and PSK) through its XML-RPC interface?
+3. **Who may start a relay?** Anyone, or only stations with a `HOME` at a hamlet?
+4. **One relay at a time per node?** Probably, plus a time limit (for example 20 minutes).

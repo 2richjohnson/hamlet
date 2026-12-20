@@ -87,3 +87,7 @@ Newest first.
 - **CW ID** every 9 minutes in long sessions and after CQs (Rich: "trigger an id").
 - **VARA CQ beacon;** heard map V marker plus a mode on every station.
 - **JS8 transmit enabled:** @ALLCALL announcement from the console; JF8Call keys through rigctld.
+
+## 2026-12-20 Cross-mode calls (draft)
+- Rich asked about cross-mode chat: call W2ABC through the hamlet from CW or RTTY; the hamlet checks reachability, relays or says "not available", and asks other hamlets.
+- Drafted [Cross-Mode Calls](crossmode.md). The order is: introduce first, relay live only when that's practical, otherwise store and forward. Neighbour-only `WHERE` with hop limit 2 and caching. The Part 97 limits are noted (CW legs attended-only; HF probes need the segments or an operator present).
