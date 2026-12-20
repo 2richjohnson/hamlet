@@ -34,6 +34,11 @@ def _base(name: str) -> str:
     return n[:-4] if n.endswith(".exe") else n
 
 
+def _norm(path_or_cmdline: str) -> str:
+    """Compare paths the way Windows does: either slash, any case, quotes ignored."""
+    return path_or_cmdline.replace("\\", "/").replace('"', "").lower()
+
+
 def list_procs() -> list[Proc]:
     """Running processes: (pid, executable name, command line). Best effort; empty if we can't tell."""
     out: list[Proc] = []
@@ -75,9 +80,9 @@ def find(cfg, procs: list[Proc]) -> list[dict]:
     found = []
     fl = [c for c in cfg.channels if c.kind == "keyboard" and c.driver == "fldigi"]
     if fl:
-        ours = [str(fldigi_config_dir(cfg, c)) for c in fl]
+        ours = [_norm(str(fldigi_config_dir(cfg, c))) for c in fl]
         for p in procs:
-            if p.name == "fldigi" and not any(o in p.cmdline for o in ours):
+            if p.name == "fldigi" and not any(o in _norm(p.cmdline) for o in ours):
                 ch = fl[0]
                 found.append({"id": f"fldigi:{p.pid}", "program": "fldigi", "pid": p.pid, "channel": ch.key,
                               "cmdline": p.cmdline[:200],

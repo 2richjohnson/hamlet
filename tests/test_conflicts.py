@@ -100,3 +100,10 @@ def test_api_lists_and_closes(tmp_path, monkeypatch):
     r = c.post("/api/conflicts/close", json={"id": "fldigi:200"})
     assert r.status_code == 200 and "closed" in r.json()["detail"]
     assert c.get("/api/conflicts").json()["conflicts"] == []
+
+
+def test_windows_style_command_line_is_recognised_as_ours(tmp_path):
+    cfg, _ = make(tmp_path)
+    d = str(tmp_path / "fldigi-psk").replace("/", "\\").upper()
+    ours = Proc(100, "fldigi", f'"C:\\Program Files\\fldigi\\fldigi.exe" --config-dir "{d}" --xmlrpc-server-port 7362')
+    assert find(cfg, [ours]) == []
