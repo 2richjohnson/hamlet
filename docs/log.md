@@ -91,3 +91,6 @@ Newest first.
 ## 2026-12-20 Cross-mode calls (draft)
 - Rich asked about cross-mode chat: call W2ABC through the hamlet from CW or RTTY; the hamlet checks reachability, relays or says "not available", and asks other hamlets.
 - Drafted [Cross-Mode Calls](crossmode.md). The order is: introduce first, relay live only when that's practical, otherwise store and forward. Neighbour-only `WHERE` with hop limit 2 and caching. The Part 97 limits are noted (CW legs attended-only; HF probes need the segments or an operator present).
+
+## 2026-12-20 Emcomm (idea)
+- Rich asked whether HAMLET could be a universal emergency-communications platform. Drafted [Emergency Communications](emcomm.md): where it fits (status board for any radio, cross-mode check-ins, resource map, off-grid) and the gateways to existing systems (Winlink via Pat, NBEMS/flmsg via fldigi, NTS, AREDN). It also records the pushback (drill-tested trust, accountability, no privacy on RF, spoofing) and the advice to talk to the county EC first.
