@@ -372,6 +372,39 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         h.bus.publish("site", text=f"{ch.name}: beacon updated" + ("" if req.every else " (automatic beacon off)"))
         return {"ok": True, "field": field, "text": text, "every": req.every}
 
+    # ---- Operate window: the sysop chatting on JS8 / fldigi (counts as attended)
+    def _op_channel(key: str):
+        try:
+            ch = h.cfg.channel(key)
+        except KeyError:
+            raise HTTPException(404, f"no channel {key}")
+        if ch.kind not in ("js8", "keyboard"):
+            raise HTTPException(400, "the Operate window covers JS8 and fldigi channels; use Terminal for VARA and packet")
+        return ch
+
+    @app.get("/api/operate/{key}", dependencies=A)
+    def operate_get(key: str):
+        ch = _op_channel(key)
+        ok, why = h.station.operate_ready(ch)
+        kb = h.station.keyboards.get(key)
+        return {"key": key, "kind": ch.kind, "call": ch.call, "ready": ok, "why": why,
+                "text": h.station.kb_text.get(key, ""), "tx": bool(kb and kb.transmitting),
+                "can_tx": not (ch.receive_only or h.cfg.listen_only) and (ch.kind == "js8" or bool(ch.ptt))}
+
+    @app.post("/api/operate/{key}/send", dependencies=A)
+    async def operate_send(key: str, req: SendReq):
+        _op_channel(key)
+        ok, why = await h.station.operate_send(key, req.to, req.text)
+        if not ok:
+            raise HTTPException(409, why)
+        return {"ok": True, "detail": why}
+
+    @app.post("/api/operate/{key}/stop", dependencies=A)
+    async def operate_stop(key: str):
+        _op_channel(key)
+        await h.station.operate_stop(key)
+        return {"ok": True}
+
     @app.get("/api/radios", dependencies=A)
     def radios_get():
         from ..radios import radios_view

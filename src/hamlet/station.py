@@ -66,6 +66,8 @@ class Station:
     def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus, heard=None, guard: Guard | None = None):
         self.cfg, self.engine, self.store, self.bus = cfg, engine, store, bus
         self.heard = heard
+        self.kb_text: dict[str, str] = {}  # recent raw fldigi text per channel (Operate window)
+        self.rig_ptt_off = None            # async () -> None: drop PTT at the radio (set by app.build)
         self.lookup = None  # set by app.build: optional internet callsign lookup
         self.guard = guard or Guard(cfg.attend_minutes, listen_only=cfg.listen_only)
         self.guard.on_audit = self._audit
@@ -546,6 +548,7 @@ class Station:
             self.bus.publish("link", link="keyboard", up=up, channel=ch.key, program=prof.name)
 
         def rx(chars: str) -> None:
+            self.kb_text[ch.key] = (self.kb_text.get(ch.key, "") + chars)[-8000:]  # for the Operate window
             self.bus.publish("keyboard_rx", channel=ch.key, text=chars)
 
         return KeyboardLink(prof, ch.preset, ch.call, lambda o: self._on_over(ch, o),
@@ -585,14 +588,61 @@ class Station:
             return False, f"radio is in {mode}, this channel needs {side}"
         return True, f"{ch.mode} on {link.modem}"
 
-    async def keyboard_send(self, ch: Channel, to: str, text: str, kind: str = "reply") -> bool:
+    # ---------------------------------------------------------------- Operate window (sysop chatting on JS8 / fldigi)
+    def operate_ready(self, ch: Channel) -> tuple[bool, str]:
+        if ch.kind == "keyboard":
+            return self.keyboard_ready(ch)
+        from .js8 import on_js8_dial
+        link = self.links.get(ch.key)
+        if not link or not link.up:
+            return False, "JS8 program isn't connected"
+        real = self.guard.actual_mhz(ch)
+        if real is not None and not on_js8_dial(real):
+            return False, f"radio is on {real:.4f} MHz, not a JS8 frequency"
+        return True, "ready"
+
+    async def operate_send(self, key: str, to: str, text: str) -> tuple[bool, str]:
+        """The sysop typed this in the Operate window: it counts as being at the console (attended)."""
+        ch = self.cfg.channel(key)
+        to, text = to.strip().upper(), " ".join(text.split())
+        if not text:
+            return False, "nothing to send"
+        if self.cfg.listen_only or ch.receive_only:
+            return False, "this channel is receive-only"
+        self.guard.activity()
+        ok, why = self.operate_ready(ch)
+        if not ok:
+            return False, why
+        if ch.kind == "js8":
+            if not self._js8_send(ch, to or "@ALLCALL", text, kind="sysop"):
+                return False, "not sent (see Activity)"
+            return True, "queued in JF8Call"
+        # fldigi: addressed overs are framed the ham way; free text (a CQ) goes as typed, with our call added if missing
+        if not to and ch.call.upper() not in text.upper():
+            text = f"{text} de {ch.call}"
+        asyncio.get_running_loop().create_task(self.keyboard_send(ch, to, text, kind="sysop", raw=not to))
+        return True, "sending"
+
+    async def operate_stop(self, key: str) -> None:
+        """STOP TX: abort the program's transmission and drop PTT at the radio, whatever keyed it."""
+        ch = self.cfg.channel(key)
+        link = self.keyboards.get(ch.key)
+        if link is not None:
+            with contextlib.suppress(Exception):
+                await link.call("abort")
+        if self.rig_ptt_off is not None:
+            with contextlib.suppress(Exception):
+                await self.rig_ptt_off()
+        self.bus.publish("guard", channel=ch.key, kind="sysop", state=self.guard.state(), text="STOP TX from the console")
+
+    async def keyboard_send(self, ch: Channel, to: str, text: str, kind: str = "reply", raw: bool = False) -> bool:
         from .cwid import ptt_for
         from .keyboard import frame_reply
         ok, why = self.keyboard_ready(ch)
         if not ok:
             self.bus.publish("guard", channel=ch.key, kind=kind, state=self.guard.state(), text=f"not sent: {why}")
             return False
-        over = frame_reply(to, ch.call, text)
+        over = text + "\n" if raw else frame_reply(to, ch.call, text)
         if not self._allowed(ch, kind, over.encode("utf-8", "replace")):
             return False
         ptt = ptt_for(ch.ptt)
@@ -605,7 +655,7 @@ class Station:
         except Exception as e:
             self.bus.publish("error", text=f"{ch.name}: {e}")
             return False
-        self.bus.publish("monitor", dir="tx", channel=ch.key, src=ch.call, dst=to, path=[], info=over.strip())
+        self.bus.publish("monitor", dir="tx", channel=ch.key, src=ch.call, dst=to or "CQ", path=[], info=over.strip())
         return True
 
     # ---------------------------------------------------------------- AGW side (connected mode)

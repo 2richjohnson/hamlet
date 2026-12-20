@@ -289,7 +289,7 @@ class HeardMap:
             modes = sorted({self.mode_of.get(k, "") for k in chans} - {""})
             out.append({
                 "call": s["call"], "type": typ, "kinds": sorted(kinds), "modes": modes, "alias": s["alias"], "comment": s["comment"],
-                "symbol": s["symbol"], "grid": s["grid"], "neighbours": s["neighbours"],
+                "symbol": s["symbol"], "grid": s["grid"], "neighbours": s["neighbours"], "snr": s.get("snr"),
                 "direct": heard_direct, "via": via, "live": live, "last": last,
                 "channels": {k: {kk: c.get(kk) for kk in ("band", "last", "direct", "via", "count", "net", "nets")}
                              for k, c in chans.items()},

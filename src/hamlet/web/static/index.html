@@ -15,6 +15,15 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <style>
+#op .opgrid{display:grid;grid-template-columns:230px 1fr;gap:12px}
+@media (max-width:760px){#op .opgrid{grid-template-columns:1fr} #opheardcard{order:2}}
+#opheard div{padding:5px 6px;border-radius:6px;cursor:pointer;display:flex;gap:6px;align-items:baseline}
+#opheard div:hover,#opheard div.sel{background:var(--panel2)}
+#opconv{height:380px;overflow-y:auto;font-family:var(--mono);font-size:13.5px;background:#0b1520;border:1px solid var(--line);border-radius:8px;padding:8px}
+#opconv .l{padding:2px 0;white-space:pre-wrap;word-break:break-word}
+#opconv .tx{color:var(--amber)} #opconv .auto{color:#9fb3c8} #opconv .hrd{color:var(--muted)} #opconv .me{color:var(--green)}
+#opstop{background:var(--red);border-color:var(--red);color:#fff;font-weight:800}
+#optxlamp{display:none;background:var(--red);color:#fff;border-radius:6px;padding:2px 10px;font-weight:800;font-family:var(--mono)}
 @keyframes talkflow { to { stroke-dashoffset: -22; } }
 .talk-live { stroke-dasharray: 10 12; animation: talkflow .9s linear infinite; filter: drop-shadow(0 0 3px rgba(255,255,255,.55)); }
 .talk-pair { font-family: ui-monospace, monospace; }
@@ -163,6 +172,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <button data-t="msg">Messages<span class="badge" id="bmsg" style="display:none"></span></button>
   <button data-t="mail">Mail</button>
   <button data-t="chat">Chat<span class="badge" id="bchat" style="display:none"></span></button>
+  <button data-t="op">Operate</button>
   <button data-t="term">Terminal</button>
   <button data-t="site">Site editor</button>
   <button data-t="radios">Radios</button>
@@ -304,6 +314,32 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <p class="small muted">Callers page you by typing <span class="mono">CHAT</span> in a packet session. Accept the page to switch them into live chat; they type <span class="mono">/EXIT</span> to go back to the menu. Sending without accepting delivers a one-line note.</p>
 </section>
 
+<section id="op">
+  <div class="row" style="margin-bottom:10px">
+    <select id="opch"></select>
+    <span id="opwhere" class="small"></span>
+    <span id="optxlamp">TX</span>
+    <span class="spacer"></span>
+    <button class="btn" id="opstop" title="Stop transmitting now: aborts the program and drops PTT at the radio">■ STOP TX</button>
+  </div>
+  <div class="opgrid">
+    <div class="card" id="opheardcard" style="padding:10px"><h3>Heard <span class="muted small" style="text-transform:none;letter-spacing:0">(click to address)</span></h3>
+      <div id="opheard" class="small"></div></div>
+    <div>
+      <div class="row small" style="margin-bottom:6px"><b id="opconvtitle">Conversation</b><span class="spacer"></span>
+        <label id="oprawlbl" title="Raw shows everything fldigi prints, including noise. Clean shows only lines with a callsign in them."><input type="checkbox" id="opraw"> raw text</label></div>
+      <div id="opconv"></div>
+      <div class="row" style="margin-top:8px">
+        <input type="text" id="opto" placeholder="To (blank = CQ / @ALLCALL)" style="max-width:190px;text-transform:uppercase">
+        <input type="text" id="optext" placeholder="Type and press Enter" style="flex:1;min-width:200px">
+        <button class="btn pri" id="opsend">Send</button>
+      </div>
+      <div class="row small" id="opmacros" style="margin-top:6px"></div>
+      <div class="small muted" style="margin-top:6px" id="ophelp"></div>
+    </div>
+  </div>
+</section>
+
 <section id="term">
   <div class="row" style="margin-bottom:10px">
     <select id="tport"></select>
@@ -441,6 +477,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   if (b.dataset.t === "site" && !$("#sitetext").value) loadSite();
   if (b.dataset.t === "map") showMap();
   if (b.dataset.t === "term") termQuick();
+  if (b.dataset.t === "op") opShow();
   if (b.dataset.t === "radios" && !RAD) loadRadios();
 });
 
@@ -876,6 +913,126 @@ setInterval(() => { if ($("#map-tab").classList.contains("on")) loadMap(); }, 30
 $("#mlocal").onclick = () => fit(false); $("#mall").onclick = () => fit(true);
 let mapT; function mapSoon() { if (!$("#map-tab").classList.contains("on")) return; clearTimeout(mapT); mapT = setTimeout(loadMap, 2000); }
 
+
+// --- Operate: the sysop chatting on JS8 and fldigi modes. VARA and packet live in Terminal.
+const OP = {key: "", picked: 0, log: {}, raw: {}, heard: {}, mapT: 0};
+const opChans = () => (S && S.channels || []).filter(c => c.kind === "js8" || c.kind === "keyboard");
+const opCh = () => opChans().find(c => c.key === OP.key);
+const CALLRX = /\b([A-Z]{1,2}\d[A-Z]{1,4}|\d[A-Z]\d[A-Z]{1,3})(?:\/[A-Z0-9]+)?\b/;
+function opMon(e) {
+  if (!opChans().some(c => c.key === e.channel)) return;
+  const L = OP.log[e.channel] = OP.log[e.channel] || [];
+  if (L.some(x => x.ts === e.ts && x.src === e.src && x.info === e.info)) return;
+  L.push(e); if (L.length > 400) L.shift();
+  if (e.dir === "rx" && e.src) OP.heard[e.channel + "|" + e.src] = {call: e.src, ts: e.ts, ch: e.channel};
+  if (opOn() && e.channel === OP.key) opDraw();
+}
+function opRx(e) {
+  OP.raw[e.channel] = ((OP.raw[e.channel] || "") + e.text).slice(-8000);
+  if (opOn() && e.channel === OP.key) { clearTimeout(OP.t); OP.t = setTimeout(opDraw, 250); }
+}
+const opOn = () => $("#op").classList.contains("on");
+function opCleanLines(raw) {  // fldigi prints noise as junk: keep lines that look like real text with a callsign
+  const out = [];
+  raw.split(/\r?\n/).forEach(line => {
+    for (let i = 0; i < line.length; i += 90) {
+      const s = line.slice(i, i + 90).trim(); if (s.length < 4) continue;
+      const good = (s.match(/[A-Za-z0-9 .,?\/-]/g) || []).length / s.length;
+      if (good > 0.88 && CALLRX.test(s.toUpperCase())) out.push(s);
+    }
+  });
+  return out.slice(-60);
+}
+function opShow() {
+  const sel = $("#opch"), list = opChans();
+  if (!list.length) { $("#opconv").innerHTML = '<div class="l hrd">No JS8 or fldigi channel is set up. Add one in Radios. (VARA and packet: use the Terminal tab.)</div>'; return; }
+  if (sel.options.length !== list.length) sel.innerHTML = list.map(c => `<option value="${c.key}">${esc(c.name)}</option>`).join("");
+  const live = wfLive && wfLive();
+  if (!OP.key || (live && list.some(c => c.key === live.key) && Date.now() - OP.picked > 60000)) OP.key = live && list.some(c => c.key === live.key) ? live.key : (OP.key || list[0].key);
+  sel.value = OP.key;
+  (S.events || []).forEach(e => { if (e.type === "monitor") opMon(e); });
+  opLoad();
+}
+async function opLoad() {
+  if (!OP.key) return;
+  try {
+    const r = await api("/api/operate/" + OP.key);
+    OP.info = r; if (r.text && !(OP.raw[OP.key] || "").length) OP.raw[OP.key] = r.text;
+  } catch (e) { OP.info = {ready: false, why: e.message}; }
+  try {
+    const m = await api("/api/map?hours=3");
+    m.stations.forEach(s => { const c = s.channels[OP.key]; if (c) OP.heard[OP.key + "|" + s.call] = {call: s.call, ts: c.last, ch: OP.key, grid: s.grid, snr: s.snr}; });
+  } catch (e) {}
+  opDraw();
+}
+function opWhere() {
+  const c = opCh(), i = OP.info || {};
+  if (!c) return "";
+  if (i.ready) return `<span class="ok">● radio here</span> <span class="mono">${RIG && RIG.up ? (RIG.freq / 1e6).toFixed(3) + " " + esc(RIG.mode || "") : ""}</span>`
+    + (i.can_tx === false ? ` <span class="warnc">· receive only: HAMLET can't key the radio for this channel (Radios → PTT)</span>` : "");
+  const f = chFreqs(c), here = RIG && RIG.up ? RIG.freq / 1e6 : 0;
+  const pick = f.slice().sort((a, b) => Math.abs(a.mhz - here) - Math.abs(b.mhz - here))[0];
+  return `<span class="warnc">● ${esc(i.why || "not ready")}</span>` + (pick ? ` <button class="btn" onclick="opTune()">Tune to ${pick.mhz.toFixed(3)}</button>` : "");
+}
+function opTune() {
+  const c = opCh(); if (!c) return;
+  const f = chFreqs(c), here = RIG && RIG.up ? RIG.freq / 1e6 : 0;
+  const p = f.slice().sort((a, b) => Math.abs(a.mhz - here) - Math.abs(b.mhz - here))[0];
+  if (!p) return;
+  const busy = (S.channels || []).filter(x => x.key !== c.key && x.on_rig && chOnRadio(x, RIG)).map(x => x.name);
+  if (busy.length && !confirm(`This takes the radio off ${busy.join(", ")}. Tune to ${p.mhz.toFixed(3)}?`)) return;
+  rigSet({hz: Math.round(p.mhz * 1e6), mode: p.side === "LSB" ? "PKTLSB" : "PKTUSB"}).then(() => setTimeout(opLoad, 1500));
+}
+function opDraw() {
+  const c = opCh(); if (!c) return;
+  const js8 = c.kind === "js8", me = (S.station && S.station.call) || c.call;
+  $("#opwhere").innerHTML = opWhere();
+  $("#optxlamp").style.display = RIG && RIG.ptt ? "" : "none";
+  $("#oprawlbl").style.display = js8 ? "none" : "";
+  $("#opconvtitle").textContent = js8 ? "JS8 traffic" : `${c.name}: what fldigi hears`;
+  const now = Date.now() / 1000;
+  const heard = Object.values(OP.heard).filter(h => h.ch === c.key && now - h.ts < 3 * 3600).sort((a, b) => b.ts - a.ts).slice(0, 40);
+  const to = $("#opto").value.toUpperCase();
+  $("#opheard").innerHTML = `<div data-call="" class="${to ? "" : "sel"}"><b>${js8 ? "@ALLCALL" : "CQ (everyone)"}</b></div>`
+    + heard.map(h => `<div data-call="${esc(h.call)}" class="${to === h.call ? "sel" : ""}"><b class="mono">${esc(h.call)}</b><span class="muted">${h.grid ? esc(h.grid.slice(0, 4)) : ""}${h.snr != null ? " " + h.snr + " dB" : ""} · ${ago(h.ts).replace(" ago", "")}</span></div>`).join("")
+    || "";
+  $("#opheard").querySelectorAll("div").forEach(d => d.onclick = () => { $("#opto").value = d.dataset.call; opDraw(); $("#optext").focus(); });
+  // conversation
+  const L = (OP.log[c.key] || []).filter(e => !(e.dst === "@HB" && !e.info));
+  let lines = L.map(e => ({ts: e.ts, cls: e.dir === "tx" ? "tx" : (e.dst === me || (e.dst || "").split("-")[0] === me.split("-")[0]) ? "me" : "", txt:
+    e.dir === "tx" ? `${e.src} → ${e.dst}: ${e.info}` : e.dst === "@HB" ? `${e.src}: ${e.info}` : `${e.src} → ${e.dst}: ${e.info}`}));
+  if (!js8) {
+    const raw = OP.raw[c.key] || "";
+    if ($("#opraw").checked) lines = [{ts: now, cls: "hrd", txt: raw.slice(-4000) || "(nothing yet)"}];
+    else lines = lines.concat(opCleanLines(raw).map(s => ({ts: 0, cls: "hrd", txt: "… " + s})));
+  }
+  const box = $("#opconv"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.innerHTML = lines.length ? lines.slice(-200).map(l => `<div class="l ${l.cls}">${l.ts ? hhmm(l.ts) + " " : ""}${esc(l.txt)}</div>`).join("")
+    : `<div class="l hrd">Nothing yet on ${esc(c.name)}. ${js8 ? "Directed calls, @ALLCALLs and heartbeats show here." : "Lines with a callsign in them show here; tick raw text to see everything."}</div>`;
+  if (atEnd) box.scrollTop = box.scrollHeight;
+  // macros: they fill the box, you press Send
+  const call = c.call, grid = (S.station && S.station.grid || "").slice(0, 6), name = S.station && S.station.sysop ? S.station.sysop.split(" ")[0] : "";
+  const M = js8 ? [["CQ", "", `CQ CQ ${grid.slice(0, 4)}`], ["SNR?", null, "SNR?"], ["Name/QTH", null, `${name ? "NAME " + name.toUpperCase() + " " : ""}QTH ${grid.slice(0, 4)}`], ["HAMLET", null, "HAMLET MICROSITE HERE, SEND ME MENU"], ["73", null, "73 TNX"]]
+    : [["CQ", "", `CQ CQ CQ de ${call} ${call} ${call} pse K`], ["Reply", null, "TNX FOR THE CALL, UR RST 599 599"], ["Name/QTH", null, `${name ? "Name " + name + ", " : ""}QTH ${grid}`], ["HAMLET", null, `HAMLET microsite here. Send: ${call} DE <your call> MENU K`], ["73", null, "73 TNX QSO SK"]];
+  $("#opmacros").innerHTML = '<span class="muted">Fill in:</span> ' + M.map((m, i) => `<button class="btn" data-m="${i}">${m[0]}</button>`).join(" ");
+  $("#opmacros").querySelectorAll("button").forEach(b => b.onclick = () => { const m = M[+b.dataset.m]; if (m[1] !== null) $("#opto").value = m[1]; $("#optext").value = m[2]; $("#optext").focus(); });
+  $("#ophelp").innerHTML = js8 ? "Sent by JF8Call at the next JS8 slot. Blank To = @ALLCALL. Typing here counts as being at the console."
+    : `Addressed sends are framed <span class="mono">K1ABC DE ${esc(call)} … K</span>; blank To sends your text as typed (your call is added if missing). Typing here counts as being at the console.`;
+}
+async function opSend() {
+  const to = $("#opto").value.trim(), text = $("#optext").value.trim();
+  if (!text) return;
+  try { const r = await api(`/api/operate/${OP.key}/send`, {json: {to, text}}); toast(r.detail || "Sent"); $("#optext").value = ""; }
+  catch (e) { toast(e.message); opLoad(); }
+}
+$("#opsend").onclick = opSend;
+$("#optext").onkeydown = e => { if (e.key === "Enter") opSend(); };
+$("#opto").oninput = () => opDraw();
+$("#opraw").onchange = opDraw;
+$("#opch").onchange = () => { OP.key = $("#opch").value; OP.picked = Date.now(); opLoad(); };
+$("#opstop").onclick = async () => { try { await api(`/api/operate/${OP.key || (opChans()[0] || {}).key}/stop`, {method: "POST"}); toast("TX stopped"); } catch (e) { toast(e.message); } };
+setInterval(() => { if (opOn()) opLoad(); }, 15000);
+
 // --- attendance (compliance guard)
 let interacted = false;
 ["click","keydown","touchstart"].forEach(ev => document.addEventListener(ev, () => { interacted = true; }, {passive:true}));
@@ -1103,6 +1260,7 @@ function renderRig(r) {
      : '<span class="muted">Meters (power, SWR, ALC) show while transmitting.</span>';
   $("#rigseen").textContent = "updated " + new Date().toLocaleTimeString();
   if (typeof wfChannels === "function" && S) wfChannels();
+  if (typeof opOn === "function" && opOn()) opDraw();
 }
 function rigAgo(ts) { const s = Math.round(Date.now() / 1000 - ts); return s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago"; }
 async function rigSet(body) {
@@ -1330,6 +1488,8 @@ $("#radapply").onclick = async () => {
 
 // --- live events
 function onEvent(e) {
+  if (e.type === "keyboard_rx") { opRx(e); return; }
+  if (e.type === "monitor") opMon(e);
   switch (e.type) {
     case "monitor": addMonitor(e); mapSoon(); return;
     case "vara": if (S.status) { S.status.vara = S.status.vara || {}; Object.assign(S.status.vara[e.channel] = S.status.vara[e.channel] || {}, {listening: e.listening, why: e.text}); renderChans(); } return;

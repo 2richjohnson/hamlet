@@ -7,7 +7,7 @@ import time
 
 
 class Bus:
-    EPHEMERAL = {"heard"}  # high-rate nudges for live views; not kept in history
+    EPHEMERAL = {"heard", "keyboard_rx"}  # high-rate nudges for live views; not kept in history
     def __init__(self, history: int = 500):
         self._subs: set[asyncio.Queue] = set()
         self.history: collections.deque = collections.deque(maxlen=history)

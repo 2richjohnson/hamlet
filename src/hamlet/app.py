@@ -79,6 +79,7 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
         rig.on_rig = on_rig
         station.guard.actual_mhz = lambda ch: rig.actual_mhz() if on_rig(ch) else None
         station.actual_mode = lambda ch: rig.actual_mode() if on_rig(ch) else None
+        station.rig_ptt_off = lambda: rig._cmd("T 0")
     heard.mode_of = {c.key: c.mode for c in cfg.channels}
     heard.band_of = {c.key: ("js8" if c.kind == "js8" else c.band) for c in cfg.channels}
     heard.mine = {c.call.upper() for c in cfg.channels} | {cfg.call.upper()}

@@ -104,3 +104,19 @@ async def test_sysop_can_send_js8_message(js8rig):
     assert route == "js8"
     await until(lambda: fake.sent)
     assert fake.sent[0] == "K4ABC SKED 2100Z?"
+
+
+
+async def test_operate_window_sends_allcall_and_directed(js8rig):
+    h, fake = js8rig
+    ok, why = await h.station.operate_send("js8", "", "cq cq em93")
+    assert ok, why
+    await until(lambda: fake.sent)
+    assert fake.sent[-1] == "@ALLCALL CQ CQ EM93"
+    ok, _ = await h.station.operate_send("js8", "k4abc", "gm")
+    await until(lambda: len(fake.sent) >= 2)
+    assert ok and fake.sent[-1] == "K4ABC GM"
+    assert h.station.guard.state() == "attended"
+    h.station.guard.actual_mhz = lambda ch: 7.105
+    ok, why = await h.station.operate_send("js8", "", "CQ")
+    assert not ok and "not a JS8 frequency" in why
