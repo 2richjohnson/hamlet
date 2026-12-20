@@ -9,5 +9,5 @@ datas += collect_data_files("sounddevice", include_py_files=False) + collect_dat
 a = Analysis(["hamlet_main.py"], pathex=[], datas=datas, hiddenimports=hidden, excludes=["tkinter", "pytest"])
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="HAMLET", console=False,
-          icon="hamlet.ico", version="version_info.txt")
+          icon="hamlet.ico")
 coll = COLLECT(exe, a.binaries, a.datas, name="HAMLET")
