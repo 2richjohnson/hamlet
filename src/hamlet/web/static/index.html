@@ -244,7 +244,9 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 <section id="mon">
   <div class="row" style="margin-bottom:10px">
     <select id="monchan"><option value="">All channels</option></select>
+    <select id="mondir"><option value="">Received &amp; sent</option><option value="rx">Received only</option><option value="tx">Sent only</option></select>
     <label class="small"><input type="checkbox" id="monpause"> pause</label>
+    <span class="small muted" id="moncount"></span>
     <button class="btn" id="monclear">Clear</button>
     <span class="muted small">Decoded traffic: <span class="rx">RX</span> / <span class="tx">TX</span></span>
   </div>
@@ -532,12 +534,22 @@ function fillPorts() {
 
 // --- monitor & activity
 const ACT = {guard:"⛔ Guard", attend:"Control", notified:"Notice acked", aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", qrv:"QRV"};
+function monShown(d) {  // a line is shown when it matches the channel filter and the RX/TX choice
+  const f = $("#monchan").value, dir = $("#mondir").value;
+  return (!f || d.dataset.ch === f) && (!dir || d.className === dir);
+}
+function monFilter() {
+  let n = 0;
+  for (const d of $("#monitor").children) { const on = monShown(d); d.style.display = on ? "" : "none"; n += on; }
+  $("#moncount").textContent = `${n} of ${$("#monitor").children.length} lines`;
+}
 function addMonitor(e) {
   if ($("#monpause").checked) return;
-  const f = $("#monchan").value; if (f && e.channel !== f) return;
-  const d = document.createElement("div"); d.className = e.dir;
+  const d = document.createElement("div"); d.className = e.dir; d.dataset.ch = e.channel;
   d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}: ${e.info}`;
+  d.style.display = monShown(d) ? "" : "none";  // kept even when hidden, so changing the filter shows it
   const m = $("#monitor"); m.prepend(d); while (m.children.length > 800) m.lastChild.remove();
+  clearTimeout(addMonitor.t); addMonitor.t = setTimeout(monFilter, 300);
 }
 function addActivity(e) {
   if (!ACT[e.type]) return;
@@ -548,7 +560,9 @@ function addActivity(e) {
   const d = document.createElement("div"); d.textContent = `${hhmm(e.ts)} ${ACT[e.type]} · ${t}`;
   const a = $("#activity"); a.prepend(d); while (a.children.length > 200) a.lastChild.remove();
 }
-$("#monclear").onclick = () => $("#monitor").innerHTML = "";
+$("#monclear").onclick = () => { $("#monitor").innerHTML = ""; monFilter(); };
+$("#monchan").onchange = monFilter;
+$("#mondir").onchange = monFilter;
 
 // --- messages
 $("#msend").onclick = async () => {
