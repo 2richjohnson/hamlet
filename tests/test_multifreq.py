@@ -41,3 +41,11 @@ def test_span_uses_the_sideband_of_the_matching_frequency():
     assert hi < 14.105
     lo, hi = span(ch, 7.105)
     assert lo > 7.105
+
+
+def test_net_label_knows_the_sideband():
+    from hamlet.rig import net_label
+    assert net_label(14.105, "PKTLSB").startswith("Net 105")
+    assert net_label(14.105, "PKTUSB").startswith("VarAC 20m")
+    assert net_label(14.105).startswith("Net 105")
+    assert net_label(7.078, "PKTUSB").startswith("JS8 40m")

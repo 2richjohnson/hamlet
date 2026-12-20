@@ -19,17 +19,21 @@ PRESETS = [  # (label, Hz, Hamlib mode); DATA modes keep the mic muted and the p
     ("PSK31 40m", 7_070_000, "PKTUSB"),
     ("PSK31 20m", 14_070_000, "PKTUSB"),
 ]
-NETS = [  # well-known spots, so heard lists can say "Net 40" instead of a bare number
-    (14.105, "Net 105"), (7.104, "Net 40"), (10.144, "Net 30"), (14.078, "JS8 20m"), (7.078, "JS8 40m"),
-    (144.390, "APRS"), (145.010, "Pkt 145.010"),
+NETS = [  # well-known spots, so heard lists can say "Net 40" instead of a bare number. Sideband matters at shared
+    # spots: 14.105 LSB is Net 105 packet, 14.105 USB is the VarAC calling frequency.
+    (14.105, "Net 105", "LSB"), (7.104, "Net 40", "LSB"), (10.144, "Net 30", "LSB"),
+    (14.105, "VarAC 20m", "USB"), (7.105, "VarAC 40m", "USB"),
+    (14.078, "JS8 20m", ""), (7.078, "JS8 40m", ""), (14.070, "PSK31 20m", ""), (7.070, "PSK31 40m", ""),
+    (144.390, "APRS", ""), (145.010, "Pkt 145.010", ""),
 ]
 
 
-def net_label(mhz: float | None) -> str:
+def net_label(mhz: float | None, mode: str | None = None) -> str:
     if mhz is None:
         return ""
-    for f, name in NETS:
-        if abs(mhz - f) <= 0.002:
+    m = (mode or "").upper()
+    for f, name, side in NETS:
+        if abs(mhz - f) <= 0.002 and (not side or not m or side in m or not ("USB" in m or "LSB" in m)):
             return f"{name} · {f:.3f}"
     return f"{mhz:.3f} MHz"
 
@@ -96,7 +100,7 @@ class Rig:
         ptt = (await self._cmd("t"))[0] == "1"
         power = await self._level("RFPOWER")
         st = {"up": True, "name": self.name, "channel": self.channel, "freq": freq, "mode": mode,
-              "net": net_label(freq / 1e6),
+              "net": net_label(freq / 1e6, mode),
               "passband": int(pb), "ptt": ptt,
               "power_set_w": round(power * self.max_watts) if power is not None else None}
         if ptt:  # meters only mean something while transmitting

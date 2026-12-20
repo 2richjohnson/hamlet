@@ -152,7 +152,9 @@ class Station:
             return ""
         real = self.guard.actual_mhz(ch)
         near = ch.freq_near(None)
-        return net_label(real if real is not None else (near[0] if near else None))
+        if real is not None:
+            return net_label(real, self.actual_mode(ch) if callable(getattr(self, "actual_mode", None)) else None)
+        return net_label(near[0] if near else None, near[1] if near else None)
 
     def status(self) -> dict:
         return {"kiss": self.kiss_up, "agw": self.agw_up, "js8": self.js8_up,
