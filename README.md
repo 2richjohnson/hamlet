@@ -54,7 +54,18 @@ audio and PTT are working. `hamlet setup --dry-run` shows what it would do witho
 
 Upgrading later: `pipx upgrade hamlet-radio`, then `systemctl --user restart hamlet`.
 
-Windows: not yet (planned: an installer that bundles Direwolf and Hamlib).
+### Windows (early test version)
+
+Download `HAMLET-<version>-windows-setup.exe` from the [releases page](https://github.com/2richjohnson/hamlet/releases)
+and run it. No administrator rights are needed. It installs HAMLET together with Direwolf 1.8.1 and
+Hamlib 4.7.2 (rigctld), and HAMLET starts and stops them itself. The console opens in your browser at
+http://localhost:8090. Use Start menu → **Stop HAMLET** to stop it.
+
+- It starts receive-only. Set your callsign, then add radios in the **Radios** tab.
+- Sound cards are chosen by name (e.g. `USB Audio CODEC`).
+- PTT uses a COM port's RTS/DTR or CM108, because Direwolf for Windows can't key through Hamlib.
+- The installer isn't code-signed yet. Windows SmartScreen will warn: choose *More info → Run anyway*.
+- Settings, messages and logs live in `%LOCALAPPDATA%\HAMLET`.
 
 What it does today:
 
