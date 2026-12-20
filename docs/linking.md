@@ -43,7 +43,26 @@ There are no acks and no connections: two-way is proven by the `H=` lists. That'
 **Getting linked quickly:** when a node hears a *new* hamlet, it sends its own HELLO after a random 10–60 s (listening first that
 the channel is clear). Within a minute or two both are Linked, with no need to wait for the next scheduled HELLO.
 
-**Interval:** every 30–60 minutes with random jitter, never faster (quiet by default).
+**Interval (decided):** every **30 minutes**, ± a few minutes of random jitter.
+
+**Start-up probe: like TCP's SYN (decided).** When a node starts, or its radio arrives on a link frequency, it listens briefly,
+then sends a **probe**, a HELLO that asks for answers:
+
+```text
+HAMLET HELLO? W4ERJ EM93 M=PSK31,JS8,VARA500 DE W4ERJ
+```
+
+| Step | Like TCP | What happens |
+|---|---|---|
+| 1. `HELLO?` | SYN | "I'm here, who else is?" |
+| 2. `HELLO` with `H=W4ERJ` | SYN-ACK | Each hamlet that heard it answers after a random 10–60 s (listening first), listing the prober. The prober now knows the link works both ways |
+| 3. `HELLO` with `H=` the answerers | ACK | About 90 s later the prober sends one ordinary HELLO naming everyone who answered. Now they all count it as Linked |
+
+The links are up within a couple of minutes instead of half an hour. Then everyone goes back to the 30-minute rhythm.
+Guardrails:
+
+- at most one probe per channel every 10 minutes, so restarts or retuning don't spam (the last probe time is remembered across restarts);
+- a node never answers the same prober twice in that window.
 
 ## What a link is good for
 
@@ -108,6 +127,6 @@ Ham ALE is organised by HFLink.
 
 ## Open questions for Rich
 
-1. Interval: 30 or 60 minutes?
+1. ~~Interval~~: decided, 30 minutes plus a start-up probe.
 2. Should HAMLET pick a default link frequency inside a segment on 40 m and 20 m (to be chosen carefully, away from Winlink/VARA gateways)?
 3. Show Linked hamlets in the console now (a neighbour list on the dashboard), before any forwarding is built?

@@ -103,3 +103,6 @@ Newest first.
 
 ## 2026-12-20 Hamlet-to-hamlet links (draft)
 - Rich: nodes sharing a frequency (e.g. PSK31) should sync and form a "recent", not stateful, link. Drafted [Hamlet-to-Hamlet Links](linking.md): one HELLO line with a heard list (two-way when you see yourself in a neighbour's list), soft state expiring after 3 missed intervals, a triggered HELLO for quick linking. Part 97: unattended HELLOs only on VHF/UHF or inside the §97.221(b) segments, so a link frequency is needed per band.
+
+## 2026-12-20 Links: decisions
+- HELLO every 30 minutes. A start-up probe `HELLO?` (like SYN) is answered by HELLOs naming the prober (SYN-ACK), then the prober sends one HELLO naming them (ACK), so links form in about 2 minutes. At most one probe per channel per 10 minutes.
