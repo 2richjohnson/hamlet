@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET: every station is a hamlet</title>
+<style>
+  :root{
+    --paper:#f5f0e6; --paper-2:#ece5d7; --ink:#1c1a17; --muted:#655e53; --rule:#d8cfbf;
+    --accent:#b8401a; --accent-ink:#8f2f10; --teal:#0f5257; --lcd:#ffb547; --night:#121418;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --text:Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif;
+    --mono:"JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--text);font-size:18px;line-height:1.55;
+       -webkit-font-smoothing:antialiased;min-height:100vh}
+  a{color:var(--accent-ink)}
+  :focus-visible{outline:3px solid var(--teal);outline-offset:3px;border-radius:4px}
+  .draft{background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:12px;text-align:center;padding:6px 12px}
+  .draft b{color:var(--lcd)}
+
+  .shell{max-width:1080px;margin:0 auto;padding:40px 28px 60px;display:grid;grid-template-columns:300px 1fr;gap:56px}
+  @media (max-width:860px){.shell{grid-template-columns:1fr;gap:22px;padding:22px 18px 40px}}
+
+  /* left: identity */
+  .id{position:sticky;top:32px;align-self:start}
+  @media (max-width:860px){.id{position:static;display:flex;align-items:center;gap:14px}}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);background:none;border:0;padding:0;cursor:pointer}
+  .brand span{font-family:var(--serif);font-size:28px;font-weight:700;letter-spacing:.08em}
+  .tag{font-family:var(--serif);font-style:italic;font-size:21px;margin:18px 0 26px;color:#2f2b26}
+  @media (max-width:860px){.tag{display:none}}
+  .trail{font-family:var(--mono);font-size:13px;color:var(--muted);border-top:1px solid var(--rule);padding-top:14px}
+  @media (max-width:860px){.trail{border:0;padding:0}}
+  .trail button{background:none;border:0;padding:0;font:inherit;color:var(--accent-ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .trail .here{color:var(--ink)}
+  .hint{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:22px;line-height:1.7}
+  .hint kbd{font-family:var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:0 6px;background:#fbf8f2;color:var(--ink)}
+  @media (max-width:860px){.hint{display:none}}
+
+  /* right: the current screen */
+  .screen{animation:in .22s ease-out}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .eyebrow{font-family:var(--mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(36px,5vw,58px);line-height:1.05;letter-spacing:-.01em;margin:10px 0 16px;text-wrap:balance}
+  h1 em{color:var(--accent)}
+  .body{max-width:34em;color:#2f2b26}
+  .body p{margin:0 0 14px;text-wrap:pretty}
+  .mono{font-family:var(--mono)}
+
+  /* the menu: numbered choices, like a hamlet on the air */
+  .menu{list-style:none;margin:28px 0 0;padding:0;border-top:2px solid var(--ink);max-width:640px}
+  .menu li{border-bottom:1px solid var(--rule)}
+  .menu button{width:100%;display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:6px;min-height:64px;padding:10px 6px;
+               background:none;border:0;text-align:left;cursor:pointer;color:var(--ink);font:inherit}
+  .menu .k{font-family:var(--mono);font-size:15px;color:var(--accent);font-weight:600}
+  .menu .l{font-family:var(--serif);font-size:23px;line-height:1.2}
+  .menu .d{display:block;font-family:var(--text);font-size:15px;color:var(--muted);margin-top:2px}
+  .menu .go{font-family:var(--mono);color:var(--muted);transition:transform .15s}
+  .menu button:hover{background:var(--paper-2)}
+  .menu button:hover .go{transform:translateX(4px);color:var(--accent)}
+  .back{margin-top:22px;font-family:var(--mono);font-size:14px;background:none;border:1.5px solid var(--ink);border-radius:6px;
+        min-height:44px;padding:0 16px;cursor:pointer;color:var(--ink)}
+  .back:hover{border-color:var(--accent);color:var(--accent)}
+
+  /* content pieces */
+  .freq{display:inline-flex;flex-wrap:wrap;gap:8px;margin:4px 0 18px}
+  .chip{font-family:var(--mono);font-size:13.5px;padding:6px 11px;border:1px solid var(--rule);border-radius:999px;background:#fbf8f2}
+  .chip b{color:var(--accent-ink)}
+  ol.steps{margin:0 0 16px;padding-left:22px}
+  ol.steps li{margin:6px 0}
+  .say{font-family:var(--mono);background:var(--ink);color:#efe9de;padding:2px 8px;border-radius:4px;font-size:15px;white-space:nowrap}
+  pre.cmd{background:var(--ink);color:#efe9de;font-family:var(--mono);font-size:14px;border-radius:8px;padding:14px 16px;margin:6px 0 16px;overflow-x:auto;max-width:640px}
+  pre.cmd .p{color:var(--lcd)} pre.cmd .c{color:#8d96a1}
+  .note{font-family:var(--mono);font-size:13px;color:var(--muted);max-width:40em}
+
+  /* what a visitor sees: one screen, four modes */
+  .seg{display:flex;gap:0;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;max-width:640px;margin:18px 0 0}
+  .seg button{flex:1;min-height:46px;border:0;border-right:1px solid var(--ink);background:none;font-family:var(--mono);font-size:14px;cursor:pointer;color:var(--ink)}
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:var(--lcd)}
+  .xcript{background:var(--night);color:#e6e1d7;font-family:var(--mono);font-size:14.5px;line-height:1.65;border-radius:0 0 10px 10px;
+          padding:18px 20px;max-width:640px;white-space:pre-wrap;min-height:200px}
+  .xcript .me{color:var(--lcd)} .xcript .dim{color:#7d8692}
+
+  /* downloads */
+  .dl{display:grid;gap:12px;max-width:640px;margin-top:8px}
+  .dl a{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;text-decoration:none;color:var(--ink);
+        border:1.5px solid var(--ink);border-radius:8px;padding:14px 18px}
+  .dl a:hover{border-color:var(--accent)}
+  .dl a.pri{background:var(--ink);color:var(--paper)}
+  .dl a.pri:hover{background:var(--accent);border-color:var(--accent)}
+  .dl b{font-family:var(--serif);font-size:21px;font-weight:600}
+  .dl small{grid-column:1;font-family:var(--mono);font-size:12.5px;opacity:.75}
+  .dl .arr{grid-row:1 / span 2;grid-column:2;font-family:var(--mono)}
+
+  /* QSL */
+  .qsl{background:#fffdf8;border:1px solid var(--rule);border-radius:6px;padding:26px 28px 22px;position:relative;max-width:460px;
+       box-shadow:0 22px 44px -28px rgba(28,26,23,.5);transform:rotate(-1deg);margin:8px 0 20px}
+  .qsl::before{content:"";position:absolute;inset:9px;border:1.5px solid var(--accent);border-radius:3px;opacity:.5;pointer-events:none}
+  .qsl .call{font-family:var(--serif);font-weight:700;font-size:72px;line-height:.9}
+  .qsl .call span{color:var(--accent)}
+  .qsl dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:14px 0 0;font-family:var(--mono);font-size:13.5px}
+  .qsl dt{color:var(--muted)} .qsl dd{margin:0}
+
+  @media (prefers-reduced-motion:reduce){.screen{animation:none}.menu .go{transition:none}}
+</style>
+</head>
+<body>
+<div class="draft">DESIGN MOCKUP 2 · <b>simple / drill-down</b> · draft copy</div>
+
+<div class="shell">
+  <aside class="id">
+    <button class="brand" data-go="home" aria-label="HAMLET home">
+      <svg width="38" height="30" viewBox="0 0 38 30" aria-hidden="true">
+        <path d="M2 28V16l7-6 7 6v12z" fill="none" stroke="#1c1a17" stroke-width="2"/>
+        <path d="M14 28V12l8-7 8 7v16z" fill="#b8401a" stroke="#1c1a17" stroke-width="2"/>
+        <path d="M28 28V18l5-4 5 4v10" fill="none" stroke="#1c1a17" stroke-width="2"/>
+        <path d="M22 5V0" stroke="#1c1a17" stroke-width="2"/><circle cx="22" cy="1" r="1.6" fill="#1c1a17"/>
+        <path d="M0 29h38" stroke="#1c1a17" stroke-width="2"/>
+      </svg>
+      <span>HAMLET</span>
+    </button>
+    <p class="tag">Every station is a hamlet.</p>
+    <nav class="trail" id="trail" aria-label="You are here"></nav>
+    <div class="hint">This site works like a hamlet on the air.<br>
+      Press <kbd>1</kbd>–<kbd>5</kbd> to choose, <kbd>0</kbd> to go back.</div>
+  </aside>
+
+  <main id="screen" class="screen" aria-live="polite"></main>
+</div>
+
+<script>
+(function(){
+  var REL = "https://github.com/2richjohnson/hamlet/releases/latest";
+  var S = {
+    home:{t:"Home", eyebrow:"An open protocol for amateur radio",
+      h:"Put a little <em>website</em> on the air.",
+      b:"<p>HAMLET turns your station into a small microsite: a notice board, a mailbox and a way to page you. Other hams visit with whatever they already run, from an APRS handheld to VARA on HF. No internet needed.</p>",
+      m:[["what","What is HAMLET?","The idea in one minute"],
+         ["visit","Visit a hamlet","Try W4ERJ's from your radio"],
+         ["run","Run your own","Windows, Raspberry Pi or Linux"],
+         ["download","Download","Version 0.2.0"],
+         ["about","About","Who's behind it"]]},
+
+    what:{t:"What is HAMLET?", eyebrow:"The idea",
+      h:"A modern BBS, for every mode.",
+      b:"<p>Packet bulletin boards gave hams a place to visit. HAMLET keeps that spirit: you write a few pages once, and HAMLET serves them at whatever size each visitor's mode can carry. That might be a 67-character card on APRS, a menu on packet, or a page on VARA.</p><p>It's plain text, open and documented, so anyone can build a compatible station.</p>",
+      m:[["looks","What a visitor sees","The same hamlet in four modes"],
+         ["inside","What's in a hamlet","Pages, messages, paging"],
+         ["rules","How it stays legal","Part 97 built in"]]},
+
+    looks:{t:"What a visitor sees", eyebrow:"One hamlet, four modes",
+      h:"Same pages, sized to the mode.", b:"<p>Pick a mode to see a visit to W4ERJ.</p>", demo:true},
+
+    inside:{t:"What's in a hamlet", eyebrow:"Inside",
+      h:"Three things, kept small.",
+      b:"<p><b>Pages.</b> News, your station, anything you like, written in one plain text file.</p><p><b>Messages.</b> Visitors leave a message with <span class='mono'>MSG</span>. They can leave one for another ham too, who picks it up with <span class='mono'>R</span> on their next visit.</p><p><b>Paging.</b> A visitor types <span class='mono'>CHAT</span> and your console lets you know, so a visit can turn into a real contact.</p>"},
+
+    rules:{t:"How it stays legal", eyebrow:"Part 97",
+      h:"One gate for everything it sends.",
+      b:"<p>Every transmission goes through one check first. That check knows what's allowed unattended and what needs you at the console, and it holds HAMLET to those rules.</p><p>It answers by itself only where §97.221 allows unattended replies. Beacons go out only on channels meant for them. HAMLET identifies on schedule, including a CW ID every nine minutes in long VARA sessions. Nothing on the air is encrypted.</p>"},
+
+    visit:{t:"Visit a hamlet", eyebrow:"Try it now",
+      h:"Visit W4ERJ with the radio you have.",
+      b:"<p>W4ERJ's hamlet is in Johnston, South Carolina (EM93). Choose your mode.</p>",
+      m:[["v-aprs","APRS","Any APRS radio · 2 m"],
+         ["v-pkt","HF packet","Net 105 · 20 m"],
+         ["v-js8","JS8","JS8Call or JF8Call · 40 m"],
+         ["v-vara","VARA","VarAC or VARA HF · 40 m"]]},
+
+    "v-aprs":{t:"APRS", eyebrow:"Visit · APRS",
+      h:"Send a question mark.",
+      b:"<div class='freq'><span class='chip'><b>144.390</b> MHz</span><span class='chip'>to <b>W4ERJ-10</b></span></div><ol class='steps'><li>Open your radio's APRS message screen.</li><li>Send <span class='say'>?</span> to <span class='mono'>W4ERJ-10</span>.</li><li>The menu comes back as a message. Reply with a number to open a page, or <span class='say'>MSG your text</span> to leave a message.</li></ol><p class='note'>Each reply fits in one APRS message (67 characters) and is acked like any other.</p>"},
+
+    "v-pkt":{t:"HF packet", eyebrow:"Visit · HF packet",
+      h:"Connect, like a BBS.",
+      b:"<div class='freq'><span class='chip'><b>14.105</b> MHz LSB</span><span class='chip'>300 baud</span><span class='chip'>connect <b>W4ERJ-7</b></span></div><ol class='steps'><li>Set your TNC to 300 baud on Net 105.</li><li><span class='say'>C W4ERJ-7</span></li><li>Pick from the numbered menu. <span class='mono'>0</span> goes back, <span class='mono'>B</span> says bye.</li></ol>"},
+
+    "v-js8":{t:"JS8", eyebrow:"Visit · JS8",
+      h:"Ask for the menu.",
+      b:"<div class='freq'><span class='chip'><b>7.078</b> MHz USB</span><span class='chip'>to <b>W4ERJ</b></span></div><ol class='steps'><li>In JS8Call, send a directed message: <span class='say'>W4ERJ MENU</span></li><li>Answer with a number to read a page.</li></ol><p class='note'>W4ERJ has one HF radio, so the station is on one HF mode at a time. If you don't hear it here, try VARA or packet.</p>"},
+
+    "v-vara":{t:"VARA", eyebrow:"Visit · VARA",
+      h:"Connect from VarAC.",
+      b:"<div class='freq'><span class='chip'><b>7.105</b> MHz USB</span><span class='chip'><b>500 Hz</b> mode</span><span class='chip'>connect <b>W4ERJ</b></span></div><ol class='steps'><li>Set VarAC to the 500 Hz bandwidth.</li><li>Call <span class='mono'>W4ERJ</span>. The hamlet answers with its menu as plain text.</li><li>Type a number to read a page, or <span class='say'>MSG your text</span>.</li></ol><p class='note'>500 Hz keeps the signal narrow enough to be answered without an operator present (§97.221(c)).</p>"},
+
+    run:{t:"Run your own", eyebrow:"Set up a station",
+      h:"Your hamlet, in an afternoon.",
+      b:"<p>A browser setup page walks you through radio, sound card and push-to-talk. You won't need to edit config files.</p>",
+      m:[["r-win","Windows","One installer, no admin rights"],
+         ["r-pi","Raspberry Pi or Linux","Runs as background services"],
+         ["r-sim","No radio yet","Try it with a simulated band"],
+         ["r-need","What you'll need","Radios and interfaces that work"]]},
+
+    "r-win":{t:"Windows", eyebrow:"Run · Windows",
+      h:"Install, then open your browser.",
+      b:"<ol class='steps'><li>Download <span class='mono'>HAMLET-0.2.0-windows-setup.exe</span>. It bundles Direwolf and Hamlib.</li><li>Run it. Windows SmartScreen may warn because the installer isn't signed yet. Choose <i>More info → Run anyway</i>.</li><li>HAMLET opens its setup page in your browser.</li></ol><div class='dl'><a class='pri' href='"+REL+"'><b>Windows installer</b><small>0.2.0 · 37 MB · GitHub Releases</small><span class='arr'>↓</span></a></div>"},
+
+    "r-pi":{t:"Raspberry Pi or Linux", eyebrow:"Run · Pi / Linux",
+      h:"Three commands.",
+      b:"<pre class='cmd'><span class='p'>$</span> sudo apt install direwolf libhamlib-utils pipx\n<span class='p'>$</span> pipx install hamlet-radio\n<span class='p'>$</span> hamlet setup      <span class='c'># then open http://&lt;pi&gt;:8090</span></pre><p class='note'>Plain Raspberry Pi OS is fine. A 1 GB Pi 4 is enough.</p>"},
+
+    "r-sim":{t:"No radio yet", eyebrow:"Run · simulator",
+      h:"Try it on a pretend band.",
+      b:"<pre class='cmd'><span class='p'>$</span> pipx install hamlet-radio\n<span class='p'>$</span> hamlet --sim</pre><p>HAMLET runs against a simulated band, so you can set up your pages and explore the console before you connect a radio.</p>"},
+
+    "r-need":{t:"What you'll need", eyebrow:"Run · gear",
+      h:"Probably what you have.",
+      b:"<div class='freq'><span class='chip'>FT-991A · USB</span><span class='chip'>HT + AIOC</span><span class='chip'>Digirig</span><span class='chip'>Mobilinkd</span><span class='chip'>any KISS TNC</span></div><p>Packet and APRS run through Direwolf. JS8 runs through JF8Call and VARA through XARA, and HAMLET starts and supervises both. One radio can serve all of them, one mode at a time.</p>"},
+
+    download:{t:"Download", eyebrow:"Version 0.2.0",
+      h:"Get HAMLET.",
+      b:"<div class='dl'><a class='pri' href='"+REL+"'><b>Windows installer</b><small>includes Direwolf 1.8.1 and Hamlib 4.7.2</small><span class='arr'>↓</span></a><a href='https://pypi.org/project/hamlet-radio/'><b>Python package</b><small>pipx install hamlet-radio · Pi, Linux, Mac</small><span class='arr'>→</span></a><a href='https://github.com/2richjohnson/hamlet'><b>Source code</b><small>github.com/2richjohnson/hamlet · open source</small><span class='arr'>→</span></a></div>"},
+
+    about:{t:"About", eyebrow:"About",
+      h:"From a shack in Johnston, S.C.",
+      b:"<div class='qsl'><div class='call'>W4<span>E</span>RJ</div><dl><dt>Op</dt><dd>Rich Johnson</dd><dt>Grid</dt><dd>EM93</dd><dt>Licensed</dt><dd>1980</dd><dt>Rig</dt><dd>Yaesu FT-991A · Raspberry Pi 4</dd></dl></div><p>HAMLET started with a question: why can't a station here easily reach the packet networks a few hundred kilometres away without the internet? The answer is on purpose a humble one: plain conventions anyone can follow, and software that helps hams find each other on the air.</p>"}
+  };
+
+  // parent of each screen, for the back button and the trail
+  var parent = {home:null};
+  Object.keys(S).forEach(function(k){ (S[k].m||[]).forEach(function(c){ parent[c[0]] = k; }); });
+  parent.looks = "what";
+
+  var DEMO = {
+    APRS:"<span class='me'>you → W4ERJ-10: ?</span>\nW4ERJ hamlet, Johnston SC: 1=News 2=Station 3=HAMLET. MSG/? any\n<span class='me'>you → W4ERJ-10: 1</span>\nNEWS: Hamlet testing on APRS, 145.010 pkt &amp; Net 105. 0=Menu\n\n<span class='dim'>one APRS message per reply · 67 characters</span>",
+    Packet:"<span class='me'>cmd: C W4ERJ-7</span>\n*** CONNECTED to W4ERJ-7\nWelcome to W4ERJ's hamlet in Johnston, South Carolina (EM93).\n 1 Station news\n 2 About the station\n 3 What is HAMLET?\nW4ERJ-7&gt; <span class='me'>1</span>\nThe hamlet is on the air for testing: APRS via the local digi,\npacket on 145.010, and 20 m HF packet on Network 105 (14.105).",
+    JS8:"<span class='me'>YOU: W4ERJ MENU</span>\nW4ERJ: YOU W4ERJ HAMLET, JOHNSTON SC: 1=NEWS 2=STATION 3=HAMLET. MSG/? ANY\n<span class='me'>YOU: W4ERJ 3</span>\nW4ERJ: YOU HAMLET: OPEN ANY-MODE MICROSITE &amp; MSG PROTOCOL. 0=MENU\n\n<span class='dim'>short lines · JS8 sends about a character a second</span>",
+    VARA:"<span class='dim'>*** connected W4ERJ · 500 Hz</span>\nWelcome to W4ERJ's hamlet in Johnston, South Carolina (EM93).\nRich Johnson, licensed since 1980. Read the news, leave me a\nmessage (MSG &lt;text&gt;), or type CHAT to page me.\n 1 Station news  2 About the station  3 What is HAMLET?\n<span class='me'>&gt; MSG Heard you fine on 40, 73</span>\nStored for W4ERJ. Tnx!"
+  };
+
+  var el = document.getElementById("screen"), trail = document.getElementById("trail"), cur = "home";
+
+  function path(k){ var p=[]; while(k){ p.unshift(k); k=parent[k]; } return p; }
+
+  function render(k){
+    if(!S[k]) k = "home";
+    cur = k; var s = S[k];
+    var h = "<div class='eyebrow'>"+s.eyebrow+"</div><h1>"+s.h+"</h1><div class='body'>"+s.b+"</div>";
+    if(s.demo){
+      h += "<div class='seg' role='group' aria-label='Mode'>" + Object.keys(DEMO).map(function(m,i){
+        return "<button data-demo='"+m+"' aria-pressed='"+(i===0)+"'>"+m+"</button>"; }).join("") + "</div>"
+        + "<div class='xcript' id='xc'>"+DEMO.APRS+"</div>";
+    }
+    if(s.m){
+      h += "<ul class='menu'>" + s.m.map(function(c,i){
+        return "<li><button data-go='"+c[0]+"'><span class='k'>"+(i+1)+"</span><span class='l'>"+c[1]+"<span class='d'>"+c[2]+"</span></span><span class='go'>→</span></button></li>";
+      }).join("") + "</ul>";
+    }
+    if(parent[k]) h += "<button class='back' data-go='"+parent[k]+"'>0 · Back to "+S[parent[k]].t+"</button>";
+    el.innerHTML = h;
+    el.classList.remove("screen"); void el.offsetWidth; el.classList.add("screen");
+    var p = path(k);
+    trail.innerHTML = p.map(function(x,i){
+      return i===p.length-1 ? "<span class='here'>"+S[x].t+"</span>" : "<button data-go='"+x+"'>"+S[x].t+"</button>";
+    }).join(" / ");
+    document.title = (k==="home" ? "" : s.t+" · ") + "HAMLET";
+    var want = k==="home" ? "" : k;
+    if(location.hash.slice(1) !== want) history.pushState(null, "", want ? "#"+want : location.pathname);
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener("click", function(e){
+    var g = e.target.closest("[data-go]");
+    if(g){ render(g.getAttribute("data-go")); return; }
+    var d = e.target.closest("[data-demo]");
+    if(d){
+      [].forEach.call(document.querySelectorAll("[data-demo]"), function(b){ b.setAttribute("aria-pressed", b===d); });
+      document.getElementById("xc").innerHTML = DEMO[d.getAttribute("data-demo")];
+    }
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
+    var s = S[cur];
+    if(e.key === "0" || e.key === "Backspace"){ if(parent[cur]){ e.preventDefault(); render(parent[cur]); } }
+    else if(e.key === "Escape"){ render("home"); }
+    else if(/^[1-9]$/.test(e.key) && s.m && s.m[+e.key-1]){ render(s.m[+e.key-1][0]); }
+  });
+  window.addEventListener("popstate", function(){ render(location.hash.slice(1) || "home"); });
+  render(location.hash.slice(1) || "home");
+})();
+</script>
+</body>
+</html>
