@@ -6,6 +6,7 @@ import base64
 import contextlib
 import hashlib
 import secrets
+import sys
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -23,6 +24,11 @@ class SendReq(BaseModel):
     to: str
     text: str
     route: str = "auto"
+
+
+class CloseReq(BaseModel):
+    id: str
+    force: bool = False
 
 
 class TextReq(BaseModel):
@@ -404,6 +410,35 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         _op_channel(key)
         await h.station.operate_stop(key)
         return {"ok": True}
+
+    # ---- the user's own fldigi / JS8Call running beside HAMLET's (never closed without the operator's say-so)
+    @app.get("/api/conflicts", dependencies=A)
+    async def conflicts_get():
+        from ..conflicts import find, list_procs
+        return {"conflicts": find(h.cfg, await asyncio.to_thread(list_procs))}
+
+    @app.post("/api/conflicts/close", dependencies=A)
+    async def conflicts_close(req: CloseReq):
+        from .. import conflicts
+        found = {c["id"]: c for c in conflicts.find(h.cfg, await asyncio.to_thread(conflicts.list_procs))}
+        ok, why = await conflicts.close(h.cfg, req.id, req.force)
+        if not ok:
+            raise HTTPException(409, why)
+        c = found.get(req.id)
+        restarted = ""
+        if c:  # now let HAMLET's own copy have the radio, sound card and port
+            name = conflicts.helper_name(h.cfg, c)
+            sup = getattr(h, "supervisor", None)
+            if sup is not None and name in sup.programs:
+                await sup.restart(name)
+                restarted = name
+            elif sys.platform.startswith("linux"):
+                p = await asyncio.create_subprocess_exec("systemctl", "--user", "try-restart", name,
+                                                         stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+                if await p.wait() == 0:
+                    restarted = name
+        h.bus.publish("program", name=c["program"] if c else "?", text=f"{why}" + (f"; HAMLET restarted {restarted}" if restarted else ""))
+        return {"ok": True, "detail": why, "restarted": restarted}
 
     @app.get("/api/radios", dependencies=A)
     def radios_get():

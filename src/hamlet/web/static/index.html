@@ -181,6 +181,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 <main>
 
 <section id="dash" class="on">
+  <div id="conflicts"></div>
   <div id="firstrun" class="alert" style="display:none;background:#132a3d;border-color:#2d5a80;color:var(--text)">
     👋 <b>Welcome to HAMLET.</b> Finish setting up your station: callsign, then add your radio(s).
     <span class="spacer"></span><button class="btn pri" onclick="document.querySelector('nav button[data-t=radios]').click()">Set up my station</button></div>
@@ -1032,6 +1033,35 @@ $("#opraw").onchange = opDraw;
 $("#opch").onchange = () => { OP.key = $("#opch").value; OP.picked = Date.now(); opLoad(); };
 $("#opstop").onclick = async () => { try { await api(`/api/operate/${OP.key || (opChans()[0] || {}).key}/stop`, {method: "POST"}); toast("TX stopped"); } catch (e) { toast(e.message); } };
 setInterval(() => { if (opOn()) opLoad(); }, 15000);
+
+
+// --- the user's own fldigi / JS8Call running beside HAMLET's: say so, and offer to hand over (never automatic)
+const CF = {list: [], force: {}};
+async function loadConflicts() {
+  try { CF.list = (await api("/api/conflicts")).conflicts; } catch (e) { return; }
+  const gone = JSON.parse(localStorage.getItem("cfleave") || "[]");
+  const show = CF.list.filter(c => !gone.includes(c.id));
+  $("#conflicts").innerHTML = show.map(c => `<div class="alert" style="margin-bottom:12px">
+    <b>${esc(c.program)} is already running</b><br>${esc(c.text)}
+    <div class="row" style="margin-top:8px">
+      <button class="btn pri" onclick="closeConflict('${c.id}')">Close it and let HAMLET take over</button>
+      ${CF.force[c.id] ? `<button class="btn" onclick="closeConflict('${c.id}', true)">Force close</button>` : ""}
+      <button class="btn" onclick="leaveConflict('${c.id}')">Leave it</button>
+      <span class="small muted mono">process ${c.pid}</span></div></div>`).join("");
+}
+async function closeConflict(id, force = false) {
+  const c = CF.list.find(x => x.id === id); if (!c) return;
+  if (!confirm(`${force ? "Force close" : "Close"} ${c.program} (process ${c.pid})?` + (force ? "\nUnsaved work in it will be lost." : "\nIt will be asked to close normally and can save its settings."))) return;
+  toast(`Closing ${c.program}…`);
+  try { const r = await api("/api/conflicts/close", {json: {id, force}}); toast(r.detail + (r.restarted ? ` · HAMLET restarted ${r.restarted}` : "")); delete CF.force[id]; }
+  catch (e) { toast(e.message); if (/Force close/.test(e.message)) CF.force[id] = true; }
+  loadConflicts();
+}
+function leaveConflict(id) {
+  const gone = JSON.parse(localStorage.getItem("cfleave") || "[]"); gone.push(id);
+  localStorage.setItem("cfleave", JSON.stringify(gone.slice(-20))); loadConflicts();
+}
+setTimeout(loadConflicts, 1500); setInterval(loadConflicts, 30000);
 
 // --- attendance (compliance guard)
 let interacted = false;
