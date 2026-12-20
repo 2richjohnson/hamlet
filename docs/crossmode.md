@@ -82,6 +82,7 @@ If the node knows nothing about W2ABC: `W2ABC NOT HEARD HERE. ASKING NEARBY HAML
 | `73` or `B` | End the relay; either side can |
 | `WHERE <call> [id] [hops]` | Node-to-node form of the existing `WHERE` |
 | `CAPS ... relay/0` | "This node can do live relays" |
+| `MODES` | "What are you running?" The reply lists each channel and marks the one the radio is on now, e.g. `W4ERJ: APRS 144.390 · PKT 14.105 · JS8 7.078 · VARA 7.105 (on now)`. It's the same data that goes in the map report. On APRS it's sent as one or two cards |
 
 ## Decisions and pushback (2026-12-20)
 

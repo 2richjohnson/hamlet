@@ -115,6 +115,7 @@ The console's map has a toggle, so the app and W4ERJ.com show the same thing:
 
 | Option | How | Cost / effort |
 |---|---|---|
+| **Bluehost (shared hosting)** | The site as plain HTML/JS (the mockup, with a Leaflet map) plus a ~100-line PHP collector that saves reports to MySQL and serves `map.json`. Upload through cPanel; no WordPress needed | Whatever the plan costs. Fine at hamlet scale. It can't run the Python collector as a long-running program |
 | **Static map + small serverless collector** | Map on GitHub Pages / Cloudflare Pages; collector as a Cloudflare Worker (+ D1/KV) | Free tier; least upkeep |
 | **Small VPS** | `hamlet collect` (same Python codebase, FastAPI + SQLite) behind Caddy (HTTPS) | ~$5/month; full control |
 | **From home** | The collector on a Pi, published with a Cloudflare Tunnel (no open ports) | Free; depends on home power/internet |
@@ -127,6 +128,6 @@ The console's map has a toggle, so the app and W4ERJ.com show the same thing:
 
 ## Open questions
 
-- [ ] Own W4ERJ.com already? Which hosting option?
+- [ ] Own W4ERJ.com already? Which hosting option? (Rich is leaning towards Bluehost: OK, with a PHP collector)
 - [x] Show non-hamlet nodes too (BPQ/NET/ROM nodes, BBSes, Winlink RMS, digis, Net 105 stations), as their own marker types.
 - [ ] Show the website's map inside each hamlet's console too (cached tiles for off-grid use)?
