@@ -22,7 +22,7 @@ ADD_KINDS = {  # what the "Add a radio" form offers -> (channel kind, modem, sug
     "aprs": ("aprs", 1200, 10), "vhf": ("packet", 1200, 7), "hf": ("packet", 300, 7),
     "vara": ("vara", 0, 0),  # VARA HF through XARA: the plain callsign, like Winlink/VarAC stations
 }
-CHANNEL_FIELDS = ("name", "call", "freq", "modem", "audio", "ptt", "path")
+CHANNEL_FIELDS = ("name", "call", "freq", "modem", "audio", "ptt", "path", "bw")
 RIG_FIELDS = ("name", "channel", "model", "device", "baud", "max_watts", "options")
 
 
@@ -31,6 +31,8 @@ def radios_view(cfg: Config) -> dict:
     for c in cfg.channels:
         d = {"key": c.key, "kind": c.kind, "port": c.port, "name": c.name, "call": c.call, "freq": c.freq,
              "modem": c.modem, "audio": c.audio, "ptt": c.ptt, "path": list(c.path)}
+        if c.kind == "vara":
+            d["bw"] = c.bw
         chans.append(d)
     r = cfg.rig
     rig = {"name": r.get("name", ""), "channel": r.get("channel", ""), "model": r.get("model", 0),
@@ -88,7 +90,14 @@ def apply_edit(text: str, edit: dict) -> str:
             raise ConfigError(f"no channel {c.get('key')}")
         fields = {}
         for f in CHANNEL_FIELDS:
-            if f not in c or (f == "path" and ch.kind != "aprs") or (f == "modem" and not ch.uses_direwolf):
+            if f not in c or (f == "path" and ch.kind != "aprs") or (f == "modem" and not ch.uses_direwolf) \
+                    or (f == "bw" and ch.kind != "vara"):
+                continue
+            if f == "bw":
+                if int(c[f]) not in (500, 2300, 2750):
+                    raise ConfigError(f"{ch.name}: VARA bandwidth must be 500, 2300 or 2750")
+                if int(c[f]) != ch.bw:
+                    fields["bw"] = int(c[f])
                 continue
             v = c[f]
             v = [p.strip().upper() for p in v if p.strip()] if f == "path" else v

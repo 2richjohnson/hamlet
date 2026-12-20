@@ -204,3 +204,14 @@ async def test_answers_only_with_the_radio_on_its_frequency_and_sideband(st):
     assert not vara.listening
     h.station.actual_mode = lambda ch: "PKTUSB"
     await until(lambda: vara.listening)
+
+
+
+def test_change_a_vara_channel_frequency_and_bandwidth():
+    from hamlet.config import parse_config
+    from hamlet.radios import apply_edit, radios_view
+    text = CFG.format(kiss=8001, agw=8000, vport=8300, freq="14.105 USB", bw=2300, extra="")
+    v = {c["key"]: c for c in radios_view(parse_config(text))["channels"]}["vara"]
+    out = apply_edit(text, {"channels": [dict(v, freq="7.105 USB", bw=500)]})
+    ch = parse_config(out).channel("vara")
+    assert (ch.freq, ch.bw) == ("7.105 USB", 500)

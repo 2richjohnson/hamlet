@@ -1048,6 +1048,8 @@ function radRender() {
     ${fld(`r-${c.key}-name`, "Name", c.name)}
     ${fld(`r-${c.key}-call`, "Callsign-SSID", c.call, 'style="text-transform:uppercase"')}
     ${fld(`r-${c.key}-freq`, "Frequency (what this channel is for)", c.freq, "", "e.g. 144.390 or 14.105 LSB. The transmit gate uses it to pick the Part 97 rules.")}
+    ${c.kind === "vara" ? `<label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="r-${c.key}-bw" style="display:block;margin-top:3px">
+      ${[500, 2300, 2750].map(b => `<option value="${b}" ${b === c.bw ? "selected" : ""}>${b} Hz${b === 500 ? " (may answer unattended outside the segments)" : ""}</option>`).join("")}</select></label>` : ""}
     ${c.kind === "js8" || c.kind === "vara" ? "" : `<label class="small" style="display:block;margin-top:8px">Modem<select id="r-${c.key}-modem" style="display:block;margin-top:3px">
         ${RAD.modems.map(m => `<option value="${m}"${m === c.modem ? " selected" : ""}>${m} baud${m === 300 ? " (HF)" : m === 1200 ? " (VHF/UHF)" : ""}</option>`).join("")}</select></label>
       ${fld(`r-${c.key}-audio`, "Sound card", c.audio, 'list="dl-audio"', "Pick from what's plugged in: " + (RAD.devices.audio.map(a => esc(a.label)).join(", ") || "none found"))}
@@ -1175,6 +1177,7 @@ function radCollect() {
     const o = {key: c.key, name: v(`r-${c.key}-name`), call: v(`r-${c.key}-call`), freq: v(`r-${c.key}-freq`)};
     if (c.kind !== "js8") Object.assign(o, {audio: v(`r-${c.key}-audio`), ptt: v(`r-${c.key}-ptt`)});
     if (c.kind !== "js8" && c.kind !== "vara") o.modem = +v(`r-${c.key}-modem`);
+    if (c.kind === "vara") o.bw = +v(`r-${c.key}-bw`);
     if (c.kind === "aprs") o.path = v(`r-${c.key}-path`).split(",").map(s => s.trim()).filter(Boolean);
     return o;
   });
