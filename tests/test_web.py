@@ -121,3 +121,19 @@ def test_edit_beacon_persists_to_toml(tmp_path):
     assert again.status == "HAMLET W4ERJ-10: msg ?=menu" and again.status_every == 20
     assert c.put("/api/channel/aprs/beacon", json={"text": "x" * 70, "every": 20}).status_code == 400
     assert c.put("/api/channel/aprs/beacon", json={"text": "ok", "every": 3}).status_code == 400
+
+
+
+def test_start_tab_is_saved_in_hamlet_toml(tmp_path):
+    from hamlet.config import load_config
+    (tmp_path / "site.txt").write_text(SITE)
+    (tmp_path / "hamlet.toml").write_text(CFG.format(pw=""))
+    h = build(load_config(tmp_path / "hamlet.toml"), tmp_path)
+    c = TestClient(create_app(h))
+    assert c.get("/api/state").json()["console"]["start_tab"] == "flow"   # Workflow by default
+    r = c.put("/api/console", json={"start_tab": "dash"})
+    assert r.status_code == 200
+    assert c.get("/api/state").json()["console"]["start_tab"] == "dash"
+    assert 'start_tab = "dash"' in (tmp_path / "hamlet.toml").read_text()
+    assert load_config(tmp_path / "hamlet.toml").console["start_tab"] == "dash"
+    assert c.put("/api/console", json={"start_tab": "nope"}).status_code == 400

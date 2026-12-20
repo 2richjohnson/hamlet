@@ -127,6 +127,7 @@ class Config:
     mail_aprs: str = "live"  # live: short msgs (<=67) delivered over APRS, longer ones get a notice; notice; off
     rig: dict = field(default_factory=dict)
     system: dict = field(default_factory=dict)
+    console: dict = field(default_factory=dict)  # [console]: start_tab = "flow" (Workflow; the tab the console opens on)
     programs: dict = field(default_factory=dict)  # [programs]: helper program paths for the supervisor  # [system]: manage = "systemd-user", direwolf_conf = path  # [rig]: rigctld host/port, channel it serves, max_watts, name
     path: Path | None = None
     sim: bool = False
@@ -167,7 +168,7 @@ def parse_config(text: str, path: Path | None = None) -> Config:
         attend_minutes=float(web.get("attend_minutes", 10)),
         lookup_auto=bool(d.get("lookup", {}).get("auto", True)), mail_aprs=d.get("mail", {}).get("aprs", "live"),
         rig=dict(d.get("rig", {})), system=dict(d.get("system", {})),
-        programs=dict(d.get("programs", {})))
+        programs=dict(d.get("programs", {})), console=dict(d.get("console", {})))
     if cfg.mail_aprs not in ("live", "notice", "off"):
         raise ConfigError('[mail] aprs must be "live", "notice" or "off"')
     seen = set()

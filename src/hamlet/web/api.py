@@ -27,6 +27,10 @@ class SendReq(BaseModel):
     route: str = "auto"
 
 
+class ConsoleReq(BaseModel):
+    start_tab: str
+
+
 class CloseReq(BaseModel):
     id: str
     force: bool = False
@@ -191,11 +195,14 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         return {
             "version": __version__,
             "station": {"call": c.call, "grid": c.grid, "sysop": c.sysop},
+            "listen_only": c.listen_only,
+            "console": {"start_tab": c.console.get("start_tab", "flow")},
             "channels": [{"key": x.key, "name": x.name, "kind": x.kind, "port": x.port, "call": x.call,
                           "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
                           "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key),
                           "modem": x.modem, "waterfall": monitor_ok(x), "carrier": x.carrier, "preset": x.preset, "bw": x.bw,
-                          "on_rig": bool(h.rig and getattr(h.rig, "on_rig", None) and h.rig.on_rig(x))}
+                          "on_rig": bool(h.rig and getattr(h.rig, "on_rig", None) and h.rig.on_rig(x)),
+                          "ptt": x.ptt, "audio": x.audio, "receive_only": x.receive_only, "band": x.band}
                          for x in c.channels],
             "status": h.station.status(),
             "heard": h.store.heard(300),
@@ -453,6 +460,22 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         if not ok:
             raise HTTPException(409, why)
         return {"ok": True, "detail": why}
+
+    START_TABS = {"flow", "dash", "map", "mon", "msg", "mail", "chat", "op", "term", "site", "radios"}
+
+    @app.put("/api/console", dependencies=A)
+    def console_settings(req: ConsoleReq):
+        """Console preferences kept in hamlet.toml [console], so every browser and phone gets them."""
+        if req.start_tab not in START_TABS:
+            raise HTTPException(400, f"unknown tab {req.start_tab}")
+        if h.cfg.path is not None:
+            from ..config_edit import set_table_fields
+            new = set_table_fields(h.cfg.path.read_text(), "console", {"start_tab": req.start_tab})
+            tmp = h.cfg.path.with_suffix(".tmp")
+            tmp.write_text(new)
+            tmp.replace(h.cfg.path)
+        h.cfg.console["start_tab"] = req.start_tab
+        return {"ok": True, "start_tab": req.start_tab}
 
     @app.get("/api/radios", dependencies=A)
     def radios_get():

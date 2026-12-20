@@ -15,6 +15,63 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <style>
+
+/* --- Workflow tab */
+#flow .intro{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 14px}
+#flow .intro h2{margin:0;font-size:22px}
+#flow .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+@media (max-width:980px){#flow .steps{grid-template-columns:1fr;gap:14px}}
+#flow .step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;position:relative;display:flex;flex-direction:column;min-height:400px}
+@media (max-width:980px){#flow .step{min-height:0}}
+#flow .step::after{content:"";position:absolute;right:-24px;top:42px;border:10px solid transparent;border-left:14px solid var(--line)}
+#flow .step:last-child::after{display:none}
+@media (max-width:980px){#flow .step::after{display:none}}
+#flow .step.ok{border-color:#2c5a3a} #flow .step.todo{border-color:#7a5a1f} #flow .step.locked{opacity:.55}
+#flow .shead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+#flow .num{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 18px var(--mono);border:2px solid var(--line);flex:none}
+#flow .ok .num{border-color:var(--green);color:var(--green)} #flow .todo .num{border-color:var(--amber);color:var(--amber)} #flow .locked .num{color:var(--muted)}
+#flow .shead h3{margin:0;font-size:17px;text-transform:none;letter-spacing:0;color:var(--text)} #flow .shead .st{font:12px var(--mono);margin-top:2px}
+#flow .ok .st{color:var(--green)} #flow .todo .st{color:var(--amber)} #flow .locked .st{color:var(--muted)}
+#flow .item{display:grid;grid-template-columns:18px 1fr;gap:2px 8px;padding:8px 0;border-top:1px solid var(--line)}
+#flow .item:first-of-type{border-top:0}
+#flow .item .i{font:700 13px var(--mono);padding-top:1px}
+#flow .i.g{color:var(--green)} #flow .i.a{color:var(--amber)} #flow .i.r{color:var(--red)} #flow .i.m{color:var(--muted)}
+#flow .item b{font-weight:650;overflow-wrap:anywhere} #flow .item .d{grid-column:2;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+#flow .sfoot{margin-top:auto;padding-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+#flow .go::after{content:" →";color:var(--muted)}
+#flow .radio{background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+#flow .radio .rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+#flow .radio .lcd{font:700 15px var(--mono);color:var(--amber)}
+#flow .modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#flow .mode{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--panel2);cursor:pointer;text-align:left;color:var(--text);font:inherit;min-height:52px}
+#flow .mode:hover{border-color:#2d5a80}
+#flow .mode .mn{font-weight:700;font-size:14px} #flow .mode .mf{font:11.5px var(--mono);color:var(--muted)}
+#flow .mode.on{border-color:var(--c,var(--green));box-shadow:inset 0 0 0 1px var(--c,var(--green));background:#132a22}
+#flow .mode.on .mn::after{content:" ● on now";font:600 11px var(--mono);color:var(--green)}
+#flow .bands{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap} #flow .bands span{font:11px var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted)}
+#flow .bands span.on{border-color:var(--c,var(--green));color:var(--text)}
+#flow .links{display:flex;flex-direction:column;gap:6px}
+#flow .link{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+#flow .link .c{font:700 15px var(--mono)} #flow .link .g{font:12px var(--mono);color:var(--muted)}
+#flow .link .m{grid-column:1 / span 2;font-size:12px;color:var(--muted)}
+#flow .tag{font:700 11px var(--mono);border-radius:999px;padding:1px 8px;white-space:nowrap}
+#flow .tag.two{background:#1d3b27;color:var(--green)} #flow .tag.heard{background:#2a2414;color:var(--amber)} #flow .tag.live{background:#13324a;color:var(--blue)}
+#flow .ago{grid-row:2;grid-column:3;font:11.5px var(--mono);color:var(--muted);text-align:right}
+#flow .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px;animation:wfpulse 1.6s ease-in-out infinite}
+#flow .dot.off{background:var(--amber);animation:none}
+@keyframes wfpulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){#flow .dot{animation:none}}
+#flow .empty{border:1px dashed var(--line);border-radius:10px;padding:14px;color:var(--muted);font-size:13.5px}
+#flow .strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+@media (max-width:980px){#flow .strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){#flow .strip{grid-template-columns:1fr}}
+#flow .tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;color:var(--text);cursor:pointer;text-align:left;font:inherit}
+#flow .tile:hover{border-color:#2d5a80} #flow .tile:disabled{cursor:default}
+#flow .tile .k{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#flow .tile .v{font-size:17px;font-weight:700} #flow .tile .s{font-size:12.5px;color:var(--muted)}
+#flow .tile.warn .v{color:var(--amber)} #flow .tile.good .v{color:var(--green)} #flow .tile.bad .v{color:var(--red)}
+#flow .coming{font:10.5px var(--mono);border:1px dashed var(--amber);color:var(--amber);border-radius:4px;padding:0 5px;margin-left:6px}
+#flow .prefs{margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
 #op .opgrid{display:grid;grid-template-columns:230px 1fr;gap:12px}
 @media (max-width:760px){#op .opgrid{grid-template-columns:1fr} #opheardcard{order:2}}
 #opheard div{padding:5px 6px;border-radius:6px;cursor:pointer;display:flex;gap:6px;align-items:baseline}
@@ -166,6 +223,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <button class="pill" id="pctl" title="Control state (Part 97). Click to toggle." style="cursor:pointer;background:none">UNATTENDED</button>
 </header>
 <nav id="nav">
+  <button data-t="flow">Workflow</button>
   <button data-t="dash" class="on">Dashboard</button>
   <button data-t="map">Heard map</button>
   <button data-t="mon">Monitor</button>
@@ -179,6 +237,10 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <button data-t="sim" id="tsim" style="display:none">Simulator</button>
 </nav>
 <main>
+
+<section id="flow"><div id="flowbody"></div>
+  <div class="prefs"><label>Open HAMLET on <select id="flowstart"></select></label><span id="flowsaved"></span></div>
+</section>
 
 <section id="dash" class="on">
   <div id="conflicts"></div>
@@ -484,6 +546,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   if (b.dataset.t === "map") showMap();
   if (b.dataset.t === "term") termQuick();
   if (b.dataset.t === "op") opShow();
+  if (b.dataset.t === "flow") wfRender();
   if (b.dataset.t === "radios" && !RAD) loadRadios();
 });
 
@@ -491,6 +554,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
 async function refresh() {
   S = await api("/api/state");
   if (typeof renderHamlets === "function") renderHamlets();
+  if (typeof wfRender === "function") setTimeout(wfRender, 0);
   $("#hcall").textContent = S.station.call;
   $("#hgrid").textContent = S.station.grid + "  ·  v" + S.version;
   document.title = S.station.call + " · HAMLET";
@@ -1113,6 +1177,129 @@ function renderHamlets() {
     + `<td class="small">${esc(p.net || p.channel)}</td><td>${p.linked ? '<b class="ok">two-way</b>' : '<span class="muted">heard</span>'}</td><td class="muted small">${ago(p.last)}</td></tr>`).join("");
 }
 
+
+// --- Workflow tab: three steps (radios, long-haul mode, direct links) and a status strip; each box opens its tab
+const WFX = {talking: 0, talkT: 0};
+const wfTab = t => document.querySelector(`nav button[data-t=${t}]`).click();
+const wfBand = mhz => mhz < 4 ? "80 m" : mhz < 6 ? "60 m" : mhz < 8 ? "40 m" : mhz < 11 ? "30 m" : mhz < 15 ? "20 m" : mhz < 19 ? "17 m" : mhz < 22 ? "15 m" : mhz < 30 ? "10 m" : mhz < 60 ? "6 m" : "2 m";
+const WFKIND = {js8: ["JS8", "#e8d44d"], vara: ["VARA HF", "#6cb6ff"], keyboard: ["", "#9be89b"], packet: ["HF packet", "#45c4b0"]};
+const wfChName = k => { const c = (S.channels || []).find(x => x.key === k); return c ? c.name : k; };
+function wfHF() { return (S.channels || []).filter(c => c.on_rig && (c.kind === "js8" || c.kind === "vara" || c.kind === "keyboard" || (c.kind === "packet" && c.band === "hf"))); }
+function wfItem(i) { return `<div class="item"><span class="i ${i[0]}">${{g: "✓", a: "!", r: "✕", m: "·"}[i[0]]}</span><b>${esc(i[1])}</b><span class="d">${esc(i[2])}</span></div>`; }
+function wfStep1() {
+  const it = [], st = S.station, chans = S.channels || [];
+  it.push(/^N0CALL/.test(st.call) ? ["a", "Set your callsign", "the station is still N0CALL"] : ["g", `Station ${st.call}${st.grid ? " · " + st.grid : ""}`, st.sysop ? "sysop " + st.sysop : "callsign and grid set"]);
+  it.push(S.listen_only ? ["a", "Transmit is off", "listen-only: HAMLET won't transmit until you turn it on in Radios"] : ["g", "Transmit enabled", "every transmission still passes the Part 97 guard"]);
+  if (S.rig) it.push(RIG && RIG.up ? ["g", `${RIG.name || "HF radio"}: radio control`, `CAT answering · ${(RIG.freq / 1e6).toFixed(3)} ${RIG.mode || ""}`] : ["r", `${(RIG && RIG.name) || "HF radio"}: not answering`, "rigctld or the CAT cable: check Radios"]);
+  else if (wfHF().length === 0) it.push(["a", "No HF radio yet", "add one in Radios: rig, sound card and PTT"]);
+  chans.forEach(c => {
+    const tx = !c.receive_only && (c.ptt || c.kind === "js8");
+    const ptt = c.ptt ? c.ptt.replace(/\/dev\/serial\/by-id\/usb-([^_]+)_([^_]+).*?(?= |$)/, "$1 $2").replace(/_/g, " ") : "via the radio";
+    const snd = c.audio ? " · sound " + c.audio.replace(/^plughw:CARD=/, "").replace(/,DEV=\d+$/, "") : "";
+    it.push([c.receive_only ? "m" : tx ? "g" : "a", c.name, `${c.freq || ""}${snd} · ${c.receive_only ? "receive only" : tx ? "PTT " + ptt : "no PTT: can't transmit"}`]);
+  });
+  const ss = S.status || {}, bad = [];
+  if (chans.some(c => c.kind === "aprs" || c.kind === "packet") && !(ss.kiss && ss.agw)) bad.push(["r", "Direwolf not connected", "APRS and packet are off the air"]);
+  if (chans.some(c => c.kind === "js8") && !ss.js8) bad.push(["a", "JS8 program not connected", "JF8Call or JS8Call isn't answering"]);
+  Object.entries(ss.keyboard || {}).forEach(([k, v]) => { if (!v.up) bad.push(["a", "fldigi not connected", v.error || wfChName(k)]); });
+  Object.entries(ss.vara || {}).forEach(([k, v]) => { if (!v.up) bad.push(["a", "VARA modem not connected", v.why || wfChName(k)]); });
+  (typeof CF !== "undefined" ? CF.list : []).forEach(c => bad.push(["a", `Your own ${c.program} is running`, "see the banner on the Dashboard"]));
+  it.push(...(bad.length ? bad : [["g", "Helper programs", "Direwolf, radio control and modems all connected"]]));
+  const todo = it.filter(i => i[0] === "a" || i[0] === "r").length;
+  return {ok: !todo, html: `<section class="step ${todo ? "todo" : "ok"}"><div class="shead"><div class="num">1</div><div><h3>Set up your radios</h3><div class="st">${todo ? todo + " to look at" : "done · " + chans.length + " channel" + (chans.length === 1 ? "" : "s")}</div></div></div>`
+    + it.map(wfItem).join("") + `<div class="sfoot"><button class="btn ${todo ? "pri" : ""} go" onclick="wfTab('radios')">${todo ? "Fix in Radios" : "Radios"}</button></div></section>`};
+}
+function wfStep2() {
+  const hf = wfHF();
+  if (!hf.length || !S.rig) return `<section class="step locked"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">waiting for an HF radio</div></div></div>`
+    + `<div class="empty">Once an HF radio with radio control is set up, choose what it listens on here: HF packet, JS8, VARA or PSK31. One radio, one mode at a time.</div></section>`;
+  const live = typeof wfLive === "function" ? wfLive() : null;
+  const cards = hf.map(c => {
+    const on = live && live.key === c.key, k = WFKIND[c.kind], here = on ? chOnRadio(c, RIG) : null;
+    const label = c.kind === "keyboard" ? (c.name.match(/PSK31|PSK63|Olivia|RTTY|MFSK|THOR/i) || ["fldigi"])[0] : k[0];
+    const sub = {js8: "JS8 · weak signals", vara: `VARA · ${c.bw || 500} Hz`, keyboard: "fldigi", packet: "300 baud"}[c.kind];
+    const chips = chFreqs(c).map(f => `<span class="${here && here.mhz === f.mhz ? "on" : ""}" title="${f.mhz.toFixed(3)} ${f.side}">${wfBand(f.mhz)}</span>`).join("");
+    return `<button class="mode ${on ? "on" : ""}" style="--c:${k[1]}" onclick="wfPick('${c.key}')" title="${esc(c.name)}"><div class="mn">${esc(label)}</div><div class="mf">${esc(sub)}</div><div class="bands">${chips}</div></button>`;
+  }).join("");
+  const ss = S.status || {};
+  let state = "the radio isn't on any of these: pick one", up = false;
+  if (live) {
+    if (live.kind === "js8") { up = ss.js8; state = up ? "JS8 listening" : "JS8 program not connected"; }
+    else if (live.kind === "vara") { const v = (ss.vara || {})[live.key] || {}; up = v.listening || !!v.remote; state = v.remote ? `connected to ${v.remote}` : v.listening ? "VARA listening for callers" : (v.why || "VARA not listening"); }
+    else if (live.kind === "keyboard") { const v = (ss.keyboard || {})[live.key] || {}; up = v.up; state = up ? `fldigi listening · ${v.modem}` : "fldigi not connected"; }
+    else { up = ss.kiss; state = up ? "Direwolf listening" : "Direwolf not connected"; }
+  }
+  const lcd = RIG && RIG.up ? `${(RIG.freq / 1e6).toFixed(3)} ${RIG.mode || ""}` : "radio not answering";
+  const helloBtn = live && S.hello && S.hello[live.key] ? `<button class="btn pri" onclick="helloSend('${live.key}')">Send HELLO</button>` : live && live.kind === "vara" ? `<button class="btn pri" onclick="helloVaraCq('${live.key}')">Send VARA CQ</button>` : "";
+  const opBtn = live && (live.kind === "js8" || live.kind === "keyboard") ? `<button class="btn go" onclick="wfTab('op')">Operate</button>` : live ? `<button class="btn go" onclick="wfTab('term')">Terminal</button>` : "";
+  return `<section class="step ${live ? "ok" : "todo"}"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">${live ? "on the air: " + esc(live.name) : "pick a mode"}</div></div></div>`
+    + `<div class="radio"><div class="rh"><b>${esc((RIG && RIG.name) || "HF radio")}</b><span class="lcd">${esc(lcd)}</span></div><div class="modes">${cards}</div>`
+    + `<div class="small muted" style="margin-top:8px"><span class="dot ${up ? "" : "off"}"></span>${esc(state)}</div></div>`
+    + `<div class="small muted">Click a mode to tune there. Click the one that's on to change band.</div>`
+    + `<div class="sfoot">${helloBtn}${opBtn}<button class="btn go" onclick="wfTab('dash')">Radio</button></div></section>`;
+}
+function wfStep3(on) {
+  if (!on) return `<section class="step locked"><div class="shead"><div class="num">3</div><div><h3>Your direct links</h3><div class="st">waiting for step 2</div></div></div>`
+    + `<div class="empty">Other hamlets you hear directly, and anyone connected to you right now, show up here.</div></section>`;
+  const hs = S.hamlets || [];
+  const ham = hs.map(p => `<div class="link"><span class="c">${esc(p.call)}</span><span class="g">${esc(p.grid || "")}</span><span class="tag ${p.linked ? "two" : "heard"}">${p.linked ? "two-way" : "heard"}</span><span class="m">${esc(p.net || p.channel || "")}${(p.modes || []).length ? " · " + p.modes.map(esc).join(" ") : ""}</span><span class="ago">${ago(p.last).replace(" ago", "")}</span></div>`).join("");
+  const ss = S.status || {}, live = [];
+  (ss.sessions || []).forEach(x => live.push([x.call, `${wfChName(x.channel)} · ${x.mode === "chat" ? "chatting" : "browsing the menu"}`, x.since]));
+  Object.entries(ss.vara || {}).forEach(([k, v]) => { if (v.remote && !live.some(l => l[0] === v.remote)) live.push([v.remote, `VARA · ${wfChName(k)}`, null]); });
+  const ses = live.map(l => `<div class="link"><span class="c">${esc(l[0])}</span><span class="g"></span><span class="tag live">live</span><span class="m">${esc(l[1])}</span><span class="ago">${l[2] ? ago(l[2]).replace(" ago", "") : ""}</span></div>`).join("");
+  return `<section class="step ok"><div class="shead"><div class="num">3</div><div><h3>Your direct links</h3><div class="st">${hs.length} hamlet${hs.length === 1 ? "" : "s"} · ${live.length} connected now</div></div></div>`
+    + `<div class="small muted" style="margin:0 0 6px">Other hamlets</div><div class="links">${ham || '<div class="empty">None heard yet. Send a HELLO from step 2.</div>'}</div>`
+    + `<div class="small muted" style="margin:12px 0 6px">Connected to you now</div><div class="links">${ses || '<div class="empty">Nobody right now.</div>'}</div>`
+    + `<div class="small muted" style="margin-top:10px">${WFX.talking ? WFX.talking + " other conversation" + (WFX.talking === 1 ? "" : "s") + " on the air now" : "No other conversations heard in the last few minutes"}</div>`
+    + `<div class="sfoot"><button class="btn go" onclick="wfTab('map')">Heard map</button><button class="btn go" onclick="wfTab('chat')">Chat</button><button class="btn go" onclick="wfTab('term')">Terminal</button></div></section>`;
+}
+function wfStrip() {
+  const ss = S.status || {}, me = (S.station.call || "").split("-")[0];
+  const unread = (S.messages || []).filter(m => !m.read && (m.to_call || "").split("-")[0] === me);
+  const att = ss.control === "attended", probs = [];
+  if ((S.channels || []).some(c => c.kind === "aprs" || c.kind === "packet") && !(ss.kiss && ss.agw)) probs.push("Direwolf");
+  if ((S.channels || []).some(c => c.kind === "js8") && !ss.js8) probs.push("JS8");
+  Object.values(ss.keyboard || {}).forEach(v => { if (!v.up) probs.push("fldigi"); });
+  Object.values(ss.vara || {}).forEach(v => { if (!v.up) probs.push("VARA"); });
+  if (S.rig && !(RIG && RIG.up)) probs.push("radio control");
+  const t = [
+    [att ? "good" : "", "Control", att ? "Attended" : "Unattended", att ? "you're at the console: you're the control operator" : "automatic-control rules apply (Part 97)", "attend"],
+    [unread.length ? "warn" : "", "Messages", unread.length ? `${unread.length} unread` : "No new mail", unread.length ? `latest from ${esc(unread[0].frm)}${unread[0].via ? " via " + esc(unread[0].via) : ""}` : "visitors leave mail with MSG", "msg"],
+    ["", "Phone alerts", "Not set up", "messages and pages on your phone <span class='coming'>coming</span>", ""],
+    [probs.length ? "bad" : "good", "Station health", probs.length ? `${probs.length} problem${probs.length === 1 ? "" : "s"}` : "All good", probs.length ? esc(probs.join(" · ")) + " down" : "radio, modems and Direwolf all connected", "dash"]];
+  return `<div class="strip">${t.map(x => `<button class="tile ${x[0]}" ${x[4] === "attend" ? `onclick="$('#pctl').click()"` : x[4] ? `onclick="wfTab('${x[4]}')"` : "disabled"}><span class="k">${x[1]}</span><span class="v">${x[2]}</span><span class="s">${x[3]}</span></button>`).join("")}</div>`;
+}
+function wfRender() {
+  if (!S || !$("#flow").classList.contains("on")) return;
+  const a = wfStep1(), live = typeof wfLive === "function" ? wfLive() : null;
+  $("#flowbody").innerHTML = `<div class="intro"><h2>${a.ok && live ? "On the air" : "Let's get your hamlet on the air"}</h2><span class="muted">${a.ok && live ? "Everything at a glance. Each box opens the tab that does the work." : "Three steps. Each one opens the tab that does it."}</span></div>`
+    + `<div class="steps">${a.html}${wfStep2()}${wfStep3(!!live)}</div>` + wfStrip();
+  const sel = $("#flowstart");
+  if (!sel.options.length) [...document.querySelectorAll("nav button[data-t]")].filter(b => b.style.display !== "none" && b.dataset.t !== "sim")
+    .forEach(b => sel.add(new Option(b.firstChild.textContent.trim(), b.dataset.t)));
+  sel.value = (S.console && S.console.start_tab) || "flow";
+  if (Date.now() - WFX.talkT > 30000) { WFX.talkT = Date.now(); api("/api/map?hours=1").then(m => { WFX.talking = (m.talks || []).filter(t => t.live && !t.ours).length; }).catch(() => {}); }
+}
+function wfPick(key) {
+  const c = (S.channels || []).find(x => x.key === key); if (!c) return;
+  const live = wfLive(), fs = chFreqs(c); if (!fs.length) { toast("This channel has no frequency set (Radios)"); return; }
+  let f;
+  if (live && live.key === key) {
+    if (fs.length < 2) { toast("This channel has one frequency. Add another in Radios, e.g. 7.078 USB, 14.078 USB"); return; }
+    const here = chOnRadio(c, RIG), i = fs.findIndex(x => here && x.mhz === here.mhz); f = fs[(i + 1) % fs.length];
+  } else {
+    if (live && !confirm(`Switch ${(RIG && RIG.name) || "the radio"} from ${live.name} to ${c.name}?\nVisitors on ${live.name} won't reach you until you switch back.`)) return;
+    const here = RIG && RIG.up ? RIG.freq / 1e6 : 0;
+    f = fs.find(x => wfBand(x.mhz) === wfBand(here)) || fs[0];
+  }
+  Promise.resolve(rigSet({hz: Math.round(f.mhz * 1e6), mode: f.side === "LSB" ? "PKTLSB" : "PKTUSB"})).then(() => setTimeout(refresh, 1500));
+}
+$("#flowstart").onchange = async () => {
+  try { await api("/api/console", {method: "PUT", json: {start_tab: $("#flowstart").value}}); S.console = {start_tab: $("#flowstart").value};
+        $("#flowsaved").textContent = "saved: every browser opens here"; setTimeout(() => $("#flowsaved").textContent = "", 3000); }
+  catch (e) { toast(e.message); }
+};
+
 // --- attendance (compliance guard)
 let interacted = false;
 ["click","keydown","touchstart"].forEach(ev => document.addEventListener(ev, () => { interacted = true; }, {passive:true}));
@@ -1342,6 +1529,7 @@ function renderRig(r) {
   if (typeof wfChannels === "function" && S) wfChannels();
   if (typeof opOn === "function" && opOn()) opDraw();
   if (typeof helloOffer === "function" && S) helloOffer();
+  if (typeof wfRender === "function") wfRender();
 }
 function rigAgo(ts) { const s = Math.round(Date.now() / 1000 - ts); return s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago"; }
 async function rigSet(body) {
@@ -1595,7 +1783,11 @@ function connectWS() {
   ws.onclose = () => setTimeout(connectWS, 2000);
   ws.onopen = refresh;
 }
-refresh().then(() => { (S.events || []).forEach(e => { if (e.type === "monitor") addMonitor(e); else addActivity(e); }); });
+refresh().then(() => {
+  (S.events || []).forEach(e => { if (e.type === "monitor") addMonitor(e); else addActivity(e); });
+  const start = (S.console && S.console.start_tab) || "flow", b = document.querySelector(`nav button[data-t=${start}]`);
+  if (b && start !== "dash") b.click();   // the tab chosen under Workflow: "Open HAMLET on"
+});
 connectWS();
 if (window.Notification && Notification.permission === "default") document.body.addEventListener("click", () => Notification.requestPermission(), {once:true});
 setInterval(soon, 30000);
