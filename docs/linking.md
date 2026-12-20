@@ -83,6 +83,29 @@ hamlets meet. It needs choosing carefully, because Winlink and VARA gateways cro
   signed HELLOs (the text stays readable, so it isn't encryption).
 - **Keep it tiny:** HELLO is the only new message. Everything else (`WHERE`, `MODES`, `MSG`) already exists and rides on top.
 
+## ALE: borrow the ideas now, maybe a binding later
+
+**ALE** (Automatic Link Establishment, MIL-STD-188-141) is the military/government HF standard for exactly this problem.
+Ham ALE is organised by HFLink.
+
+| | |
+|---|---|
+| **Signal (2G ALE)** | 8-FSK, 125 baud, tones 750–2500 Hz: about 2 kHz wide. Golay error correction |
+| **How it works** | Radios **scan** a channel list. Each one **sounds** (short "I'm here" bursts) on each channel now and then. Listeners keep an **LQA table** (link-quality scores per station and channel). To call, a radio picks the best channel from its table and runs a 3-way handshake. Once linked, operators use voice or data |
+| **Short text** | AMD messages, about 90 characters |
+| **Ham channels (HFLink HFN, USB)** | 3596, 5371.5, 7102, 10145.5, 14109, 18106, 21096, 24926, 28146 kHz. All sit inside the automatic-control segments |
+| **Software** | PCALE (Windows, the classic ham program); **PC-ALE 2.0** (MIT licence, open-source rewrite, Linux/Pi, new, by AAM402/KY4OLB); LinuxALE (decode only, old); gr-ale (GNU Radio decoder) |
+| **Activity** | Small. HFLink's log showed no reported calls between Dec 8 and Dec 20, 2026 |
+
+**For HAMLET:**
+
+- **Borrow now:** sounding (= HELLO), the link-quality table (= Heard/Linked plus quality), and channel plans and scanning (= the later link schedule).
+- **Bind later, maybe:** an "ALE binding" through PC-ALE would let any ALE station call a hamlet by callsign and send `MODES` or `MSG` in an AMD message.
+  That fits *integration, not replacement*. Hold off until PC-ALE proves out, though: the user base is small, the signal is
+  2 kHz wide (segments only when unattended), and scanning needs the radio to itself, which conflicts with one radio
+  serving JS8, VARA and fldigi.
+- **Etiquette:** HFN channels belong to ALE. HAMLET HELLOs shouldn't go there in another mode.
+
 ## Open questions for Rich
 
 1. Interval: 30 or 60 minutes?
