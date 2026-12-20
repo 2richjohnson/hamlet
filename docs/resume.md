@@ -108,6 +108,9 @@ Tests: **231 pass** (Linux; the Windows CI job runs the same suite).
     4. Winlink escalation through Pat, VHF first. Rich has a Winlink account; check the password and find a 2 m gateway first;
     5. neighbour pull;
     6. Meshtastic.
+15. ~~Console Workflow tab~~: built 2026-12-20 (`57d2084`, `10fd72a`). It's the first tab: radios, long-haul mode, direct links,
+    status strip. "Open HAMLET on" sets the opening tab, saved in `hamlet.toml` `[console] start_tab` (default `flow`).
+    Next ideas: second HF radio rows, a next ID/beacon tile.
 14. **APRS → JS8 live bridge** (diagram 7, idea). A bridge session opened from Rich's HT: allow-listed calls plus a PIN, one bridge at a time,
     closed by `73` or 10 idle minutes, no status chatter.
 
