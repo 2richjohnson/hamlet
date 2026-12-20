@@ -83,6 +83,21 @@ Tests: **231 pass** (Linux; the Windows CI job runs the same suite).
 5. **`hamlet install jf8call` / `xara`** helpers. Today's build steps are above.
 6. The **Windows installer** doesn't include XARA or JF8Call yet. NR5P has a Windows test build of XARA.
 7. **Monitor history across restarts** (asked, not answered).
+8. **JS8 heartbeat + INFO text** (agreed, do first on resume):
+    - an automatic @HB every 30 min, *only while attended* (guard already enforces it; JF8Call's own HB stays off);
+    - set the JS8 INFO text to `HAMLET MICROSITE: SEND W4ERJ MENU`. JF8Call auto-answers `INFO?`, and replies are OK unattended.
+9. **Flaky test:** `tests/test_js8.py::test_directed_query_gets_card_reply` fails about 1 run in 4 in the full suite
+   ("condition not met in time" waiting for `fake.sent`), never alone. Likely interference from an earlier test.
+10. **ALC/power/SWR readout** in the console during TX (via rigctld `l ALC`, `l RFPOWER_METER`, `l SWR`). Offered.
+
+## Radio setup notes (FT-991A, digital)
+
+- **Transmit audio:** **DT GAIN** in F (M-LIST), not a numbered menu. The default 50 is far too high.
+  Start around 5 and raise it until ALC just moves, at the power you'll use (20 W).
+- **Numbered menu:** 062 DATA MODE = OTHERS; 064/065 = 0 Hz; 070 DATA IN = REAR; 072 DATA PORT = USB;
+  073 DATA OUT LEVEL (receive audio to the Pi) about 50.
+- **PTT:** by CAT through rigctld, so 071 doesn't matter.
+- **JS8 groups need the `@`** (`@ALLCALL`). HAMLET adds it, so the announcement text is just the message.
 
 ## Deferred by Rich
 
