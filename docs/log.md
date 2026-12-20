@@ -106,3 +106,6 @@ Newest first.
 
 ## 2026-12-20 Links: decisions
 - HELLO every 30 minutes. A start-up probe `HELLO?` (like SYN) is answered by HELLOs naming the prober (SYN-ACK), then the prober sends one HELLO naming them (ACK), so links form in about 2 minutes. At most one probe per channel per 10 minutes.
+
+## 2026-12-20 Operate window (idea)
+- Rich: a reduced chat window per mode (JS8, PSK31...) to send calls and chat. Drafted [Operate](operate.md): one layout for every mode (heard list, conversation, send box and macros, STOP TX). Threads are per callsign across modes. Build order: JS8 and PSK31 first, then move the Terminal tab in.
