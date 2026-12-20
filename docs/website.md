@@ -32,3 +32,14 @@ The whole w4erj.com site, mainly about HAMLET, with room for other projects late
 It's a plain wireframe: yellow notes explain each block. Agree on the structure first, then polish.
 
 [**Open the site outline →**](mockup/outline/index.html){ target=_blank }
+
+## How the site gets built (decided 2026-12-20)
+
+- **Posts go in two ways:**
+    - Rich pastes text or pictures into chat, and the agent turns them into a post;
+    - Rich adds a post himself on GitHub's website: *Add file*, paste, *Commit*.
+- **Every change goes to staging first** (`staging.w4erj.com`, password-protected). Publishing to `w4erj.com` is a separate one-click step.
+- **Plain files, no WordPress.** Posts and wiki pages are Markdown files in a `w4erj.com` GitHub repo.
+- **Build tool:** **Zensical**, the maintained successor to Material for MkDocs, which reaches end of life in May 2027. It covers the blog, RSS, search and wiki pages.
+- **Custom pages:** the custom home page, the HAMLET drill-down and the map are hand-built pages inside it.
+- **Deploy:** a GitHub Action builds the site and copies it to Bluehost over SSH, using the deploy key.
