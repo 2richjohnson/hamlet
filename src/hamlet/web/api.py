@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from .. import __version__
 from ..app import Hamlet
+from ..hello import probe_text as hello_probe
 from ..site import SiteError, parse_site
 
 STATIC = Path(__file__).parent / "static"
@@ -205,6 +206,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "sim_js8": js8 is not None,
             "rig": rig_info(),
             "programs": h.supervisor.status() if getattr(h, "supervisor", None) else [],
+            "hamlets": sorted(h.station.peers.values(), key=lambda p: -p["last"]),
+            "hello": {x.key: hello_probe(h.cfg, x) for x in c.channels if x.kind in ("js8", "keyboard", "packet")},
         }
 
     def monitor_ok(ch) -> bool:
@@ -439,6 +442,17 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                     restarted = name
         h.bus.publish("program", name=c["program"] if c else "?", text=f"{why}" + (f"; HAMLET restarted {restarted}" if restarted else ""))
         return {"ok": True, "detail": why, "restarted": restarted}
+
+    @app.post("/api/hello/{key}", dependencies=A)
+    async def hello_send(key: str):
+        try:
+            h.cfg.channel(key)
+        except KeyError:
+            raise HTTPException(404, f"no channel {key}")
+        ok, why = await h.station.send_hello(key)
+        if not ok:
+            raise HTTPException(409, why)
+        return {"ok": True, "detail": why}
 
     @app.get("/api/radios", dependencies=A)
     def radios_get():

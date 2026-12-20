@@ -67,7 +67,7 @@ async def test_numbered_page(jf8):
     h, fake = jf8
     await fake.decoded("K4ABC", "W4ERJ", "1")
     await until(lambda: fake.sent_text())
-    assert fake.sent_text()[0].startswith("K4ABC NEWS: QUIET")
+    assert fake.sent_text()[0].startswith("K4ABC NEWS QUIET")
 
 
 async def test_msg_is_stored_and_acked_by_hamlet(jf8):

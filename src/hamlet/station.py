@@ -6,6 +6,7 @@ import collections
 import contextlib
 import json
 import re
+import random
 import time
 from dataclasses import dataclass, field
 from typing import Callable
@@ -67,6 +68,10 @@ class Station:
         self.cfg, self.engine, self.store, self.bus = cfg, engine, store, bus
         self.heard = heard
         self.kb_text: dict[str, str] = {}  # recent raw fldigi text per channel (Operate window)
+        self._kb_hello: dict[str, str] = {}  # unscanned tail of fldigi text, looking for HAMLET HELLO lines
+        self.peers: dict[str, dict] = {}     # other hamlets heard by HELLO: call -> grid, modes, channel, last...
+        self._hello_answered: dict[tuple, float] = {}
+        self.hello_delay = (10.0, 60.0)      # answer a probe after a random wait, so several hamlets don't collide
         self.rig_ptt_off = None            # async () -> None: drop PTT at the radio (set by app.build)
         self.lookup = None  # set by app.build: optional internet callsign lookup
         self.guard = guard or Guard(cfg.attend_minutes, listen_only=cfg.listen_only)
@@ -238,6 +243,9 @@ class Station:
                 self.bus.publish("heard", call=f.src, channel=ch.key)
             except Exception as e:  # never let a weird frame stop the station
                 self.bus.publish("error", text=f"heard map: {e!r} on frame from {f.src}")
+        if ch.kind == "packet" and f.is_ui and (f.dst == "HAMLET" or base_call(f.dst) == base_call(ch.call)):
+            if self._maybe_hello(ch, f.src, _txt(f.info)):
+                return
         if ch.kind != "aprs" or not f.is_ui:
             return
         m = aprs.parse_message(f.src, f.info)
@@ -466,7 +474,8 @@ class Station:
                            on_state=state, receive_only=ch.receive_only or self.cfg.listen_only)
 
     def _js8_send(self, ch: Channel, to: str, text: str, kind: str = "reply") -> bool:
-        text = " ".join(text.upper().replace("\n", " ").split())[:200]
+        from .hello import js8_safe
+        text = js8_safe(text.replace("\n", " "))[:200]
         from .js8 import on_js8_dial
         real = self.guard.actual_mhz(ch)
         if real is not None and not on_js8_dial(real):  # the radio is off doing something else (VARA, packet)
@@ -514,6 +523,8 @@ class Station:
         if self.heard is not None:
             self.heard.observe_js8(ch.key, ev.frm, ev.grid, ev.snr, info)
             self.bus.publish("heard", call=ev.frm, channel=ch.key)
+        if self._maybe_hello(ch, ev.frm, ev.text):
+            return
         if not ev.to or ev.to.startswith("@") or base_call(ev.to) != base_call(ch.call) or self._mine(ev.frm):
             return
         self.store.saw(ev.frm, ch.key)
@@ -549,6 +560,7 @@ class Station:
 
         def rx(chars: str) -> None:
             self.kb_text[ch.key] = (self.kb_text.get(ch.key, "") + chars)[-8000:]  # for the Operate window
+            self._scan_kb_hello(ch, chars)
             self.bus.publish("keyboard_rx", channel=ch.key, text=chars)
 
         return KeyboardLink(prof, ch.preset, ch.call, lambda o: self._on_over(ch, o),
@@ -559,7 +571,7 @@ class Station:
         """A whole over addressed to us on a keyboard mode: `W4ERJ DE K1ABC <text> K`."""
         frm, text = over.frm, over.text
         self.bus.publish("monitor", dir="rx", channel=ch.key, src=frm, dst=ch.call, path=[], info=text)
-        if self._mine(frm):
+        if self._mine(frm) or self._maybe_hello(ch, frm, text):
             return
         if self.heard is not None:
             self.heard.observe_direct(ch.key, ch.band, frm, "keyboard", text=f"{ch.mode}: {text}")
@@ -587,6 +599,104 @@ class Station:
         if mode and side not in mode:
             return False, f"radio is in {mode}, this channel needs {side}"
         return True, f"{ch.mode} on {link.modem}"
+
+    # ---------------------------------------------------------------- HAMLET HELLO: finding other hamlets
+    def hello_ready(self, ch: Channel) -> tuple[bool, str]:
+        if ch.kind in ("js8", "keyboard"):
+            return self.operate_ready(ch)
+        if ch.kind == "packet":
+            if not self.kiss_up:
+                return False, "the TNC (Direwolf) isn't connected"
+            real = self.guard.actual_mhz(ch)
+            near = ch.freq_near(real)
+            if real is not None and near and abs(real - near[0]) > 0.002:
+                return False, f"radio is on {real:.4f} MHz, not this channel's {near[0]:g} MHz"
+            return True, "ready"
+        return False, "HELLO goes out on JS8, fldigi and packet channels"
+
+    async def send_hello(self, key: str) -> tuple[bool, str]:
+        """The operator announces this hamlet and asks who else is there (attended)."""
+        from .hello import probe_text
+        ch = self.cfg.channel(key)
+        if self.cfg.listen_only or ch.receive_only:
+            return False, "this channel is receive-only"
+        self.guard.activity()
+        ok, why = self.hello_ready(ch)
+        if not ok:
+            return False, why
+        text = probe_text(self.cfg, ch)
+        if ch.kind == "js8":
+            ok = self._js8_send(ch, "@ALLCALL", text, kind="sysop")
+        elif ch.kind == "keyboard":
+            asyncio.get_running_loop().create_task(self.keyboard_send(ch, "", text, kind="sysop", raw=True))
+        else:
+            ok = self._send_ui(ch, "HAMLET", text.encode("ascii", "replace"), kind="sysop") == "sent"
+        if ok:
+            self._hello_sent = getattr(self, "_hello_sent", {})
+            self._hello_sent[key] = time.time()
+            self.bus.publish("hello", channel=key, dir="tx", probe=True, text=text)
+        return (True, "HELLO sent: other hamlets answer within a minute or so") if ok else (False, "not sent (see Activity)")
+
+    def _scan_kb_hello(self, ch: Channel, chars: str) -> None:
+        from .hello import complete_at
+        buf = (self._kb_hello.get(ch.key, "") + chars)[-600:]
+        found = complete_at(buf)
+        for h, end in found:
+            self._on_hello(ch, h.call, h)
+        if found:
+            buf = buf[found[-1][1]:]
+        self._kb_hello[ch.key] = buf
+
+    def _maybe_hello(self, ch: Channel, frm: str, text: str) -> bool:
+        from .hello import parse
+        h = parse(text)
+        if h is None:
+            return False
+        self._on_hello(ch, frm or h.call, h)
+        return True
+
+    def _on_hello(self, ch: Channel, frm: str, h) -> None:
+        frm = (frm or h.call or "").upper()
+        if not frm or self._mine(frm) or base_call(frm) == base_call(ch.call):
+            return
+        now = time.time()
+        dup = (ch.key, base_call(frm), h.probe)
+        self._hello_seen = {k: t for k, t in getattr(self, "_hello_seen", {}).items() if now - t < 20}
+        if dup in self._hello_seen:  # fldigi: the same line arrives as an over and in the raw text
+            return
+        self._hello_seen[dup] = now
+        p = self.peers.setdefault(base_call(frm), {"call": frm, "first": now})
+        heard_us = any(base_call(x) == base_call(ch.call) for x in h.heard)
+        p.update(call=frm, grid=h.grid or p.get("grid", ""), modes=h.modes or p.get("modes", []), channel=ch.key,
+                 net=self.net_of(ch.key), last=now, linked=heard_us or p.get("linked", False))
+        if self.heard is not None:
+            with contextlib.suppress(Exception):
+                self.heard.observe_hamlet(ch.key, ch.band, frm, h.grid, h.modes)
+        self.bus.publish("hello", channel=ch.key, dir="rx", call=frm, probe=h.probe, grid=h.grid, modes=h.modes,
+                         linked=heard_us, text=f"{frm} {'asks who is there' if h.probe else 'answered'}"
+                                                f"{' (' + h.grid + ')' if h.grid else ''} on {ch.name}")
+        if not h.probe:
+            return
+        key = (ch.key, base_call(frm))
+        if now - self._hello_answered.get(key, 0) < 600:  # one answer per prober per 10 minutes
+            return
+        self._hello_answered[key] = now
+        asyncio.get_running_loop().create_task(self._answer_hello(ch, frm))
+
+    async def _answer_hello(self, ch: Channel, frm: str) -> None:
+        from .hello import answer_text
+        await asyncio.sleep(random.uniform(*self.hello_delay))
+        text = answer_text(self.cfg, ch, frm)
+        if ch.kind == "js8":
+            ok = self._js8_send(ch, frm, text, kind="reply")
+        elif ch.kind == "keyboard":
+            ok = await self.keyboard_send(ch, frm, text, kind="reply")
+        elif ch.kind == "packet":
+            ok = self._send_ui(ch, frm, text.encode("ascii", "replace"), kind="reply") == "sent"
+        else:
+            ok = False
+        if ok:
+            self.bus.publish("hello", channel=ch.key, dir="tx", probe=False, call=frm, text=f"answered {frm}'s HELLO")
 
     # ---------------------------------------------------------------- Operate window (sysop chatting on JS8 / fldigi)
     def operate_ready(self, ch: Channel) -> tuple[bool, str]:

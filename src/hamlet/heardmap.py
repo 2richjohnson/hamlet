@@ -200,6 +200,18 @@ class HeardMap:
             s["comment"] = text[:80]
         self._save(s)
 
+    def observe_hamlet(self, ch: str, band: str, call: str, grid: str = "", modes=()) -> None:
+        """Another hamlet, heard by its HELLO: always direct, placed at its grid square."""
+        s = self._get(call)
+        self._heard(s, ch, band, True, None)
+        s["kinds"].add("hamlet")
+        if modes:
+            s["comment"] = "HAMLET · " + " ".join(modes)
+        if grid and find_grid(grid[:4].upper()):
+            s["grid"] = s["grid"] if (s["grid"] or "")[:4] == grid[:4].upper() else grid[:4].upper()
+            self._place(s, *grid_to_latlon(grid[:4].upper()), "grid")
+        self._save(s)
+
     # ------------------------------------------------------------------ who is talking to whom, now
     def on_event(self, ev: dict) -> None:
         """Bus tap: every decoded or sent over (packet, APRS, JS8, VARA, fldigi) arrives as a "monitor" event."""

@@ -182,6 +182,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 
 <section id="dash" class="on">
   <div id="conflicts"></div>
+  <div id="helloprompt"></div>
   <div id="firstrun" class="alert" style="display:none;background:#132a3d;border-color:#2d5a80;color:var(--text)">
     👋 <b>Welcome to HAMLET.</b> Finish setting up your station: callsign, then add your radio(s).
     <span class="spacer"></span><button class="btn pri" onclick="document.querySelector('nav button[data-t=radios]').click()">Set up my station</button></div>
@@ -224,6 +225,9 @@ button.warn{border-color:var(--amber);color:var(--amber)}
       (packet's two tones, the fldigi mode's spot, VARA's or JS8's passband).
       On the HF rig, <b class="mouseonly">click a signal</b><b class="touchonly">tap a signal twice</b> to tune it onto those lines (packet and fldigi modes). Streams only while open (about 16 kB/s).</div>
   </div>
+  <div class="card" id="hamletscard" style="display:none;margin-bottom:14px"><h3>Other hamlets</h3>
+    <div class="tablewrap"><table><thead><tr><th>Call</th><th>Grid</th><th>Modes</th><th>Heard on</th><th>Link</th><th>Last</th></tr></thead><tbody id="hamlets"></tbody></table></div>
+    <div class="small muted" style="margin-top:6px">From HAMLET HELLOs. <b>Two-way</b> means they heard us too (our call was in their answer).</div></div>
   <div class="grid" id="chans"></div>
   <div class="grid" style="margin-top:14px">
     <div class="card"><h3>On the air now</h3><div id="sessions" class="small muted">No one connected.</div></div>
@@ -316,6 +320,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 </section>
 
 <section id="op">
+  <div id="helloprompt-op"></div>
   <div class="row" style="margin-bottom:10px">
     <select id="opch"></select>
     <span id="opwhere" class="small"></span>
@@ -485,6 +490,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
 // --- state
 async function refresh() {
   S = await api("/api/state");
+  if (typeof renderHamlets === "function") renderHamlets();
   $("#hcall").textContent = S.station.call;
   $("#hgrid").textContent = S.station.grid + "  ·  v" + S.version;
   document.title = S.station.call + " · HAMLET";
@@ -601,7 +607,7 @@ function fillPorts() {
 }
 
 // --- monitor & activity
-const ACT = {guard:"⛔ Guard", attend:"Control", notified:"Notice acked", aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", qrv:"QRV"};
+const ACT = {guard:"⛔ Guard", attend:"Control", notified:"Notice acked", aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", qrv:"QRV", hello:"HELLO"};
 function monShown(d) {  // a line is shown when it matches the channel filter, the RX/TX choice and "this hamlet only"
   const f = $("#monchan").value, dir = $("#mondir").value;
   return (!f || d.dataset.ch === f) && (!dir || d.className === dir) && (!$("#monmine").checked || d.dataset.mine === "1");
@@ -1013,8 +1019,8 @@ function opDraw() {
   if (atEnd) box.scrollTop = box.scrollHeight;
   // macros: they fill the box, you press Send
   const call = c.call, grid = (S.station && S.station.grid || "").slice(0, 6), name = S.station && S.station.sysop ? S.station.sysop.split(" ")[0] : "";
-  const M = js8 ? [["CQ", "", `CQ CQ ${grid.slice(0, 4)}`], ["SNR?", null, "SNR?"], ["Name/QTH", null, `${name ? "NAME " + name.toUpperCase() + " " : ""}QTH ${grid.slice(0, 4)}`], ["HAMLET", "", `HAMLET MICROSITE ON THE AIR. TO VISIT SEND ${me.split("-")[0]} MENU`], ["73", null, "73 TNX"]]
-    : [["CQ", "", `CQ CQ CQ de ${call} ${call} ${call} pse K`], ["Reply", null, "TNX FOR THE CALL, UR RST 599 599"], ["Name/QTH", null, `${name ? "Name " + name + ", " : ""}QTH ${grid}`], ["HAMLET", "", `HAMLET microsite on the air. To visit, send: ${call} DE YOURCALL MENU K`], ["73", null, "73 TNX QSO SK"]];
+  const M = js8 ? [["CQ", "", `CQ CQ ${grid.slice(0, 4)}`], ["SNR?", null, "SNR?"], ["Name/QTH", null, `${name ? "NAME " + name.toUpperCase() + " " : ""}QTH ${grid.slice(0, 4)}`], ["HAMLET", "", (S.hello && S.hello[c.key]) || `HAMLET MICROSITE ON THE AIR. TO VISIT SEND ${me.split("-")[0]} MENU`], ["73", null, "73 TNX"]]
+    : [["CQ", "", `CQ CQ CQ de ${call} ${call} ${call} pse K`], ["Reply", null, "TNX FOR THE CALL, UR RST 599 599"], ["Name/QTH", null, `${name ? "Name " + name + ", " : ""}QTH ${grid}`], ["HAMLET", "", (S.hello && S.hello[c.key]) || `HAMLET microsite on the air. To visit, send: ${call} DE YOURCALL MENU K`], ["73", null, "73 TNX QSO SK"]];
   $("#opmacros").innerHTML = '<span class="muted">Fill in:</span> ' + M.map((m, i) => `<button class="btn" data-m="${i}">${m[0]}</button>`).join(" ");
   $("#opmacros").querySelectorAll("button").forEach(b => b.onclick = () => { const m = M[+b.dataset.m]; if (m[1] !== null) $("#opto").value = m[1]; $("#optext").value = m[2]; $("#optext").focus(); });
   $("#ophelp").innerHTML = js8 ? "Sent by JF8Call at the next JS8 slot. Blank To = @ALLCALL. Typing here counts as being at the console."
@@ -1062,6 +1068,50 @@ function leaveConflict(id) {
   localStorage.setItem("cfleave", JSON.stringify(gone.slice(-20))); loadConflicts();
 }
 setTimeout(loadConflicts, 1500); setInterval(loadConflicts, 30000);
+
+
+// --- HELLO: when the radio lands on an HF channel, offer to announce this hamlet and look for others
+const HP = {last: null, shown: null};
+function helloOffer() {
+  const live = typeof wfLive === "function" ? wfLive() : null, key = live ? live.key : null;
+  if (key !== HP.last) {
+    HP.last = key;
+    const hf = live && (live.kind === "js8" || live.kind === "keyboard" || live.kind === "vara" || (live.kind === "packet" && parseFloat(live.freq) < 30));
+    const quiet = JSON.parse(localStorage.getItem("hellodone") || "{}");
+    HP.shown = hf && !(quiet[key] && Date.now() - quiet[key] < 30 * 60000) ? live : null;
+  }
+  const c = HP.shown, box = c ? helloCard(c) : "";
+  $("#helloprompt").innerHTML = box; $("#helloprompt-op").innerHTML = box;
+}
+function helloCard(c) {
+  const where = RIG && RIG.up ? `${(RIG.freq / 1e6).toFixed(3)} ${esc(RIG.mode || "")}` : esc(c.freq);
+  if (c.kind === "vara") return `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text);margin-bottom:12px">
+    <b>Now on ${esc(c.name)}</b> · <span class="mono">${where}</span><br>VARA can't carry a HELLO (it only sends CQ frames), but a CQ lets VarAC users see you.
+    <div class="row" style="margin-top:8px"><button class="btn pri" onclick="helloVaraCq('${c.key}')">Send a VARA CQ</button><button class="btn" onclick="helloLater('${c.key}')">Not now</button></div></div>`;
+  const text = (S.hello || {})[c.key] || "";
+  return `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text);margin-bottom:12px">
+    <b>Now on ${esc(c.name)}</b> · <span class="mono">${where}</span><br>Announce this hamlet? Other HAMLET nodes that hear it answer within a minute or so, and show up under <i>Other hamlets</i>.
+    <div class="mono small" style="margin:6px 0;padding:6px 8px;background:#0b1520;border-radius:6px">${esc(text)}</div>
+    <div class="row"><button class="btn pri" onclick="helloSend('${c.key}')">Send HELLO</button><button class="btn" onclick="helloLater('${c.key}')">Not now</button>
+    <span class="small muted">Sent as you, from the console.</span></div></div>`;
+}
+function helloLater(key) {
+  const q = JSON.parse(localStorage.getItem("hellodone") || "{}"); q[key] = Date.now();
+  localStorage.setItem("hellodone", JSON.stringify(q)); HP.shown = null; helloOffer();
+}
+async function helloSend(key) {
+  try { const r = await api(`/api/hello/${key}`, {method: "POST"}); toast(r.detail); helloLater(key); }
+  catch (e) { toast(e.message); }
+}
+async function helloVaraCq(key) {
+  try { await api(`/api/beacon?key=${key}`, {method: "POST"}); toast("VARA CQ sent"); helloLater(key); } catch (e) { toast(e.message); }
+}
+function renderHamlets() {
+  const list = (S && S.hamlets) || [];
+  $("#hamletscard").style.display = list.length ? "" : "none";
+  $("#hamlets").innerHTML = list.map(p => `<tr><td class="mono"><b>${esc(p.call)}</b></td><td>${esc(p.grid || "")}</td><td class="small">${(p.modes || []).map(esc).join(" · ")}</td>`
+    + `<td class="small">${esc(p.net || p.channel)}</td><td>${p.linked ? '<b class="ok">two-way</b>' : '<span class="muted">heard</span>'}</td><td class="muted small">${ago(p.last)}</td></tr>`).join("");
+}
 
 // --- attendance (compliance guard)
 let interacted = false;
@@ -1291,6 +1341,7 @@ function renderRig(r) {
   $("#rigseen").textContent = "updated " + new Date().toLocaleTimeString();
   if (typeof wfChannels === "function" && S) wfChannels();
   if (typeof opOn === "function" && opOn()) opDraw();
+  if (typeof helloOffer === "function" && S) helloOffer();
 }
 function rigAgo(ts) { const s = Math.round(Date.now() / 1000 - ts); return s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago"; }
 async function rigSet(body) {
@@ -1520,6 +1571,7 @@ $("#radapply").onclick = async () => {
 function onEvent(e) {
   if (e.type === "keyboard_rx") { opRx(e); return; }
   if (e.type === "monitor") opMon(e);
+  if (e.type === "hello") { addActivity(e); soon(); return; }
   switch (e.type) {
     case "monitor": addMonitor(e); mapSoon(); return;
     case "vara": if (S.status) { S.status.vara = S.status.vara || {}; Object.assign(S.status.vara[e.channel] = S.status.vara[e.channel] || {}, {listening: e.listening, why: e.text}); renderChans(); } return;

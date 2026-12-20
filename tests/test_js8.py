@@ -59,14 +59,14 @@ async def test_directed_query_gets_card_reply(js8rig):
     h, fake = js8rig
     await fake.directed("K4ABC", "W4ERJ", "MENU")
     await until(lambda: fake.sent)
-    assert fake.sent[0] == "K4ABC W4ERJ HAMLET: 1=NEWS"
+    assert fake.sent[0] == "K4ABC W4ERJ HAMLET 1-NEWS"  # JS8 has no : or = (its alphabet), so they're adapted
 
 
 async def test_numbered_choice_over_js8(js8rig):
     h, fake = js8rig
     await fake.directed("K4ABC", "W4ERJ", "1")
     await until(lambda: fake.sent)
-    assert fake.sent[0].startswith("K4ABC NEWS: QUIET")
+    assert fake.sent[0].startswith("K4ABC NEWS QUIET")
 
 
 async def test_js8_msg_is_stored_without_extra_reply(js8rig):
