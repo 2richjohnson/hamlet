@@ -93,7 +93,8 @@
 html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--blue)}
 header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(90deg,#0f2233,#132a3d);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
-.brand{font-weight:800;letter-spacing:.06em}
+.brand{font-weight:800;letter-spacing:.06em;display:flex;align-items:center;gap:8px}
+.brand .mark{width:34px;height:34px;flex:none}
 .brand b{color:var(--amber)}
 .call{font-family:var(--mono);font-size:18px;font-weight:700}
 .muted{color:var(--muted)}
@@ -212,7 +213,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 </head>
 <body>
 <header>
-  <div class="brand">HAM<b>LET</b></div>
+  <div class="brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x='7.2' y='26' width='3.2' height='11' rx='1.6' fill='#e6edf3'/><rect x='5' y='35' width='15' height='23' rx='2.6' fill='#e6edf3'/><rect x='7.6' y='38' width='9.8' height='6' rx='1' fill='#132a3d'/><rect x='46.2' y='26' width='3.2' height='11' rx='1.6' fill='#e6edf3'/><rect x='44' y='35' width='15' height='23' rx='2.6' fill='#e6edf3'/><rect x='46.6' y='38' width='9.8' height='6' rx='1' fill='#132a3d'/><rect x='25.7' y='11' width='3.2' height='14' rx='1.6' fill='#f2a93b'/><rect x='23.5' y='23' width='17' height='35' rx='2.6' fill='#f2a93b'/><rect x='26.1' y='26' width='11.8' height='8' rx='1' fill='#132a3d'/><path d='M32.74 8.96 A6 6 0 0 0 29.35 5.86' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/><path d='M25.25 5.86 A6 6 0 0 0 21.86 8.96' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/><path d='M36.82 7.06 A10.5 10.5 0 0 0 30.89 1.63' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/><path d='M23.71 1.63 A10.5 10.5 0 0 0 17.78 7.06' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/></svg><span>HAM<b>LET</b></span></div>
   <div class="call" id="hcall">…</div>
   <div class="muted small" id="hgrid"></div>
   <div class="spacer"></div>
