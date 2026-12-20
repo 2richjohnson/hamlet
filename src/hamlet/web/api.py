@@ -158,6 +158,20 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             r.set_cookie("hamlet", _token(h), httponly=True, samesite="strict")
         return r
 
+    @app.get("/manifest.webmanifest")  # "Add to Home Screen": public, nothing secret in these
+    def manifest():
+        return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
+
+    @app.get("/icon.svg")
+    def icon_svg():
+        return FileResponse(STATIC / "icon.svg", media_type="image/svg+xml")
+
+    @app.get("/icon-{size}.png")
+    def icon_png(size: int):
+        if size not in (180, 192, 512):
+            raise HTTPException(404)
+        return FileResponse(STATIC / f"icon-{size}.png", media_type="image/png")
+
     @app.get("/api/state", dependencies=A)
     def state():
         c = h.cfg

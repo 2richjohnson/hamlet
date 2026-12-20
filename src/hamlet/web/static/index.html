@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HAMLET console</title>
+<meta name="theme-color" content="#0f2233">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HAMLET">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <style>
@@ -95,6 +103,41 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .leaflet-popup-content{font:13px/1.4 system-ui}
 .leaflet-popup-content .mono{font-family:var(--mono)}
 .toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid var(--amber);padding:10px 14px;border-radius:10px;max-width:360px;z-index:9;display:none}
+/* ---------- phones and small tablets ---------- */
+.touchonly{display:none}
+@media (pointer:coarse){
+  .touchonly{display:inline}
+  .mouseonly{display:none}
+  button.btn{min-height:42px}
+  nav button{padding:13px 14px}
+  input,select,textarea{font-size:16px}   /* stops iPhones zooming into fields */
+}
+@media (max-width:640px){
+  main{padding:10px}
+  header{position:static;padding:8px 12px;gap:8px}
+  #hgrid{display:none}
+  .call{font-size:16px}
+  .pill{font-size:11px;padding:2px 7px}
+  nav{top:0;padding:0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+      mask-image:linear-gradient(90deg,#000 85%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  nav::-webkit-scrollbar{display:none}
+  .card{padding:12px;border-radius:10px}
+  .grid{grid-template-columns:1fr;gap:10px}
+  #rigcard .freq{font-size:30px}
+  .dial{display:grid !important;grid-template-columns:repeat(3,1fr);gap:6px !important}
+  .dial .muted,.dial select{grid-column:1/-1}
+  #wf{height:180px}
+  .toast{left:10px;right:10px;bottom:10px;max-width:none}
+  .feed{font-size:12px}
+  .screen{font-size:12px;min-height:200px}
+  .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* messages: one card per message instead of a 6-column table */
+  table.stack thead{display:none}
+  table.stack tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}
+  table.stack td{display:block;border:0;padding:2px 0}
+  table.stack td[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  table.stack td.msgtext{font-size:15px;padding:4px 0}
+}
 </style>
 </head>
 <body>
@@ -138,9 +181,9 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <div class="row small dial" style="margin-top:6px;gap:4px">
       <button class="btn" data-step="-1000">−1k</button><button class="btn" data-step="-100">−100</button><button class="btn" data-step="-10">−10</button>
       <button class="btn" data-step="10">+10</button><button class="btn" data-step="100">+100</button><button class="btn" data-step="1000">+1k</button>
-      <span class="muted" style="margin-left:8px">wheel/arrows step</span>
+      <span class="muted mouseonly" style="margin-left:8px">wheel/arrows step</span><span class="muted touchonly">step</span>
       <select id="rigstep"><option value="10">10 Hz</option><option value="100" selected>100 Hz</option><option value="500">500 Hz</option><option value="1000">1 kHz</option><option value="5000">5 kHz</option></select>
-      <span class="muted">· scroll on the frequency, or click it and use ↑ ↓</span>
+      <span class="muted mouseonly">· scroll on the frequency, or click it and use ↑ ↓</span>
     </div>
     <div class="small" id="rigmeters" style="margin-top:6px"></div>
     <div class="row small" style="margin-top:10px;flex-wrap:wrap" id="rigpresets"></div>
@@ -163,7 +206,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     </div>
     <div id="wfwrap"><canvas id="wf"></canvas><canvas id="wfscale"></canvas><div id="wftip"></div></div>
     <div class="small muted" style="margin-top:6px" id="wfhelp">Receive audio from the radio, live. Dashed lines are where Direwolf listens (its two tones).
-      On the HF rig, <b>click a signal</b> to tune it onto Direwolf's tones. Streams only while open (about 16 kB/s).</div>
+      On the HF rig, <b class="mouseonly">click a signal</b><b class="touchonly">tap a signal twice</b> to tune it onto Direwolf's tones. Streams only while open (about 16 kB/s).</div>
   </div>
   <div class="grid" id="chans"></div>
   <div class="grid" style="margin-top:14px">
@@ -194,7 +237,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <div class="legend" id="mlegend" style="margin:8px 0"></div>
   <div class="small muted">Stations with no position on the air are looked up online (HamDB / callook.info, grid-square centre only) when internet is available. Solid line = heard <b>direct</b>. Dashed = heard <b>via</b> a digipeater. Dotted = known only from a node's routing table. Faded = not heard recently. Dashed ring = approximate position (same callsign, other SSID).</div>
   <div class="card" style="margin-top:14px"><h3>Heard but not placed</h3>
-    <table><thead><tr><th>Call</th><th>Type</th><th>Channel</th><th>Direct / via</th><th>Last</th><th>Set location</th></tr></thead><tbody id="munplaced"></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>Call</th><th>Type</th><th>Channel</th><th>Direct / via</th><th>Last</th><th>Set location</th></tr></thead><tbody id="munplaced"></tbody></table></div></div>
 </section>
 
 <section id="mon">
@@ -224,7 +267,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <div class="small muted" id="mhint" style="margin-top:6px">Auto: packet session if connected, else APRS if heard in the last hour, else held in the mailbox (tried live when they're next heard).</div>
   </div>
   <div class="card"><h3>All messages</h3>
-    <table><thead><tr><th>From</th><th>To</th><th>Via</th><th>Message</th><th>When</th><th></th></tr></thead><tbody id="msgs"></tbody></table></div>
+    <table class="stack"><thead><tr><th>From</th><th>To</th><th>Via</th><th>Message</th><th>When</th><th></th></tr></thead><tbody id="msgs"></tbody></table></div>
 </section>
 
 <section id="mail">
@@ -380,6 +423,7 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.displa
 
 // --- tabs
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  if (b.scrollIntoView) b.scrollIntoView({block: "nearest", inline: "center", behavior: "smooth"});
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === b.dataset.t || s.id === b.dataset.t + "-tab"));
   if (b.dataset.t === "site" && !$("#sitetext").value) loadSite();
@@ -464,7 +508,7 @@ function renderMsgs() {
     const mine = m.to_call === me;
     const status = m.read ? `<span class="muted small">${esc(m.delivered || "read")}</span>` :
       (mine ? `<button class="btn" onclick="markRead(${m.id})">Mark read</button>` : `<span class="small" style="color:var(--amber)">waiting pickup</span>`);
-    return `<tr class="${mine && !m.read ? "unread":""}"><td class="mono">${esc(m.frm)}</td><td class="mono">${esc(m.to_call)}</td><td><span class="chip">${esc(m.via)}</span></td><td>${esc(m.text)}</td><td class="muted small">${hhmm(m.ts)}</td><td>${status}${mine?` <button class="btn" onclick="replyTo('${esc(m.frm)}')">Reply</button>`:""}</td></tr>`;
+    return `<tr class="${mine && !m.read ? "unread":""}"><td class="mono" data-l="From">${esc(m.frm)}</td><td class="mono" data-l="To">${esc(m.to_call)}</td><td data-l="Via"><span class="chip">${esc(m.via)}</span></td><td class="msgtext">${esc(m.text)}</td><td class="muted small" data-l="At">${hhmm(m.ts)}</td><td>${status}${mine?` <button class="btn" onclick="replyTo('${esc(m.frm)}')">Reply</button>`:""}</td></tr>`;
   }).join("") || `<tr><td colspan=6 class="muted small">No messages yet.</td></tr>`;
   const n = S.messages.filter(m => m.to_call === me && !m.read).length;
   const b = $("#bmsg"); b.style.display = n ? "" : "none"; b.textContent = n;
@@ -869,7 +913,20 @@ $("#wf").onmousemove = e => {
   tip.textContent = `${a} Hz` + (wfRigHere() ? ` · ${(wfRF(a) / 1e6).toFixed(5)} MHz · click to tune` : "");
 };
 $("#wf").onmouseleave = () => { $("#wftip").style.display = "none"; };
+let wfArm = null;  // touch screens: first tap shows the frequency, a second tap on the same spot tunes
 $("#wf").onclick = e => {
+  const coarse = matchMedia("(pointer:coarse)").matches;
+  if (coarse) {
+    $("#wf").onmousemove(e);
+    const r0 = e.target.getBoundingClientRect(), x = e.clientX - r0.left;
+    if (!wfArm || Math.abs(wfArm.x - x) > 18 || Date.now() - wfArm.t > 4000) {
+      wfArm = {x, t: Date.now()};
+      if (wfRigHere()) toast("Tap the same spot again to tune there");
+      setTimeout(() => { $("#wftip").style.display = "none"; }, 3500);
+      return;
+    }
+    wfArm = null;
+  }
   if (!wfRigHere()) { toast("Click-to-tune works on the HF rig channel in a sideband data mode"); return; }
   if (RIG.ptt) { toast("Radio is transmitting"); return; }
   const r = e.target.getBoundingClientRect(), a = (e.clientX - r.left) / r.width * WF.maxHz;
