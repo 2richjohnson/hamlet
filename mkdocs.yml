@@ -42,6 +42,7 @@ nav:
   - Visual Overview: visual.md
   - HAMLET Protocol (draft): protocol.md
   - Integration, Not Replacement: integration.md
+  - Integration Kit (draft): integration-kit.md
   - Cross-Mode Calls (draft): crossmode.md
   - Emergency Communications (idea): emcomm.md
   - Starter Kit v0 (draft): starter.md

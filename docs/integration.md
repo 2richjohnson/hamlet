@@ -44,4 +44,4 @@ Neither the agent nor the HAMLET maintainer is needed for steps 1–4.
 
 - **Website and wording:** "connects what you already use" ahead of "a new system". The cross-mode diagram already says this.
 - **Gateways come before features:** Winlink (via Pat), NBEMS/flmsg (via fldigi), NTS radiograms, BBS forwarding, AREDN as a transport. Each is a binding or profile, not a parallel network.
-- **The registry and conformance kit become first-class deliverables**, alongside the app.
+- **The registry and conformance kit become first-class deliverables**, alongside the app. Together with an agent-ready guide they form the [Integration Kit](integration-kit.md).

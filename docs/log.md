@@ -97,3 +97,6 @@ Newest first.
 
 ## 2026-12-20 Mission: integration, not replacement
 - Rich: HAMLET should "offer additional connectivity", "an integration protocol", and in his own offering "a platform", not compete with working systems. Recorded as the mission on the home page, with a new page [Integration, Not Replacement](integration.md). It covers plug-and-play through profiles and a conformance kit, and the limits (programs with no API, a new interface family needs code once).
+
+## 2026-12-20 Integration Kit (draft)
+- Rich: publish the interface spec plus a Markdown guide another ham can hand to their AI agent to connect to HAMLET (or build something compatible), creating a standard. He also wants fldigi kept simple. Drafted [Integration Kit](integration-kit.md): spec, examples, `HAMLET-INTEGRATION.md`, the `hamlet conform` test kit, `llms.txt`; fldigi as presets with one mode per channel.
