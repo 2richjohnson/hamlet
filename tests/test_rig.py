@@ -171,3 +171,49 @@ def test_old_heard_table_is_migrated(tmp_path):
     db.commit(); db.close()
     rows = Store(tmp_path / "h.db").heard()
     assert rows[0]["call"] == "W4GI-9" and rows[0]["net"] == ""
+
+
+
+class BandStackRigctld(FakeRigctld):
+    """Like an FT-991A: moving to another band recalls that band's last mode a moment *after* the F command,
+    overwriting a mode set too soon."""
+
+    def __init__(self, recall_s=0.25):
+        super().__init__()
+        self.recall_s, self._recall, self._mode_set_at = recall_s, None, 0.0
+
+    async def _client(self, r, w):
+        import time
+        while line := (await r.readline()).decode().strip():
+            p = line.split()
+            now = time.monotonic()
+            if self._recall and now >= self._recall[0]:
+                if self._mode_set_at < self._recall[0]:
+                    self.mode = self._recall[1]
+                self._recall = None
+            if p[0] == "F" and int(p[1]) // 1_000_000 != self.freq // 1_000_000:
+                self._recall = (now + self.recall_s, "PKTLSB")  # 40 m's band stack said LSB
+            if p[0] == "M":
+                self._mode_set_at = now
+            self.log.append(line)
+            out = {"f": [str(self.freq)], "m": [self.mode, "3000"], "t": ["0"]}.get(p[0])
+            if p[0] == "F":
+                self.freq, out = int(p[1]), ["RPRT 0"]
+            elif p[0] == "M":
+                self.mode, out = p[1], ["RPRT 0"]
+            elif out is None:
+                out = ["0"] if p[0] == "l" else ["RPRT -1"]
+            w.write(("\n".join(out) + "\n").encode())
+            await w.drain()
+
+
+async def test_band_change_does_not_leave_the_wrong_sideband():
+    d = BandStackRigctld()
+    await d.start()
+    try:
+        rig = Rig(port=d.port, max_watts=100)
+        st = await rig.tune(7_078_000, "PKTUSB")
+        await asyncio.sleep(0.4)
+        assert (await rig.refresh())["mode"] == "PKTUSB" and st["mode"] == "PKTUSB"
+    finally:
+        await d.stop()

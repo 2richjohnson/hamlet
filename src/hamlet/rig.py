@@ -50,6 +50,7 @@ class Rig:
         self.presets = [tuple(p) for p in presets] if presets else list(PRESETS)
         self.host, self.port, self.max_watts, self.name, self.channel = host, port, max_watts, name, channel
         self.bus, self.poll_s = bus, poll_s
+        self.settle_s = 0.4  # how long a band change takes to settle before the mode is set
         self._r = self._w = None
         self._lock = asyncio.Lock()
         self.state: dict = {"up": False}
@@ -128,9 +129,22 @@ class Rig:
             raise RigError(f"mode must be one of {', '.join(MODES)}")
         if (await self._cmd("t"))[0] == "1":
             raise RigError("radio is transmitting; try again in a moment")
+        cur = await self._cmd("f")
+        new_band = not cur or not cur[0].strip().isdigit() or int(cur[0]) // 1_000_000 != hz // 1_000_000
         await self._cmd(f"F {hz}")
         if mode:
-            await self._cmd(f"M {mode} {PASSBAND.get(mode, 0)}")
+            # Changing band makes radios like the FT-991A recall that band's last mode a moment later, which can
+            # overwrite a mode set straight away (JS8 on 40 m landing in PKTLSB). Wait, set it, and check it stuck.
+            if new_band:
+                await asyncio.sleep(self.settle_s)
+            for attempt in range(4):
+                await self._cmd(f"M {mode} {PASSBAND.get(mode, 0)}")
+                await asyncio.sleep(self.settle_s if attempt else self.settle_s / 2)
+                if (await self._cmd("m", 2))[0].strip() == mode:
+                    break
+            else:
+                st = await self.refresh()
+                raise RigError(f"the radio stayed in {st.get('mode')} after asking for {mode} four times")
         return await self.refresh()
 
     async def set_power(self, watts: float) -> dict:

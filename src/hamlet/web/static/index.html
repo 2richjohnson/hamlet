@@ -200,14 +200,15 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   </div>
   <div class="card" id="wfcard" style="display:none;margin-bottom:14px">
     <div class="row"><h3 style="margin:0">Waterfall</h3>
-      <select id="wfch" class="small"></select>
+      <span id="wfwhat" class="small muted"></span>
       <button class="btn" id="wfgo">▶ Start</button>
       <span class="small muted" id="wflevel"></span><span class="spacer"></span>
       <label class="small">contrast <input type="range" id="wfrange" min="20" max="70" value="45" style="width:90px"></label>
     </div>
     <div id="wfwrap"><canvas id="wf"></canvas><canvas id="wfscale"></canvas><div id="wftip"></div></div>
-    <div class="small muted" style="margin-top:6px" id="wfhelp">Receive audio from the radio, live. Dashed lines are where Direwolf listens (its two tones).
-      On the HF rig, <b class="mouseonly">click a signal</b><b class="touchonly">tap a signal twice</b> to tune it onto Direwolf's tones. Streams only while open (about 16 kB/s).</div>
+    <div class="small muted" style="margin-top:6px" id="wfhelp">Receive audio from the radio, live. It follows whatever the radio is tuned to. Dashed lines mark where that channel listens
+      (packet's two tones, the fldigi mode's spot, VARA's or JS8's passband).
+      On the HF rig, <b class="mouseonly">click a signal</b><b class="touchonly">tap a signal twice</b> to tune it onto those lines (packet and fldigi modes). Streams only while open (about 16 kB/s).</div>
   </div>
   <div class="grid" id="chans"></div>
   <div class="grid" style="margin-top:14px">
@@ -873,21 +874,40 @@ function wfColor(v) {  // 0..1 -> dark blue, cyan, yellow, red
   }
   return stops[stops.length - 1].slice(1);
 }
-function wfChannels() {
-  const list = (S.channels || []).filter(c => c.waterfall);
-  $("#wfcard").style.display = list.length ? "" : "none";
-  const sel = $("#wfch"), cur = sel.value;
-  sel.innerHTML = list.map(c => `<option value="${c.key}">${esc(c.name)}${c.net ? " · " + esc(c.net) : ""}</option>`).join("");
-  if (cur) sel.value = cur; else if (RIG && RIG.channel && list.some(c => c.key === RIG.channel)) sel.value = RIG.channel;
+// The waterfall shows the radio, whatever it's tuned to: no picker. Channels on the same radio share its sound card,
+// so the audio comes from any of them; the markers come from the channel the radio is actually on.
+function wfLive() {
+  if (!RIG || !RIG.up || !S) return null;
+  const mhz = RIG.freq / 1e6;
+  return (S.channels || []).find(c => (c.on_rig || c.key === RIG.channel) && Math.abs(mhz - parseFloat(c.freq)) <= 0.002) || null;
 }
-function wfChan() { return (S.channels || []).find(c => c.key === $("#wfch").value); }
+function wfAudio() {
+  const list = (S.channels || []).filter(c => c.waterfall), live = wfLive();
+  if (live && live.waterfall) return live;
+  return list.find(c => c.on_rig || (RIG && c.key === RIG.channel)) || list[0] || null;
+}
+function wfChan() { return wfLive() || wfAudio(); }
+function wfChannels() {
+  const a = wfAudio();
+  $("#wfcard").style.display = a ? "" : "none";
+  if (!a) return;
+  const live = wfLive();
+  $("#wfwhat").innerHTML = RIG && RIG.up
+    ? `following the radio: <b>${live ? esc(live.name) : "between channels"}</b> · <span class="mono">${(RIG.freq / 1e6).toFixed(3)} ${esc(RIG.mode || "")}</span>`
+    : `${esc(a.name)}`;
+  const ctx = wfChan();
+  if (WF.ws && WF.key !== a.key) { wfStart(); return; }
+  if (!WF.ch || !ctx || WF.ch.key !== ctx.key || WF.mode !== (RIG && RIG.mode) || WF.freq !== (RIG && RIG.freq)) {
+    WF.ch = ctx; WF.mode = RIG && RIG.mode; WF.freq = RIG && RIG.freq; wfScale();
+  }
+}
 function wfStart() {
-  wfStop(); const ch = wfChan(); if (!ch) return;
-  WF.ch = ch; WF.maxHz = ch.modem === 300 ? 3200 : 3800; WF.buf = new Float32Array(0);
+  wfStop(); const ch = wfChan(), a = wfAudio(); if (!ch || !a) return;
+  WF.ch = ch; WF.key = a.key; WF.maxHz = 3500; WF.buf = new Float32Array(0);
   const cv = $("#wf"); cv.width = cv.clientWidth || 800; cv.height = 220;
   const ctx = cv.getContext && cv.getContext("2d"); if (ctx) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cv.width, cv.height); }
   wfScale();
-  WF.ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/audio/" + ch.key);
+  WF.ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/audio/" + a.key);
   WF.ws.binaryType = "arraybuffer";
   WF.ws.onmessage = ev => {
     if (typeof ev.data === "string") { const m = JSON.parse(ev.data); if (m.error) { toast(m.error); $("#wflevel").textContent = m.error; wfStop(); } return; }
@@ -924,8 +944,14 @@ function wfRow(x) {
   }
   ctx.putImageData(img, 0, 0);
 }
-function wfTones() { const c = WF.ch || wfChan(); return !c ? [] : c.modem === 300 ? [1600, 1800] : c.modem === 1200 ? [1200, 2200] : []; }
-function wfRigHere() { const c = WF.ch || wfChan(); return RIG && RIG.up && c && RIG.channel === c.key && /LSB|USB/.test(RIG.mode || ""); }
+function wfTones() {  // where the live channel's signal sits in the audio
+  const c = wfLive() || (RIG && RIG.up ? null : WF.ch); if (!c) return [];
+  if (c.kind === "keyboard") return [c.carrier || 1500];
+  if (c.kind === "vara") { const bw = c.bw || 2300; return [1500 - bw / 2, 1500 + bw / 2]; }
+  if (c.kind === "js8") return [500, 2500];
+  return c.modem === 300 ? [1600, 1800] : c.modem === 1200 ? [1200, 2200] : [];
+}
+function wfRigHere() { return !!(RIG && RIG.up && /LSB|USB/.test(RIG.mode || "")); }
 function wfRF(audio) { return /LSB/.test(RIG.mode) ? RIG.freq - audio : RIG.freq + audio; }
 function wfScale() {
   const cv = $("#wfscale"); if (!cv.getContext) return; const ctx = cv.getContext("2d"); if (!ctx) return;
@@ -942,7 +968,6 @@ function wfScale() {
     d.style.cssText = `position:absolute;top:0;height:220px;left:${t / WF.maxHz * 100}%;border-left:1px dashed #f2a93b88;pointer-events:none`; wrap.appendChild(d); });
 }
 $("#wfgo").onclick = () => WF.ws ? wfStop() : wfStart();
-$("#wfch").onchange = () => { if (WF.ws) wfStart(); else { WF.ch = wfChan(); wfScale(); } };
 $("#wf").onmousemove = e => {
   const r = e.target.getBoundingClientRect(), a = Math.round((e.clientX - r.left) / r.width * WF.maxHz);
   const tip = $("#wftip"); tip.style.display = "block"; tip.style.left = Math.min(e.clientX - r.left + 10, r.width - 170) + "px"; tip.style.top = (e.clientY - r.top + 10) + "px";
@@ -963,10 +988,12 @@ $("#wf").onclick = e => {
     }
     wfArm = null;
   }
-  if (!wfRigHere()) { toast("Click-to-tune works on the HF rig channel in a sideband data mode"); return; }
+  if (!wfRigHere()) { toast("Click-to-tune works on the HF rig in a sideband data mode"); return; }
   if (RIG.ptt) { toast("Radio is transmitting"); return; }
+  const live = wfLive();
+  if (live && (live.kind === "js8" || live.kind === "vara")) { toast(`${live.kind === "js8" ? "JS8" : "VARA"} uses a fixed dial frequency: nothing to tune`); return; }
   const r = e.target.getBoundingClientRect(), a = (e.clientX - r.left) / r.width * WF.maxHz;
-  const t = wfTones(), centre = t.length ? (t[0] + t[1]) / 2 : 1500;
+  const t = wfTones(), centre = t.length === 1 ? t[0] : t.length ? (t[0] + t[1]) / 2 : 1500;
   const hz = Math.round((/LSB/.test(RIG.mode) ? RIG.freq - a + centre : RIG.freq + a - centre) / 10) * 10;
   rigSet({hz});
 };
@@ -1017,6 +1044,7 @@ function renderRig(r) {
      <span class="meter">ALC <b class="${cls(m.alc, 0.5, 0.8)}">${m.alc != null ? Math.round(m.alc * 100) + "%" : "?"}</b></span>`
      : '<span class="muted">Meters (power, SWR, ALC) show while transmitting.</span>';
   $("#rigseen").textContent = "updated " + new Date().toLocaleTimeString();
+  if (typeof wfChannels === "function" && S) wfChannels();
 }
 function rigAgo(ts) { const s = Math.round(Date.now() / 1000 - ts); return s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago"; }
 async function rigSet(body) {
