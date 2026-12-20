@@ -70,6 +70,11 @@ class FakeVara:
             else:
                 self._say("DISCONNECTED")
             return
+        elif c.startswith("CQFRAME "):
+            self._say("OK")
+            self._say("PTT ON")
+            self._say("PTT OFF")
+            return
         elif c in ("DISCONNECT", "ABORT"):
             self._say("OK")
             if self.remote:

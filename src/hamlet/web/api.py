@@ -330,6 +330,20 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         await h.station.beacon_now(key, manual=True)
         return {"ok": True}
 
+    @app.post("/api/vara/{key}/id", dependencies=A)
+    async def vara_id(key: str):
+        """Send a CW ID now on a VARA channel's radio (operator action at the console)."""
+        if key not in h.station.vara:
+            raise HTTPException(404, f"no VARA channel {key}")
+        ch = h.cfg.channel(key)
+        d = h.station.guard.check(ch, "sysop")
+        if not d.allow:
+            raise HTTPException(409, d.rule)
+        if h.station.vara_state[key].get("ptt"):
+            raise HTTPException(409, "the modem is transmitting right now")
+        await h.station._do_id(ch, "sent from the console")
+        return {"ok": True}
+
     @app.put("/api/channel/{key}/beacon", dependencies=A)
     def set_beacon(key: str, req: BeaconReq):
         """Edit a channel's beacon from the console. APRS channels: the status text; others: the UI beacon."""

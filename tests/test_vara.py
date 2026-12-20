@@ -40,6 +40,7 @@ call = "W4ERJ"
 freq = "{freq}"
 bw = {bw}
 audio = "plughw:CARD=CODEC,DEV=0"
+ptt = "RIG 2 localhost:4532"
 api_port = {vport}
 """
 
@@ -165,8 +166,7 @@ def test_xara_command_line_from_the_channel():
     with pytest.raises(ValueError):
         xara_ptt("CM108")
     text = CFG.format(kiss=8001, agw=8000, vport=8300, freq="14.105 USB", bw=2300,
-                      extra='[system]\nmanage = "systemd-user"').replace(
-        'api_port = 8300', 'api_port = 8300\nptt = "RIG 2 localhost:4532"')
+                      extra='[system]\nmanage = "systemd-user"')
     cfg = parse_config(text)
     a = xara_args(cfg, cfg.channel("vara"))
     assert a[:2] == ["--call", "W4ERJ"] and "--hf" in a and a[a.index("--hf") + 1] == "2300"
@@ -215,3 +215,67 @@ def test_change_a_vara_channel_frequency_and_bandwidth():
     out = apply_edit(text, {"channels": [dict(v, freq="7.105 USB", bw=500)]})
     ch = parse_config(out).channel("vara")
     assert (ch.freq, ch.bw) == ("7.105 USB", 500)
+
+
+
+def _record_ids(h):
+    sent = []
+
+    async def sender(ch, text):
+        sent.append((ch.key, text))
+    h.station.cw_sender = sender
+    return sent
+
+
+async def test_long_session_gets_a_cw_id_every_ten_minutes(st):
+    h, dw, vara = st
+    sent = _record_ids(h)
+    h.station.id_every_s, h.station.id_grace_s = 0.4, 0.3
+    await until(lambda: vara.listening)
+    vara.ring("K4ABC")
+    await until(lambda: b"Welcome" in vara.received)
+    await until(lambda: len(sent) >= 1, timeout=5)
+    assert sent[0] == ("vara", "W4ERJ")
+    await until(lambda: len(sent) >= 2, timeout=5)  # and again, every interval
+    assert any(r["kind"] == "id" for r in h.store._q("SELECT kind FROM log WHERE channel='vara'"))
+
+
+async def test_without_a_ptt_hamlet_can_key_it_ends_the_session_for_the_id(tmp_path):
+    h, dw, vara = await make(tmp_path)
+    try:
+        h.station.cfg.channel("vara").ptt = "/dev/ttyUSB1 RTS"  # XARA holds that port: HAMLET can't key it
+        h.station.id_every_s, h.station.id_grace_s = 0.3, 0.2
+        await until(lambda: vara.listening)
+        vara.ring("K4ABC")
+        await until(lambda: b"reconnect" in vara.received, timeout=5)
+        await until(lambda: "DISCONNECT" in vara.cmds)
+    finally:
+        await h.station.stop()
+        await dw.stop()
+        await vara.stop()
+
+
+async def test_cq_beacon_then_cw_id(st):
+    h, dw, vara = st
+    sent = _record_ids(h)
+    await until(lambda: vara.listening)
+    await h.station.beacon_now("vara", manual=True)  # 14.105 USB, 2300 Hz: inside the segment
+    await until(lambda: "CQFRAME W4ERJ 2300" in vara.cmds)
+    await until(lambda: sent == [("vara", "W4ERJ")], timeout=20)
+
+
+async def test_cq_beacon_outside_the_segment_needs_you_attended(tmp_path):
+    h, dw, vara = await make(tmp_path, freq="7.105 USB", bw=500)
+    try:
+        _record_ids(h)
+        await until(lambda: vara.listening)  # 500 Hz: may *answer* unattended
+        await h.station.beacon_now("vara", manual=True)
+        await asyncio.sleep(0.2)
+        assert not any(c.startswith("CQFRAME") for c in vara.cmds)  # but not call CQ unprompted
+        h.station.guard.activity()
+        await h.station.beacon_now("vara", manual=True)
+        await until(lambda: "CQFRAME W4ERJ 500" in vara.cmds)
+    finally:
+        await h.station.stop()
+        await dw.stop()
+        await vara.stop()

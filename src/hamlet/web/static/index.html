@@ -473,6 +473,13 @@ function renderChans() {
       <div class="mono" style="margin:6px 0">${esc(c.call)}${c.path.length? " <span class='muted small'>via "+esc(c.path.join(","))+"</span>":""}</div>
       <div class="small muted">${bk}</div>
       ${btext? `<div class="small mono" style="margin-top:4px">"${esc(btext)}"</div>`:""}
+      ${c.kind === "vara" ? `<details style="margin-top:8px"><summary class="small">CQ beacon &amp; ID</summary>
+        <div class="row small" style="margin-top:6px">CQ every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.beacon_every}" style="width:70px"> min (0 = off)
+          <span class="spacer"></span><button class="btn pri" onclick="saveBeacon('${c.key}')">Save</button></div>
+        <div class="row" style="margin-top:6px"><button class="btn" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('CQ sent on ${esc(c.name)}'))">Send CQ now</button>
+          <button class="btn" onclick="api('/api/vara/${c.key}/id',{method:'POST'}).then(()=>toast('CW ID sent'))">Send CW ID</button></div>
+        <div class="small muted" style="margin-top:4px">A VARA CQ carries only your callsign and bandwidth: VarAC users see you calling and anyone who connects gets your menu. A CW ID follows each CQ, and long sessions get one every 9 minutes. Unattended CQs only go out inside the §97.221(b) segments.</div>
+      </details>` : ""}
       ${c.kind !== "js8" && c.kind !== "vara" ? `<details style="margin-top:8px"><summary class="small">Edit beacon</summary>
         <textarea id="bt-${c.key}" rows="2" style="margin-top:6px" oninput="bcount('${c.key}', ${c.kind === "aprs" ? 62 : 128})">${esc(btext || "")}</textarea>
         <div class="row small"><span id="bc-${c.key}" class="muted"></span><span class="spacer"></span>
@@ -521,7 +528,7 @@ function renderMsgs() {
 }
 function bcount(key, max) { const n = $("#bt-" + key).value.length; const el = $("#bc-" + key); el.textContent = `${n}/${max}`; el.className = n > max ? "bad" : "muted"; }
 async function saveBeacon(key) {
-  try { const r = await api(`/api/channel/${key}/beacon`, {method:"PUT", json:{text:$("#bt-" + key).value, every:+$("#be-" + key).value}});
+  try { const r = await api(`/api/channel/${key}/beacon`, {method:"PUT", json:{text:($("#bt-" + key) || {value: ""}).value, every:+$("#be-" + key).value}});
         toast(r.every ? `Saved. Next automatic beacon in ${r.every} min.` : "Saved. Automatic beacon is off (Send now still works)."); refresh(); }
   catch (e) { toast(e.message); }
 }

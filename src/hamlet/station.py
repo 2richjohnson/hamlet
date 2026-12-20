@@ -77,6 +77,12 @@ class Station:
         self.vara_state: dict[str, dict] = {}  # per vara channel: listening, why, remote, ptt, sn...
         self.vara_check_s = 5.0
         self.actual_mode = lambda ch: None  # radio's real mode (rigctld), when known: set by app.build
+        self.id_every_s, self.id_grace_s = 540.0, 45.0  # CW ID during VARA sessions: every 9 min (< 10, §97.119)
+        self.cw_sender = self._cw_send  # async (channel, text): key up and send a CW ID
+        self._last_id: dict[str, float] = {}
+        self._ptt_off: dict[str, float] = {}
+        self._iding: set[str] = set()
+        self._ptt_seen: dict[str, asyncio.Event] = {}
         self._vara_remote: dict[str, str] = {}
         self._dw_paused: set[tuple[int, str]] = set()  # Direwolf calls unregistered while VARA has the radio
         self._kw: asyncio.StreamWriter | None = None
@@ -105,7 +111,9 @@ class Station:
             self._next_beacon[ch.key] = max(now + 60, last + every) if last and every else now + 60
         coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop()]
         if any(c.kind in ("aprs", "packet") for c in self.cfg.channels):
-            coros += [self._kiss_loop(), self._agw_loop(), self._beacon_loop()]
+            coros += [self._kiss_loop(), self._agw_loop()]
+        if any(c.kind in ("aprs", "packet", "vara") for c in self.cfg.channels):
+            coros.append(self._beacon_loop())
         for c in self.cfg.channels:
             if c.kind == "js8":
                 self.links[c.key] = self._make_link(c)
@@ -767,7 +775,76 @@ class Station:
     async def _vara_loop(self) -> None:
         while True:
             self._vara_tick()
+            self._id_tick()
             await asyncio.sleep(self.vara_check_s)
+
+    # --- station identification (§97.119): XARA IDs only as a session closes; long sessions need more
+    def _id_tick(self) -> None:
+        now = time.time()
+        for key, link in self.vara.items():
+            if not link.connected or key in self._iding:
+                continue
+            since = now - self._last_id.get(key, now)
+            if since < self.id_every_s:
+                continue
+            st = self.vara_state[key]
+            just_sent = not st["ptt"] and now - self._ptt_off.get(key, 0) < 1.5  # our turn just ended
+            if just_sent or since >= self.id_every_s + self.id_grace_s:
+                asyncio.get_running_loop().create_task(self._do_id(self.cfg.channel(key), "10-minute ID"))
+
+    async def _do_id(self, ch: Channel, why: str) -> None:
+        from .cwid import ptt_for
+        link = self.vara[ch.key]
+        self._iding.add(ch.key)
+        try:
+            if ptt_for(ch.ptt) is None:  # can't key it ourselves: end the session; XARA identifies as it closes
+                if link.connected:
+                    self._say(ch.port, ch.call, link.connected,
+                              "*** Station ID time (10 min): closing so the modem can identify. Please reconnect.",
+                              kind="unprompted")
+                    await self._drain_and_disconnect(ch.port, ch.call, link.connected, limit=20)
+                self._last_id[ch.key] = time.time()
+                return
+            await self.cw_sender(ch, self.cfg.call)
+            self._last_id[ch.key] = time.time()
+            self.store.log(ch.key, "id", f"CW ID {self.cfg.call} ({why})")
+            self._vara_monitor(ch, f"CW ID {self.cfg.call} ({why})", d="tx", src=self.cfg.call, dst="ID")
+        except Exception as e:
+            self._last_id[ch.key] = time.time()  # don't hammer; try again next interval
+            self.bus.publish("error", text=f"{ch.name}: CW ID failed: {e}")
+        finally:
+            self._iding.discard(ch.key)
+
+    async def _cw_send(self, ch: Channel, text: str) -> None:
+        from .audio_share import device_for, shared
+        from .cwid import ptt_for, send_id
+        from .hostos import is_alsa_name
+        dev = device_for(ch) if shared(self.cfg) and is_alsa_name(ch.audio) else ch.audio
+        await send_id(text, dev, ptt_for(ch.ptt))
+
+    def _vara_cq(self, ch: Channel) -> None:
+        """VARA beacon: a CQ frame (callsign and bandwidth only; callers get the microsite), then a CW ID."""
+        link = self.vara.get(ch.key)
+        if link is None or not link.up or link.connected:
+            return
+        ok, why = self._vara_decision(ch)
+        if not ok and not why.startswith("answering") and ("radio is" in why or "connected" in why or "calling" in why):
+            self.bus.publish("guard", channel=ch.key, kind="beacon", text=why, state=self.guard.state())
+            return
+        if not self._allowed(ch, "beacon", None):
+            return
+        ev = self._ptt_seen[ch.key] = asyncio.Event()
+        link.cmd(f"CQFRAME {ch.call} {ch.bw}")
+        self.store.log(ch.key, "beacon", f"VARA CQ {ch.call} {ch.bw}")
+        self._vara_monitor(ch, f"CQ (VARA {ch.bw} Hz beacon)", d="tx", src=ch.call, dst="CQ")
+
+        async def then_id():
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(ev.wait(), 15)  # the CQ has been sent (PTT off)
+            await asyncio.sleep(0.5)
+            if not link.connected:
+                await self._do_id(ch, "after CQ")
+        asyncio.get_running_loop().create_task(then_id())
 
     def _vara_monitor(self, ch: Channel, text: str, d: str = "rx", src: str = "", dst: str = "") -> None:
         self.bus.publish("monitor", dir=d, channel=ch.key, net=self.net_of(ch.key), src=src or "VARA",
@@ -783,6 +860,7 @@ class Station:
         elif k == "connected":
             remote = link.connected
             self._vara_remote[ch.key] = remote
+            self._last_id[ch.key] = time.time()
             self._vara_monitor(ch, ev.text, src=ev.caller, dst=ev.answerer)
             if (ch.port, remote) in self._pending_out:
                 self._pending_out.discard((ch.port, remote))
@@ -829,6 +907,10 @@ class Station:
                     self._on_line(remote, s, _txt(ln).strip())
         elif k == "ptt":
             st["ptt"] = ev.on
+            if not ev.on:
+                self._ptt_off[ch.key] = time.time()
+                if ch.key in self._ptt_seen:
+                    self._ptt_seen.pop(ch.key).set()
             self.bus.publish("link", link=ch.key, tx=ev.on, channel=ch.key)
         elif k == "busy":
             st["busy"] = ev.on
@@ -897,6 +979,10 @@ class Station:
                 continue
             if ch.status and (ch.status_every or manual):
                 self._send_ui(ch, TOCALL, b">" + ch.status.encode("ascii", "replace"), kind="beacon")
+            if ch.kind == "vara":
+                if ch.beacon_every or manual:
+                    self._vara_cq(ch)
+                continue
             if ch.beacon and (ch.beacon_every or manual):
                 self._send_ui(ch, "BEACON", ch.beacon.encode("ascii", "replace"), path=[], kind="beacon")
 
@@ -909,7 +995,9 @@ class Station:
             now = time.time()
             for ch in self.cfg.channels:
                 every = ch.status_every or ch.beacon_every
-                if every and not self.cfg.listen_only and now >= self._next_beacon.get(ch.key, now) and self.kiss_up:
+                ready = self.kiss_up if ch.uses_direwolf else (
+                    ch.kind == "vara" and ch.key in self.vara and self.vara[ch.key].up and not self.vara[ch.key].connected)
+                if every and not self.cfg.listen_only and now >= self._next_beacon.get(ch.key, now) and ready:
                     await self.beacon_now(ch.key)
                     self.store.log(ch.key, "beacon", "scheduled beacon sent")
                     self._next_beacon[ch.key] = now + every * 60
