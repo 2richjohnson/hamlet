@@ -144,7 +144,7 @@ def test_fldigi_runs_invisibly_with_its_own_settings(tmp_path):
     ch = cfg.channel("psk")
     unit = fldigi_unit(cfg, ch)
     assert "ExecStart=/usr/bin/xvfb-run -a /usr/bin/fldigi --config-dir" in unit
-    assert f"{tmp_path}/fldigi-psk" in unit and "--xmlrpc-server-port 7362" in unit
+    assert str(tmp_path / "fldigi-psk") in unit and "--xmlrpc-server-port 7362" in unit
     prog = next(p for p in programs_for(cfg) if p.name == "fldigi-psk")
     assert "/opt/fldigi" in prog.cmd and "--config-dir" in prog.cmd
     defs = (tmp_path / "fldigi-psk" / "fldigi_def.xml").read_text()
