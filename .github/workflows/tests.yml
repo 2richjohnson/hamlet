@@ -17,4 +17,4 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
-      - run: pytest -q -p no:cacheprovider
+      - run: pytest -q -p no:cacheprovider --continue-on-collection-errors

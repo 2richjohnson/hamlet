@@ -10,7 +10,6 @@ and Direwolf, starts HAMLET, and prints anything that needs sudo (it never runs 
 from __future__ import annotations
 
 import getpass
-import grp
 import os
 import shutil
 import socket
@@ -87,7 +86,10 @@ class Setup:
         self.unit_dir = unit_dir or Path.home() / ".config/systemd/user"
         self.sys = sysops or SystemOps()
         self.hamlet_bin = hamlet_bin or self.sys.which("hamlet") or os.path.abspath(sys.argv[0])
-        self.groups = groups if groups is not None else {grp.getgrgid(g).gr_name for g in os.getgroups()}
+        if groups is None:
+            import grp  # Unix only; `hamlet setup` is the Linux path (Windows uses the installer)
+            groups = {grp.getgrgid(g).gr_name for g in os.getgroups()}
+        self.groups = groups
         self.todo: list[str] = []
 
     def _write(self, path: Path, text: str) -> None:
