@@ -211,6 +211,10 @@ class Station:
         self.bus.publish("monitor", dir=d, channel=ch.key if ch else "?", net=self.net_of(ch.key) if ch else "", src=f.src, dst=f.dst,
                          path=f.path, info=_txt(f.info))
 
+    def _mine_on(self, call: str, port: int) -> bool:
+        call = call.rstrip("*").upper()
+        return any(call == c.call for c in self.cfg.channels if c.port == port and c.kind in ("aprs", "packet"))
+
     def _mine(self, call: str) -> bool:
         return any(call.rstrip("*").upper() == c.call for c in self.cfg.channels)
 
@@ -221,7 +225,9 @@ class Station:
             return
         ch = self.cfg.by_port(port)
         self._monitor("rx", ch, f)
-        if ch is None or self._mine(f.src):
+        # Our own echo (a digipeater repeating us) carries the call this port transmits with. Other channels' calls
+        # are other radios: the sysop's handheld as plain W4ERJ must be answered, even if JS8/VARA also use W4ERJ.
+        if ch is None or self._mine_on(f.src, port):
             return
         self.store.saw(f.src, ch.key)
         if self.heard is not None:

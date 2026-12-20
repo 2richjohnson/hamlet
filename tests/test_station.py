@@ -268,3 +268,21 @@ async def test_connect_out_shows_each_attempt_then_no_answer(rig):
             break
     assert tries == [1, 2, 3]
     assert "no answer" in e["text"].lower()
+
+
+
+async def test_sysop_handheld_on_the_base_call_gets_answered(rig):
+    """Rich's HT sends as W4ERJ while other channels (JS8, VARA, fldigi) also use W4ERJ: that is not our own echo."""
+    h, dw = rig
+    from hamlet.config import Channel
+    h.cfg.channels.append(Channel(key="js8", kind="js8", port=10, name="JS8", call="W4ERJ", freq="7.078 USB"))
+    await dw.rx_aprs(0, "W4ERJ", "W4ERJ-10", "1", msgid="02")
+    await until(lambda: any(b"NEWS" in f.info for _, f in aprs_msgs_to(dw, "W4ERJ")))
+    assert b":W4ERJ    :ack02" in [f.info for _, f in aprs_msgs_to(dw, "W4ERJ")]
+
+
+async def test_our_own_digipeated_echo_is_still_ignored(rig):
+    h, dw = rig
+    await dw.rx_aprs(0, "W4ERJ-10", "W4ERJ-10", "?", msgid="9")
+    await asyncio.sleep(0.5)
+    assert not aprs_msgs_to(dw, "W4ERJ-10")
