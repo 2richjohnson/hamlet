@@ -131,6 +131,13 @@ cache can lag a new release.
 19. **Preset editor check:** warn when a new preset's frequency and sideband aren't on any channel, and offer to add it (offered).
 20. **Update the HAMLET repo README** (it still says "not yet on the air" and mentions a 145.010 node that doesn't exist; offered).
 22. **Upgrade polish:** make `backups/` mode 0700; a real rollback drill on a throwaway venv.
+23. **macOS (Rich has a Mac; on hold by his choice).** Do it in levels:
+    1. pipx install plus a macOS job in CI, about a day.
+    2. Real radio on a Mac: Hamlib/rigctld and Direwolf from Homebrew (confirm Direwolf there), Mac sound-device
+       names instead of ALSA, launchd instead of systemd. JS8Call has a Mac app; JF8Call on Mac is unknown. No VARA
+       (Windows-only; XARA is ALSA-only).
+    3. A signed and notarized .dmg, which needs a $99/yr Apple developer account: defer until there's demand.
+    4. Upgrade now via launchd.
 21. **Website:** publish to the root with an approval step; Rich reviews the draft wording (About, home).
 14. **APRS → JS8 live bridge** (diagram 7, idea). A bridge session opened from Rich's HT: allow-listed calls plus a PIN, one bridge at a time,
     closed by `73` or 10 idle minutes, no status chatter.
