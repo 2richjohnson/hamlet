@@ -1,21 +1,24 @@
-# Pick Up Here (paused 2026-12-20, after 0.4.0)
+# Pick Up Here (2026-12-21, after 0.5.0)
 
 Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
 
 ## Where we are
 
-**Released (2026-12-20):** HAMLET **0.4.0** on PyPI and GitHub Releases, with `HAMLET-0.4.0-windows-setup.exe`.
-0.4.0 adds, over 0.3.0:
+**Released:** HAMLET **0.5.0** (2026-12-21) on PyPI and GitHub Releases, with `HAMLET-0.5.0-windows-setup.exe`.
 
-- the **Workflow tab** as the first screen (three steps plus a status strip), and **Open HAMLET on** (`[console] start_tab`);
-- the **Winlink last hop** through Pat (`winlink.py`): internet/telnet only, send-only, never connects without a password,
-  radio transports refused until guarded;
-- the **three-radios logo** in the console, the favicon, phone icons and the Windows .ico;
-- HF packet defaults covering **Net 105/40/30**, the example JS8 channel on 7.078 and 14.078, and a test that every rig preset
-  lands on a default channel.
+- **0.5.0, easy upgrades:**
+    - the daily PyPI check (`updates.py` `UpdateChecker`; `[console] update_check` / `update_skip`), shown as a
+      Software tile, a header badge and an update panel (mockup `mockup/console-upgrade/`);
+    - **`hamlet upgrade`**: backup to `<data>/backups/` → wait for a quiet radio → pip from PyPI into the same Python →
+      restart the user service → check `/api/state` version → roll back if it doesn't answer. `--check`, `--to X`,
+      `-y`, `--now`. Windows: opens the new installer.
+    - **Tested for real on the Pi** (`--to 0.5.0` reinstall, 9 s). Rollback is covered by tests only.
+- **0.4.1:** the Windows Winlink fixes.
+- **0.4.0:** the Workflow tab, the Winlink last hop through Pat (internet, send-only), the three-radios logo, and
+  Net 105/40/30 defaults.
 
-**Unreleased on main:** the Windows Winlink fixes (`a3591db`: backslashes in the Pat path, UTF-8), so cut **0.4.1** before
-anyone uses Winlink on Windows. Tests: **305 pass**; CI is green on Linux and Windows.
+Unreleased on main: nothing. Tests: **327 pass**; CI is green on Linux and Windows.
+**Upgrading the Pi from now on:** `~/hamlet-venv/bin/hamlet upgrade` (or click the Software tile for what's new).
 Pi upgrade tip: `pip install --no-cache-dir --index-url https://pypi.org/simple hamlet-radio==X`, because piwheels or pip's
 cache can lag a new release.
 
@@ -39,7 +42,7 @@ cache can lag a new release.
 
 ## Station state (Pi `rich@192.168.1.219`)
 
-- **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs **0.4.0 from PyPI**.
+- **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs **0.5.0 from PyPI**.
 - **User services**, all active:
     - `rigctld` (4532);
     - `direwolf` (AGW 8000 / KISS 8001);
@@ -64,7 +67,7 @@ cache can lag a new release.
 - **Snapshot on the dev host:** `~/hamlet-pi-backup/2026-12-20-v040/pi-config.tgz`. It's outside the repo because it holds
   station details, including Pat's config.
 - **Programs built on the Pi:** XARA (`~/src/xara`, NR5P fork, alsa only) and JF8Call (`~/src/jf8call`), both in `~/bin`.
-- **Update the Pi:** `~/hamlet-venv/bin/pip install -q --no-cache-dir --index-url https://pypi.org/simple "hamlet-radio==0.4.0" && systemctl --user restart hamlet`
+- **Update the Pi:** `~/hamlet-venv/bin/hamlet upgrade`
 
 ## Not verified on the air yet
 
@@ -120,6 +123,8 @@ cache can lag a new release.
 18. **"Via Winlink" route** in Messages, and visitors' `MSG` to absent hams over Winlink (after his own test works).
 19. **Preset editor check:** warn when a new preset's frequency and sideband aren't on any channel, and offer to add it (offered).
 20. **Update the HAMLET repo README** (it still says "not yet on the air" and mentions a 145.010 node that doesn't exist; offered).
+22. **Upgrade polish:** an "Upgrade now" button in the panel (attended only, same steps as the command); make
+    `backups/` mode 0700; a real rollback drill on a throwaway venv.
 21. **Website:** publish to the root with an approval step; Rich reviews the draft wording (About, home).
 14. **APRS → JS8 live bridge** (diagram 7, idea). A bridge session opened from Rich's HT: allow-listed calls plus a PIN, one bridge at a time,
     closed by `73` or 10 idle minutes, no status chatter.

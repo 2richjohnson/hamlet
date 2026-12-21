@@ -130,3 +130,12 @@ Newest first.
 - **w4erj.com draft** (Zensical): on GitHub Pages, and at w4erj.com/preview/ on Bluehost behind Cloudflare. HAMLET is spelled
   out as *HAM Local Exchange & Transport*.
 - **Released 0.4.0.**
+
+## 2026-12-21 Easy upgrades: 0.4.1 and 0.5.0
+
+- **0.4.1** shipped the Windows Winlink fixes.
+- **Upgrades:** Rich expects many releases, so upgrading is now: notify automatically, upgrade only when the operator
+  says so. Software that keys a transmitter shouldn't change by itself overnight. Mockup `mockup/console-upgrade/` first,
+  then the Software tile, header badge and update panel, plus `hamlet upgrade` with backup, a quiet-radio wait,
+  restart, health check and automatic rollback.
+- **Released 0.5.0.** It was the last manual upgrade on the Pi; `hamlet upgrade` then ran there for real in 9 s.
