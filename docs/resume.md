@@ -131,18 +131,24 @@ cache can lag a new release.
 19. **Preset editor check:** warn when a new preset's frequency and sideband aren't on any channel, and offer to add it (offered).
 20. **Update the HAMLET repo README** (it still says "not yet on the air" and mentions a 145.010 node that doesn't exist; offered).
 22. **Upgrade polish:** make `backups/` mode 0700; a real rollback drill on a throwaway venv.
-24. **Network map on w4erj.com (NEXT; mockup `mockup/network-map/`, agreed 2026-12-21).** Decisions:
-    - **Location:** the dot sits at the centre of the 4-character grid by default; the 6-character grid is an option.
-    - **No "heard via" in v1.** If added later, only for stations that sent a HAMLET HELLO.
-    - **Trust on first use:** the first report gets a secret key, and later reports are signed with it (HMAC +
-      timestamp). Rich resets a squatted call by hand.
-    - **Collector:** PHP 8.3 + SQLite (PDO) on Bluehost, which publishes `map.json`. A Leaflet page with filters, a
-      list, and "how to visit" lines. The console gets a Network map tile with an opt-in checkbox and an exact preview
-      of what's sent.
-    - **Blocker:** Cloudflare returns `403 challenge` to the stations' reports (tested from the Pi with probe
-      `preview/maptest/probe.php`; delete it after the retest). Rich is checking the Bluehost Cloudflare options.
-      Fallbacks, in order: a DNS-only `report.w4erj.com` → 50.6.19.97 with AutoSSL; then signed HTTP to the origin IP.
-      **UDP is not possible:** shared hosting can't listen, Cloudflare drops it, and a VPS isn't worth it yet.
+24. **Network map: BUILT on main, not released (0.6.0 waits for Rich's OK).** Mockup `mockup/network-map/`.
+    - **HAMLET side:** `netmap.py` + `[map]` (`enabled`, `grid6`, `url`). The Network map tile and panel show exactly
+      what's sent; the API is `/api/netmap` (`/api/map` is the Heard map). It reports every 10 min and on change, and
+      never from the simulator or without a grid. The first report returns a key (`<data>/map-key`, 0600); later
+      reports are HMAC-signed; unticking sends a signed leave. Identical channels are merged.
+    - **Collector:** `~/w4erj.com/api/` (PHP 8.3 + SQLite: report.php, admin.php, lib.php; tests in `tests/test_api.py`
+      with a static PHP at `~/.local/php/php`), deployed by `tools/deploy_api.sh` to `website_447f6270/api/`. The admin
+      token is in `~/.config/w4erj/api-config.php` (never committed). `map.json` is public (no-cache, CORS *).
+    - **Route around Cloudflare:** reports go to **https://mail.w4erj.com/api/report.php**. `mail.` points straight at
+      the server (50.6.19.97, on its Let's Encrypt cert); w4erj.com and www. go through Cloudflare, which gives
+      programs a 403 challenge. The map page reads `/api/map.json` on w4erj.com, and mail.w4erj.com elsewhere.
+    - **W4ERJ is the first dot** (the Pi runs main; its config backup is `hamlet.toml.pre-map`). The page is live at
+      w4erj.com/preview/map/ and on GitHub staging.
+    - **Pi config note for Rich:** net105 lists only 14.105 LSB again (Net 40/30 dropped, probably through the Radios
+      tab), and a new `vhf` 145.010 packet channel and `aprs2` channel share the AIOC.
+    - **Bluehost quirk:** some missing paths return 500 instead of 404 (e.g. `cgi-bin/x`). It isn't ours; ignore.
+    - **Later:** a cleaner `report.w4erj.com` (a cPanel subdomain plus an unproxied A record) if wanted; "heard via"
+      only for stations that sent a HELLO.
 23. **macOS (Rich has a Mac; on hold by his choice).** Do it in levels:
     1. pipx install plus a macOS job in CI, about a day.
     2. Real radio on a Mac: Hamlib/rigctld and Direwolf from Homebrew (confirm Direwolf there), Mac sound-device
