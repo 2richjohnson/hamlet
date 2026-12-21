@@ -139,9 +139,11 @@ cache can lag a new release.
     - **Collector:** `~/w4erj.com/api/` (PHP 8.3 + SQLite: report.php, admin.php, lib.php; tests in `tests/test_api.py`
       with a static PHP at `~/.local/php/php`), deployed by `tools/deploy_api.sh` to `website_447f6270/api/`. The admin
       token is in `~/.config/w4erj/api-config.php` (never committed). `map.json` is public (no-cache, CORS *).
-    - **Route around Cloudflare:** reports go to **https://mail.w4erj.com/api/report.php**. `mail.` points straight at
-      the server (50.6.19.97, on its Let's Encrypt cert); w4erj.com and www. go through Cloudflare, which gives
-      programs a 403 challenge. The map page reads `/api/map.json` on w4erj.com, and mail.w4erj.com elsewhere.
+    - **Route around Cloudflare:** reports go to **https://report.w4erj.com/api/report.php**. The subdomain was made
+      in cPanel (Domains → Create, docroot `public_html/website_447f6270`), has an unproxied A record to 50.6.19.97,
+      and its own Let's Encrypt cert via AutoSSL. w4erj.com and www. go through Cloudflare, which gives programs a 403
+      challenge. The map page reads `/api/map.json` on w4erj.com, and report.w4erj.com elsewhere. `mail.w4erj.com`
+      reaches the same server too (fallback).
     - **W4ERJ is the first dot** (the Pi runs main; its config backup is `hamlet.toml.pre-map`). The page is live at
       w4erj.com/preview/map/ and on GitHub staging.
     - **Pi config note for Rich:** net105 lists only 14.105 LSB again (Net 40/30 dropped, probably through the Radios
