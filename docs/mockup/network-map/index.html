@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET network map (mockup)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--paper:#f6f1e7;--ink:#1d2a36;--ink2:#41505e;--line:#d8cfbf;--amber:#e0952a;--green:#2f8f4e;--grey:#8b8f94;--red:#b8483e;
+  --bg:#0d1620;--panel:#132230;--panel2:#182b3c;--cline:#23394d;--text:#e6edf3;--muted:#8aa0b4;--mono:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box} html,body{margin:0;font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+.mock{background:#f2a93b;color:#111;font:12px var(--mono);text-align:center;padding:5px 10px;position:sticky;top:0;z-index:1000}
+.mock button{font:inherit;margin-left:6px;border:1px solid #111;background:none;border-radius:5px;padding:1px 8px;cursor:pointer}
+.mock button.on{background:#111;color:#f2a93b}
+.view{display:none} .view.on{display:block}
+/* ---------- website ---------- */
+#site{background:var(--paper);color:var(--ink);min-height:100vh}
+.shead{background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:14px;padding:10px 20px}
+.shead b{letter-spacing:.06em} .shead nav{display:flex;gap:18px;font-size:14px;opacity:.85;flex-wrap:wrap} .shead nav .on{color:var(--amber);opacity:1}
+.wrap{max-width:1200px;margin:0 auto;padding:20px}
+h1{margin:0 0 4px;font-size:28px} .lede{color:var(--ink2);margin:0 0 14px}
+.counts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.count{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px} .count b{font-size:22px;display:block}
+.filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:13.5px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 11px;cursor:pointer;font:inherit}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+#map{height:520px;border-radius:12px;border:1px solid var(--line)}
+.side{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-height:520px;overflow:auto}
+.side h3{margin:0 0 8px;font-size:15px}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;padding:7px 0;border-top:1px solid #eee7da;cursor:pointer;align-items:baseline}
+.row:first-of-type{border-top:0} .row .c{font:700 14px var(--mono)} .row .g{font:12px var(--mono);color:var(--ink2)} .row .m{grid-column:1/span 3;font-size:12.5px;color:var(--ink2)}
+.st{font:700 11px var(--mono);border-radius:999px;padding:0 8px}
+.st.up{background:#dcefe2;color:var(--green)} .st.quiet{background:#f6e7cc;color:#9a6512} .st.down{background:#e9e9e9;color:#666} .st.via{background:#e6eef7;color:#2c5d8f}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-top:8px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.note{font-size:13px;color:var(--ink2);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.pop b{font-family:var(--mono)} .pop .how{background:#f6f1e7;border-radius:6px;padding:5px 7px;margin-top:5px;font:12px var(--mono)}
+.sample{font:11px var(--mono);color:#9a6512}
+/* ---------- console ---------- */
+#con{background:var(--bg);color:var(--text);min-height:100vh}
+.chead{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(90deg,#0f2233,#132a3d);border-bottom:1px solid var(--cline)}
+.chead .brand{font-weight:800;letter-spacing:.06em} .chead .brand b{color:#f2a93b}
+.cmain{max-width:1200px;margin:0 auto;padding:18px 16px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:var(--panel);border:1px solid var(--cline);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.tile .k{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)} .tile .v{font-size:17px;font-weight:700} .tile .s{font-size:12.5px;color:var(--muted)}
+.tile.ghost{opacity:.4} .tile.good .v{color:#57c26b} .tile.new{border-color:#2d6da3} .tile.new .v{color:#6cb6ff}
+.card{background:var(--panel);border:1px solid #2d6da3;border-radius:14px;padding:16px 18px;margin-top:14px}
+.card h3{margin:0 0 6px} .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px} @media (max-width:900px){.cols{grid-template-columns:1fr}}
+.box{background:#0f1b27;border:1px solid var(--cline);border-radius:10px;padding:12px 14px}
+.box h4{margin:0 0 8px;font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+pre{margin:0;font:12.5px/1.5 var(--mono);color:#c9d6e2;white-space:pre-wrap}
+.btn{background:var(--panel2);border:1px solid var(--cline);color:var(--text);border-radius:8px;padding:8px 13px;font:inherit;cursor:pointer}
+.btn.pri{background:#1f4f7a;border-color:#2d6da3}
+.opts{display:flex;flex-direction:column;gap:8px;font-size:14px} .opts label{display:flex;gap:8px;align-items:flex-start}
+.muted{color:var(--muted)} .small{font-size:12.5px} .ok{color:#57c26b}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="mock"><b>MOCKUP</b> · HAMLET network map · sample stations (only W4ERJ is real) · show:
+  <button data-v="site" class="on">w4erj.com/map</button><button data-v="con">HAMLET console: joining the map</button></div>
+
+<div id="site" class="view on">
+  <div class="shead"><b>W4ERJ · HAMLET</b><nav><span>Home</span><span>What is HAMLET</span><span>Download</span><span>Wiki</span><span class="on">Map</span><span>News</span><span>About</span></nav></div>
+  <div class="wrap">
+    <h1>Hamlets on the air</h1>
+    <p class="lede">Stations running HAMLET that chose to report in. Click one to see its modes and how to visit it.
+      <span class="sample">Sample data except W4ERJ.</span></p>
+    <div class="counts" id="counts"></div>
+    <div class="filters" id="filters"></div>
+    <div class="grid"><div id="map"></div><div class="side"><h3>Stations</h3><div id="list"></div></div></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--green)"></span>On the air (reported in the last 30 min)</span>
+      <span><span class="dot" style="background:var(--amber)"></span>Quiet (in the last day)</span>
+      <span><span class="dot" style="background:var(--grey)"></span>Not heard for over a day</span>
+      <span><span class="dot" style="background:#fff;border:2px dashed #2c5d8f"></span>Heard on the air by another hamlet (no internet; unverified)</span>
+    </div>
+    <div class="note">Dots sit at the middle of each station's <b>grid square</b> (about 70 × 100 miles), never at a home.
+      A station reports only its callsign, grid, HAMLET version and modes. Joining is a checkbox in the HAMLET console; unticking it
+      removes the station within the hour. Map data updates every few minutes.</div>
+  </div>
+</div>
+
+<div id="con" class="view">
+  <div class="chead"><div class="brand">HAM<b>LET</b></div><b>W4ERJ</b><span class="muted small">EM93 · v0.6.0</span></div>
+  <div class="cmain">
+    <div class="strip">
+      <div class="tile ghost"><span class="k">Control</span><span class="v">Attended</span></div>
+      <div class="tile ghost"><span class="k">Messages</span><span class="v">No new mail</span></div>
+      <div class="tile ghost"><span class="k">Winlink last hop</span><span class="v">Ready</span></div>
+      <div class="tile new" id="maptile"><span class="k">Network map</span><span class="v">Not on the map</span><span class="s">put this hamlet on w4erj.com/map</span></div>
+      <div class="tile ghost"><span class="k">Station health</span><span class="v">All good</span></div>
+    </div>
+    <div class="card" id="mapcard">
+      <h3>Put W4ERJ on the HAMLET map</h3>
+      <div class="muted">Other hams find your hamlet, see your modes and frequencies, and see how to visit you. Off unless you turn it on.</div>
+      <div class="cols">
+        <div class="box"><h4>Options</h4><div class="opts">
+          <label><input type="checkbox" id="on"> <span><b>Show this hamlet on w4erj.com/map</b><br><span class="muted small">Reports every 10 minutes, and when you change mode.</span></span></label>
+          <label><input type="radio" name="g" checked> <span>Grid square <b class="mono">EM93</b> <span class="muted small">(about 70 × 100 miles)</span></span></label>
+          <label><input type="radio" name="g"> <span>Grid square <b class="mono">EM93cs</b> <span class="muted small">(about 3 × 4 miles)</span></span></label>
+          <label><input type="checkbox" checked> <span>Also show hamlets I <b>hear on the air</b> that have no internet <span class="muted small">(marked unverified)</span></span></label>
+        </div>
+        <div class="btns"><button class="btn pri" onclick="mapJoin()">Save</button><button class="btn" onclick="alert('Opens w4erj.com/map in a new tab')">Open the map</button></div>
+        <div class="small" id="joined" style="margin-top:10px"></div></div>
+        <div class="box"><h4>Exactly what gets sent</h4><pre id="json"></pre>
+          <div class="small muted" style="margin-top:8px">Nothing else: no street address, no messages, no logs. <i>heard</i> is only sent when the option on the left is ticked.
+          The first report gives this hamlet a secret key, so nobody else can report as W4ERJ.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  function g2ll(g){ g=g.toUpperCase(); var lon=(g.charCodeAt(0)-65)*20-180, lat=(g.charCodeAt(1)-65)*10-90; lon+=+g[2]*2; lat+=+g[3];
+    if(g.length>=6){ lon+=(g.charCodeAt(4)-65)/12; lat+=(g.charCodeAt(5)-65)/24; return [lat+1/48, lon+1/24]; } return [lat+.5, lon+1]; }
+  var C={"HF packet":"#45a39a","JS8":"#c9a400","VARA":"#2f7cc4","PSK31":"#5aa25a","APRS":"#a05fb5"};
+  var H=[
+    {c:"W4ERJ",g:"EM93",v:"0.6.0",s:"up",ago:"3 min",live:"JS8 14.078",m:[["JS8","7.078, 14.078"],["HF packet","14.105, 7.104, 10.144"],["VARA","7.105, 14.105"],["PSK31","7.070, 14.070"],["APRS","144.390"]],how:"JS8: W4ERJ MENU · APRS: msg W4ERJ-10 ?"},
+    {c:"K4QRS",g:"EM84",v:"0.6.0",s:"up",ago:"8 min",live:"JS8 7.078",m:[["JS8","7.078"],["APRS","144.390"]],how:"JS8: K4QRS MENU"},
+    {c:"N3HAM",g:"FN10",v:"0.5.1",s:"quiet",ago:"5 h",live:"",m:[["HF packet","14.105"],["APRS","144.390"]],how:"Packet: C N3HAM-7 on 14.105"},
+    {c:"KD9ABC",g:"EN52",v:"0.6.0",s:"up",ago:"1 min",live:"VARA 14.105",m:[["VARA","14.105"],["JS8","14.078"]],how:"VARA: connect KD9ABC"},
+    {c:"W7XYZ",g:"DM79",v:"0.6.0",s:"down",ago:"3 days",live:"",m:[["JS8","14.078"]],how:"JS8: W7XYZ MENU"},
+    {c:"KF6DEF",g:"CM87",v:"0.6.0",s:"up",ago:"12 min",live:"APRS 144.390",m:[["APRS","144.390"],["PSK31","14.070"]],how:"APRS: msg KF6DEF-10 ?"},
+    {c:"N0QRP",g:"EM48",v:"?",s:"via",ago:"40 min",live:"",m:[["JS8","7.078"]],how:"JS8: N0QRP MENU",via:"heard by W4ERJ on JS8"},
+    {c:"VE3HLT",g:"FN03",v:"0.6.0",s:"quiet",ago:"9 h",live:"",m:[["JS8","14.078"],["HF packet","14.105"]],how:"JS8: VE3HLT MENU"}];
+  var col={up:"#2f8f4e",quiet:"#e0952a",down:"#8b8f94",via:"#2c5d8f"};
+  var lab={up:"on the air",quiet:"quiet",down:"not heard",via:"heard via"};
+  var F={mode:"All",status:"All"};
+  var map=L.map("map",{scrollWheelZoom:false}).setView([38,-92],4);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:9,attribution:"&copy; OpenStreetMap"}).addTo(map);
+  var layer=L.layerGroup().addTo(map), marks={};
+  function pop(h){ return '<div class="pop"><b>'+h.c+'</b> · '+h.g+' · v'+h.v+'<br><span class="st '+h.s+'">'+lab[h.s]+'</span> '+h.ago+' ago'
+      +(h.live?'<br>Radio on: <b>'+h.live+'</b>':'')+(h.via?'<br><i>'+h.via+' (unverified)</i>':'')
+      +'<br>'+h.m.map(function(x){return '<span style="color:'+C[x[0]]+'">●</span> '+x[0]+' '+x[1];}).join('<br>')
+      +'<div class="how">To visit: '+h.how+'</div></div>'; }
+  function show(h){ return (F.mode==="All"||h.m.some(function(x){return x[0]===F.mode;}))&&(F.status==="All"||h.s===F.status); }
+  function render(){
+    layer.clearLayers(); var list="";
+    H.forEach(function(h){ if(!show(h))return;
+      var mk=L.circleMarker(g2ll(h.g),{radius:9,color:h.s==="via"?col.via:"#fff",weight:h.s==="via"?2:2,dashArray:h.s==="via"?"3 3":null,fillColor:h.s==="via"?"#fff":col[h.s],fillOpacity:.95}).bindPopup(pop(h));
+      mk.addTo(layer); marks[h.c]=mk;
+      list+='<div class="row" data-c="'+h.c+'"><span class="c">'+h.c+'</span><span class="g">'+h.g+'</span><span class="st '+h.s+'">'+lab[h.s]+'</span><span class="m">'+h.m.map(function(x){return x[0];}).join(' · ')+' · '+h.ago+' ago</span></div>'; });
+    document.getElementById("list").innerHTML=list||'<div class="muted">No stations match.</div>';
+    document.querySelectorAll(".row").forEach(function(r){ r.onclick=function(){ var m=marks[r.dataset.c]; map.setView(m.getLatLng(),6); m.openPopup(); }; });
+    var n=function(s){return H.filter(function(h){return h.s===s;}).length;};
+    document.getElementById("counts").innerHTML='<div class="count"><b>'+n("up")+'</b>on the air now</div><div class="count"><b>'+(H.length-n("via"))+'</b>hamlets reporting</div><div class="count"><b>'+n("via")+'</b>heard via others</div><div class="count"><b>'+Object.keys(C).length+'</b>modes in use</div>';
+  }
+  function chips(){
+    var f='<b>Mode</b> '+["All"].concat(Object.keys(C)).map(function(m){return '<button class="chip '+(F.mode===m?"on":"")+'" data-k="mode" data-x="'+m+'">'+m+'</button>';}).join("")
+      +' &nbsp; <b>Status</b> '+["All","up","quiet","via"].map(function(m){return '<button class="chip '+(F.status===m?"on":"")+'" data-k="status" data-x="'+m+'">'+(m==="All"?"All":lab[m])+'</button>';}).join("");
+    document.getElementById("filters").innerHTML=f;
+    document.querySelectorAll(".chip").forEach(function(b){ b.onclick=function(){ F[b.dataset.k]=b.dataset.x; chips(); render(); }; });
+  }
+  chips(); render();
+  // console side
+  var J={call:"W4ERJ",grid:"EM93",version:"0.6.0",live:{mode:"JS8",mhz:14.078},
+    channels:[{mode:"JS8",mhz:[7.078,14.078]},{mode:"HF packet",mhz:[14.105,7.104,10.144]},{mode:"VARA",mhz:[7.105,14.105]},{mode:"PSK31",mhz:[7.07,14.07]},{mode:"APRS",mhz:[144.39]}],
+    visit:"JS8: W4ERJ MENU · APRS: msg W4ERJ-10 ?",heard:[{call:"N0QRP",grid:"EM48",mode:"JS8",ago_min:40}]};
+  document.getElementById("json").textContent="{\n"+Object.keys(J).map(function(k){ var v=J[k];
+    if(Array.isArray(v)) return '  "'+k+'": [\n'+v.map(function(x){return "    "+JSON.stringify(x);}).join(",\n")+"\n  ]";
+    return '  "'+k+'": '+JSON.stringify(v); }).join(",\n")+"\n}";
+  window.mapJoin=function(){ var on=document.getElementById("on").checked, t=document.getElementById("maptile");
+    t.querySelector(".v").textContent=on?"On the map":"Not on the map"; t.querySelector(".s").textContent=on?"last report 14:22Z · w4erj.com/map":"put this hamlet on w4erj.com/map";
+    t.className="tile "+(on?"good":"new");
+    document.getElementById("joined").innerHTML=on?'<span class="ok">✓ Reported at 14:22Z.</span> W4ERJ is on the map.':'Off. This hamlet is not on the map.'; };
+  document.querySelectorAll("[data-v]").forEach(function(b){ b.onclick=function(){ document.querySelectorAll("[data-v]").forEach(function(x){x.classList.toggle("on",x===b);});
+    document.querySelectorAll(".view").forEach(function(v){v.classList.toggle("on",v.id===b.dataset.v);}); if(b.dataset.v==="site") setTimeout(function(){map.invalidateSize();},50); }; });
+})();
+</script>
+</body>
+</html>

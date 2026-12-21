@@ -41,6 +41,12 @@ Linux and the Pi (backup → wait for a quiet radio → install → restart → 
 installer on Windows. Switch between a Pi, Windows, up to date and no internet at the top.
 [**Open the updates mockup →**](mockup/console-upgrade/index.html){ target=_blank }
 
+### Network map (proposed)
+
+w4erj.com/map shows every hamlet that opts in: up, quiet or down; modes and frequencies; how to visit. The console has a
+**Network map** tile with one checkbox and a box showing exactly what gets sent. Switch between the website and the
+console at the top. [**Open the network-map mockup →**](mockup/network-map/index.html){ target=_blank }
+
 <iframe src="../mockup/simple/index.html" title="HAMLET website mockup 2" style="width:100%;height:860px;border:1px solid var(--md-default-fg-color--lightest);border-radius:12px"></iframe>
 
 ## Logo options
