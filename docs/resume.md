@@ -17,7 +17,7 @@ Session handoff: where everything stands, what's running, and what's next. Read 
 - **0.4.0:** the Workflow tab, the Winlink last hop through Pat (internet, send-only), the three-radios logo, and
   Net 105/40/30 defaults.
 
-Unreleased on main: nothing. Tests: **327 pass**; CI is green on Linux and Windows.
+Unreleased on main: nothing. Tests: **326 pass**; CI is green on Linux and Windows.
 **Upgrading the Pi from now on:** `~/hamlet-venv/bin/hamlet upgrade` (or click the Software tile for what's new).
 Pi upgrade tip: `pip install --no-cache-dir --index-url https://pypi.org/simple hamlet-radio==X`, because piwheels or pip's
 cache can lag a new release.
