@@ -62,7 +62,7 @@
 @keyframes wfpulse{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){#flow .dot{animation:none}}
 #flow .empty{border:1px dashed var(--line);border-radius:10px;padding:14px;color:var(--muted);font-size:13.5px}
-#flow .strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:16px}
+#flow .strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:16px}
 @media (max-width:1200px){#flow .strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:980px){#flow .strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){#flow .strip{grid-template-columns:1fr}}
@@ -72,6 +72,17 @@
 #flow .tile .v{font-size:17px;font-weight:700} #flow .tile .s{font-size:12.5px;color:var(--muted)}
 #flow .tile.warn .v{color:var(--amber)} #flow .tile.good .v{color:var(--green)} #flow .tile.bad .v{color:var(--red)}
 #flow .coming{font:10.5px var(--mono);border:1px dashed var(--amber);color:var(--amber);border-radius:4px;padding:0 5px;margin-left:6px}
+/* the w4erj.com network map (netmap.py) */
+#flow .tile.mapnew{border-color:#2d6da3} #flow .tile.mapnew .v{color:var(--blue)}
+#mappanel .panel{background:var(--panel);border:1px solid #2d6da3;border-radius:14px;padding:16px 18px;margin-top:14px}
+#mappanel h3{margin:0 0 4px;font-size:18px}
+#mappanel .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:10px}
+@media (max-width:900px){#mappanel .cols{grid-template-columns:1fr}}
+#mappanel .cols>*{min-width:0}
+#mappanel .box{background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+#mappanel .box h4{margin:0 0 8px;font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#mappanel .opts{display:flex;flex-direction:column;gap:9px;font-size:14px} #mappanel .opts label{display:flex;gap:8px;align-items:flex-start}
+#mappanel pre{margin:0;font:12.5px/1.5 var(--mono);color:#c9d6e2;white-space:pre-wrap;overflow-x:auto}
 /* software updates (updates.py): the Software tile opens this panel; nothing installs by itself */
 #hupd{display:none;cursor:pointer;background:none;font:12px var(--mono);border:1px solid var(--amber);color:var(--amber);border-radius:999px;padding:2px 9px}
 #flow .tile.upd{border-color:#7a5a1f} #flow .tile.upd .v{color:var(--amber)}
@@ -265,7 +276,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 </nav>
 <main>
 
-<section id="flow"><div id="flowbody"></div><div id="updpanel"></div>
+<section id="flow"><div id="flowbody"></div><div id="mappanel"></div><div id="updpanel"></div>
   <div class="prefs"><label>Open HAMLET on <select id="flowstart"></select></label><span id="flowsaved"></span></div>
 </section>
 
@@ -1301,9 +1312,10 @@ function wfStrip() {
     [att ? "good" : "", "Control", att ? "Attended" : "Unattended", att ? "you're at the console: you're the control operator" : "automatic-control rules apply (Part 97)", "attend"],
     [unread.length ? "warn" : "", "Messages", unread.length ? `${unread.length} unread` : "No new mail", unread.length ? `latest from ${esc(unread[0].frm)}${unread[0].via ? " via " + esc(unread[0].via) : ""}` : "visitors leave mail with MSG", "msg"],
     wlTile(),
+    nmTile(),
     updTile(),
     [probs.length ? "bad" : "good", "Station health", probs.length ? `${probs.length} problem${probs.length === 1 ? "" : "s"}` : "All good", probs.length ? esc(probs.join(" · ")) + " down" : "radio, modems and Direwolf all connected", "dash"]];
-  return `<div class="strip">${t.map(x => `<button class="tile ${x[0]}" ${x[4] === "attend" ? `onclick="$('#pctl').click()"` : x[4] === "upd" ? `onclick="updOpen()"` : x[4] ? `onclick="wfTab('${x[4]}')"` : "disabled"}><span class="k">${x[1]}</span><span class="v">${x[2]}</span><span class="s">${x[3]}</span></button>`).join("")}</div>`;
+  return `<div class="strip">${t.map(x => `<button class="tile ${x[0]}" ${x[4] === "attend" ? `onclick="$('#pctl').click()"` : x[4] === "upd" ? `onclick="updOpen()"` : x[4] === "netmap" ? `onclick="nmOpen()"` : x[4] ? `onclick="wfTab('${x[4]}')"` : "disabled"}><span class="k">${x[1]}</span><span class="v">${x[2]}</span><span class="s">${x[3]}</span></button>`).join("")}</div>`;
 }
 function wfRender() {
   if (!S || !$("#flow").classList.contains("on")) return;
@@ -1335,6 +1347,61 @@ $("#flowstart").onchange = async () => {
         $("#flowsaved").textContent = "saved: every browser opens here"; setTimeout(() => $("#flowsaved").textContent = "", 3000); }
   catch (e) { toast(e.message); }
 };
+
+// --- The w4erj.com network map (netmap.py): opt-in, one checkbox, and exactly what gets sent
+const NM = {open: false, d: null};
+function nmTile() {
+  const m = S.netmap;
+  if (!m) return ["", "Network map", "—", "", ""];
+  if (!m.enabled) return ["mapnew", "Network map", "Not on the map", "put this hamlet on w4erj.com/map", "netmap"];
+  if (m.sim) return ["", "Network map", "Simulator", "the simulator doesn't report to the real map", "netmap"];
+  if (m.error) return ["warn", "Network map", "Not reporting", esc(m.error), "netmap"];
+  if (!m.last_ok_at) return ["", "Network map", "Joining …", "first report going out", "netmap"];
+  return ["good", "Network map", "On the map", `last report ${hhmm(m.last_ok_at)} · w4erj.com/map`, "netmap"];
+}
+function nmJson(p) {
+  return "{\n" + Object.entries(p).map(([k, v]) => Array.isArray(v)
+    ? `  "${k}": [\n${v.map(x => "    " + JSON.stringify(x)).join(",\n")}\n  ]` : `  "${k}": ${JSON.stringify(v)}`).join(",\n") + ",\n  \"ts\": <the time it's sent>\n}";
+}
+async function nmOpen() {
+  if (!$("#flow").classList.contains("on")) wfTab("flow");
+  NM.open = true;
+  try { NM.d = await api("/api/netmap"); } catch (e) { toast(e.message); return; }
+  nmRender(); $("#mappanel").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function nmRender() {
+  const d = NM.d; if (!NM.open || !d) { $("#mappanel").innerHTML = ""; return; }
+  const call = esc(d.preview.call), g4 = esc((S.station.grid || "").slice(0, 4)), g6 = esc((S.station.grid || "").slice(0, 6));
+  const st = !d.enabled ? "Off. This hamlet is not on the map."
+    : d.sim ? "The simulator never reports to the real map."
+    : d.error ? `<span class="warnc">Not reporting:</span> ${esc(d.error)}${d.last_ok_at ? ` (last good report ${hhmm(d.last_ok_at)})` : ""}`
+    : d.last_ok_at ? `<span class="ok">✓ On the map.</span> Last report ${hhmm(d.last_ok_at)}; the next one in 10 minutes or when something changes.` : "Joining …";
+  $("#mappanel").innerHTML = `<div class="panel"><h3>Put ${call} on the HAMLET map</h3>`
+    + `<div class="muted">Other hams find your hamlet on <a href="${esc(d.page)}" target="_blank" rel="noopener">w4erj.com/map</a>: your modes, frequencies, and how to visit you. Off unless you turn it on.</div>`
+    + `<div class="cols"><div class="box"><h4>Options</h4><div class="opts">`
+    + (d.grid_ok ? "" : `<div class="warnc" style="font-size:13.5px">Set your station's grid square first (Radios → Station). The map places you by grid square.</div>`)
+    + `<label><input type="checkbox" id="nmon" ${d.enabled ? "checked" : ""} ${d.grid_ok || d.enabled ? "" : "disabled"}><span><b>Show this hamlet on w4erj.com/map</b><br><span class="small muted">Reports every 10 minutes, and when you change mode or band.</span></span></label>`
+    + (!d.grid_ok ? "" : `<label><input type="radio" name="nmg" value="4" ${d.grid6 ? "" : "checked"}><span>Grid square <b class="mono">${g4}</b> <span class="small muted">(about 70 × 100 miles)</span></span></label>`)
+    + (!d.grid_ok ? "" : d.grid6_possible ? `<label><input type="radio" name="nmg" value="6" ${d.grid6 ? "checked" : ""}><span>Grid square <b class="mono">${g6}</b> <span class="small muted">(about 3 × 4 miles)</span></span></label>`
+                        : `<span class="small muted">A 6-character grid (about 3 × 4 miles) is possible once your station's grid has 6 characters (Radios).</span>`)
+    + `</div><div class="small" style="margin-top:12px">${st}</div>`
+    + `<div class="row" style="margin-top:10px">${d.enabled && !d.sim ? `<button class="btn" onclick="nmSend()">Report now</button>` : ""}<a class="btn go" href="${esc(d.page)}" target="_blank" rel="noopener">Open the map</a><button class="btn" onclick="NM.open=false;nmRender()">Close</button></div></div>`
+    + `<div class="box"><h4>Exactly what gets sent</h4><pre>${esc(nmJson(d.preview))}</pre>`
+    + `<div class="small muted" style="margin-top:8px">Nothing else: no street address, no messages, no logs. The first report gets this hamlet a secret key (kept in the data folder), so nobody else can report as ${call}. Unticking takes the dot off the map.</div></div></div></div>`;
+  $("#nmon").onchange = () => nmSet({enabled: $("#nmon").checked});
+  document.querySelectorAll('input[name="nmg"]').forEach(r => r.onchange = () => nmSet({grid6: r.value === "6"}));
+}
+async function nmSet(f) {
+  try { NM.d = await api("/api/netmap", {method: "PUT", json: f}); await refresh(); nmRender();
+        if (f.enabled === true) toast(NM.d.error ? "Not reporting: " + NM.d.error : NM.d.sim ? "Saved (the simulator doesn't report)" : "On the map");
+        if (f.enabled === false) toast(NM.d.error || "Off the map"); }
+  catch (e) { toast(e.message); }
+}
+async function nmSend() {
+  try { await api("/api/netmap/send", {method: "POST"}); NM.d = await api("/api/netmap"); await refresh(); nmRender();
+        toast(NM.d.error ? "Not reporting: " + NM.d.error : "Reported"); }
+  catch (e) { toast(e.message); }
+}
 
 // --- Software updates (updates.py): a daily look at PyPI; the sysop upgrades with `hamlet upgrade`
 const UPD = {open: false, full: null, run: null};

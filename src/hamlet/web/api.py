@@ -31,6 +31,11 @@ class WinlinkReq(BaseModel):
     force: bool = True
 
 
+class MapReq(BaseModel):
+    enabled: bool | None = None
+    grid6: bool | None = None
+
+
 class UpgradeReq(BaseModel):
     version: str
 
@@ -144,6 +149,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                 h.winlink.start()
             if h.updates is not None:
                 h.updates.start()
+            if h.netmap is not None:
+                h.netmap.start()
             if dw is not None:
                 from ..sim.scenery import run_scenery
                 scen = asyncio.create_task(run_scenery(dw, h.cfg, js8=js8))
@@ -158,6 +165,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             await h.winlink.stop()
         if h.updates is not None:
             await h.updates.stop()
+        if h.netmap is not None:
+            await h.netmap.stop()
         await app.state.taps.stop()
         if start_station:
             await h.station.stop()
@@ -217,6 +226,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "console": {"start_tab": c.console.get("start_tab", "flow")},
             "winlink": h.winlink.status() if h.winlink is not None else None,
             "update": h.updates.status() if h.updates is not None else None,
+            "netmap": h.netmap.status() if h.netmap is not None else None,
             "channels": [{"key": x.key, "name": x.name, "kind": x.kind, "port": x.port, "call": x.call,
                           "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
                           "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key),
@@ -552,6 +562,35 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             raise HTTPException(500, f"couldn't start the upgrade: {e}") from e
         h.bus.publish("site", text=f"Upgrading HAMLET to {req.version}")
         return {"ok": True}
+
+    @app.get("/api/netmap", dependencies=A)
+    def map_status():
+        """The w4erj.com network map: settings, last report, and exactly what would be sent."""
+        return {**h.netmap.status(), "preview": h.netmap.report()}
+
+    @app.put("/api/netmap", dependencies=A)
+    async def map_settings(req: MapReq):
+        f = {k: v for k, v in (("enabled", req.enabled), ("grid6", req.grid6)) if v is not None}
+        if not f:
+            raise HTTPException(400, "nothing to change")
+        was = h.netmap.enabled
+        if h.cfg.path is not None:
+            from ..config_edit import set_table_fields
+            new = set_table_fields(h.cfg.path.read_text(encoding="utf-8"), "map", f)
+            tmp = h.cfg.path.with_suffix(".tmp")
+            tmp.write_text(new, encoding="utf-8")
+            tmp.replace(h.cfg.path)
+        h.cfg.map.update(f)
+        h.netmap.blocked = False
+        if was and not h.netmap.enabled:
+            await h.netmap.leave()
+        elif h.netmap.enabled and not h.netmap.sim:
+            await h.netmap.send(force=True)
+        return {**h.netmap.status(), "preview": h.netmap.report()}
+
+    @app.post("/api/netmap/send", dependencies=A)
+    async def map_send():
+        return await h.netmap.send(force=True)
 
     @app.get("/api/update/progress", dependencies=A)
     def update_progress():

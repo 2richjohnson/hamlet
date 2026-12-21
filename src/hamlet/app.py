@@ -27,6 +27,7 @@ class Hamlet:
     supervisor: object = None
     winlink: object = None
     updates: object = None
+    netmap: object = None
 
     @property
     def site_path(self) -> Path:
@@ -98,4 +99,6 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
     winlink = Winlink(wl, store, cfg.call, cfg.grid, bus=bus)
     from .updates import UpdateChecker
     updates = UpdateChecker(data_dir, cfg.console)
-    return Hamlet(cfg, data_dir, store, engine, bus, station, heard, rig, winlink=winlink, updates=updates)
+    from .netmap import MapReporter
+    netmap = MapReporter(cfg, data_dir, rig=rig, sim=cfg.sim)
+    return Hamlet(cfg, data_dir, store, engine, bus, station, heard, rig, winlink=winlink, updates=updates, netmap=netmap)
