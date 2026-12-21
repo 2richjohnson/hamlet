@@ -107,7 +107,8 @@ def test_first_report_registers_then_every_report_is_signed(tmp_path):
     s = asyncio.run(m.send())
     assert s["registered"] and s["last_ok_at"] == 1000.0 and not s["error"]
     assert (tmp_path / "map-key").read_text() == "k" * 64
-    assert oct(os.stat(tmp_path / "map-key").st_mode)[-3:] == "600"
+    if os.name == "posix":  # Windows has no mode bits; the data folder is in the user's private profile
+        assert oct(os.stat(tmp_path / "map-key").st_mode)[-3:] == "600"
     req, body = col.got[0]
     assert req.get_header("X-hamlet-signature") is None and body["ts"] == 1000
     assert req.get_header("User-agent").startswith("hamlet/")                    # Bluehost refuses Python-urllib
