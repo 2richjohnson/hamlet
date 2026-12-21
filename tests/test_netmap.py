@@ -140,7 +140,7 @@ def test_refusals_are_shown_and_never_raise(tmp_path):
     def down(req, timeout=20):
         raise urllib.error.URLError("Name or service not known")
     m = MapReporter(parse_config(CFG), tmp_path, opener=down)
-    assert "couldn't reach mail.w4erj.com" in asyncio.run(m.send())["error"]
+    assert "couldn't reach report.w4erj.com" in asyncio.run(m.send())["error"]
 
 
 def test_a_taken_call_stops_retrying(tmp_path):

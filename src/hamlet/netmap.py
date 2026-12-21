@@ -27,9 +27,9 @@ from typing import Any
 from . import __version__
 
 GRID = re.compile(r"^[A-Ra-r]{2}[0-9]{2}([A-Xa-x]{2})?$")
-# w4erj.com itself sits behind Cloudflare, whose bot check turns away programs (403 challenge). mail.w4erj.com points
-# straight at the same server (and is on its certificate), so reports go there.
-DEFAULT_URL = "https://mail.w4erj.com/api/report.php"
+# w4erj.com itself sits behind Cloudflare, whose bot check turns away programs (403 challenge). report.w4erj.com
+# points straight at the same server (not proxied, its own Let's Encrypt certificate), so reports go there.
+DEFAULT_URL = "https://report.w4erj.com/api/report.php"
 MAP_PAGE = "https://w4erj.com/map/"
 EVERY = 600        # seconds between reports when nothing changes
 LOOK = 60          # how often to look for a change
