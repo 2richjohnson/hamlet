@@ -140,7 +140,7 @@ cache can lag a new release.
     - **Mode + band picker:** writes the same `[[channel]]`; the frequencies come from rig.py PRESETS, JS8_DIALS and
       the PSK31 spots. Each row gets a guard tag (unattended OK / attended), computed from AUTO_SEGMENTS + the
       sideband + the audio span.
-    - **Test transmit:** attended, through the guard, with a "listened / load connected" checkbox. About 4 s of CW
+    - **Test transmit = WSJT-X-style Tune toggle** (red while on, press again to stop, Esc, 15 s auto-stop; steady tone, CW ID on stop). Attended, through the guard, with a "listened / load connected" checkbox. Was: about 4 s of CW
       `CALL TEST` via cwid at reduced power, with output, SWR and ALC read back, then power restored.
     - Also: an FTDX10 hint, and the rigctld error message naming the user's radio, not the FT-991A.
 24. **Network map: BUILT on main, not released (0.6.0 waits for Rich's OK).** Mockup `mockup/network-map/`.

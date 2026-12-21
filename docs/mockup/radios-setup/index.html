@@ -38,6 +38,9 @@ select:focus,input:focus{outline:2px solid #2d6da3;border-color:#2d6da3}
 .btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 13px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:38px}
 .btn:hover{border-color:#2d5a80} .btn.pri{background:#1f4f7a;border-color:#2d6da3} .btn.tx{background:#5a1f1f;border-color:#a33d3d}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.tune{min-width:130px;justify-content:center;font-weight:700;letter-spacing:.04em}
+.btn.tune.on{background:#c62828;border-color:#ff6b6b;color:#fff;box-shadow:0 0 0 3px rgba(229,83,75,.35);animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(229,83,75,.15)}}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .res{margin-top:12px;border-radius:10px;padding:10px 12px;font-size:14px;display:none}
 .res.on{display:block} .res.ok{background:#12301f;border:1px solid #2c5a3a} .res.bad{background:#341818;border:1px solid #6a2a2a} .res.run{background:#0f1b27;border:1px solid var(--line)}
@@ -137,7 +140,7 @@ details{margin-top:12px} summary{cursor:pointer;color:var(--muted);font-size:13p
   <!-- 3: test transmit -->
   <div class="card">
     <h3><span class="n">3</span>Test transmit</h3>
-    <div class="small muted">Keys the radio for about 4 seconds and sends your call in CW (<span class="mono">W4ERJ TEST</span>), so the test is identified. It checks push-to-talk, the audio path, and power and SWR together.</div>
+    <div class="small muted">Works like WSJT-X's <b>Tune</b>: press <b>Tune</b> and it turns red while the radio sends a steady tone; press it again to stop. When you stop, HAMLET sends your call in CW (<span class="mono">W4ERJ</span>) so the test is identified. It checks push-to-talk, the audio path, and power and SWR together.</div>
     <div class="grid">
       <div><label class="f">Frequency
         <select id="txf"></select></label></div>
@@ -149,7 +152,7 @@ details{margin-top:12px} summary{cursor:pointer;color:var(--muted);font-size:13p
         <label><input type="checkbox" id="c2" onchange="txok()"><span>An antenna or dummy load is connected</span></label>
       </div>
     </div>
-    <div class="row" style="margin-top:14px"><button class="btn tx" id="txbtn" disabled onclick="testTx()">Send test (4 s)</button><button class="btn" id="stopbtn" style="display:none" onclick="stopTx()">■ Stop now</button><span class="small muted">Attended only. Goes through the guard like any transmission.</span></div>
+    <div class="row" style="margin-top:14px"><button class="btn tune" id="txbtn" disabled onclick="tune()">Tune</button><span class="small muted">Stops by itself after 15 s if you forget. Attended only; goes through the guard like any transmission. <b>Esc</b> also stops it.</span></div>
     <div class="res" id="txres"></div>
   </div>
 </main>
@@ -248,24 +251,31 @@ function testCat() {
       <div class="small muted" style="margin-top:6px">Read-only: frequency, mode and power setting. Nothing was changed on the radio.</div>`);
   }, 900);
 }
-function txok() { $("#txbtn").disabled = !($("#c1").checked && $("#c2").checked); }
-let txT = null;
-function testTx() {
-  const f = $("#txf").value, w = $("#pw").value; let t = 0; $("#txbtn").disabled = true; $("#stopbtn").style.display = "";
+let txT = null, txOn = false, txS = 0, last = null;
+function tune() { txOn ? stopTx("you") : startTx(); }
+function startTx() {
+  const f = $("#txf").value, w = $("#pw").value; txOn = true; txS = 0;
+  const b = $("#txbtn"); b.classList.add("on"); b.textContent = "■ TX · stop";
   const step = () => {
-    t += 0.25; const w2 = (w * (0.94 + Math.random()*0.04)).toFixed(1), swr = (1.25 + Math.random()*0.08).toFixed(2);
-    show("#txres", "run", `<b style="color:var(--red)">● ON AIR</b> · ${f} · power set to ${w} W · sending <span class="mono">W4ERJ TEST</span> in CW<div class="prog"><i style="width:${t/4*100}%;background:var(--red)"></i></div>
+    txS += 0.25; const w2 = (w * (0.94 + Math.random()*0.04)).toFixed(1), swr = (1.25 + Math.random()*0.08).toFixed(2); last = [w2, swr];
+    show("#txres", "run", `<b style="color:var(--red)">● ON AIR</b> · ${f} · steady tone at ${w} W · ${txS.toFixed(0)} s
       <div class="meters"><div class="meter"><div class="k">Output</div><div class="v">${w2} W</div></div><div class="meter"><div class="k">SWR</div><div class="v">${swr}</div></div>
-      <div class="meter"><div class="k">ALC</div><div class="v">ok</div></div><div class="meter"><div class="k">PTT</div><div class="v">keyed</div></div></div>`);
-    if (t >= 4) return done(w2, swr);
+      <div class="meter"><div class="k">ALC</div><div class="v">ok</div></div><div class="meter"><div class="k">PTT</div><div class="v">keyed</div></div></div>
+      <div class="prog"><i style="width:${txS/15*100}%;background:var(--red)"></i></div><div class="small muted" style="margin-top:4px">auto-stop at 15 s</div>`);
+    if (txS >= 15) return stopTx("timer");
     txT = setTimeout(step, 250);
   };
-  const done = (w2, swr) => { $("#stopbtn").style.display = "none"; txok();
-    show("#txres", "ok", `<div class="big">✓ Test sent: ${w2} W out, SWR ${swr}</div>
-      <div class="small" style="margin-top:4px">Push-to-talk, audio and the antenna all look right. The radio's power is back to its normal setting, and HAMLET logged the test.</div>`); };
   step();
 }
-function stopTx() { clearTimeout(txT); $("#stopbtn").style.display = "none"; txok(); show("#txres", "bad", "■ Stopped. Push-to-talk released."); }
+function stopTx(why) {
+  clearTimeout(txT); txOn = false; const b = $("#txbtn"); b.classList.remove("on"); b.textContent = "Tune";
+  show("#txres", "run", `Sending your call in CW: <span class="mono">W4ERJ</span> …`);
+  setTimeout(() => { const [w2, swr] = last || ["–", "–"];
+    show("#txres", "ok", `<div class="big">✓ Done: ${w2} W out, SWR ${swr}</div>
+      <div class="small" style="margin-top:4px">${why === "timer" ? "Stopped by the 15-second limit. " : ""}Identified in CW, push-to-talk released, and the radio's power is back to its normal setting. Logged.</div>`); }, 1200);
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && txOn) stopTx("you"); });
+function txok() { $("#txbtn").disabled = !txOn && !($("#c1").checked && $("#c2").checked); }
 document.querySelectorAll("#audio,#ptt,#mcall").forEach(e => e.onchange = toml);
 drawModes(); drawBands();
 </script>
