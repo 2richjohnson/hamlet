@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W4ERJ · HAMLET · Radio setup (mockup)</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+.mock{background:#f2a93b;color:#111;font:12px var(--mono);text-align:center;padding:5px 10px}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(90deg,#0f2233,#132a3d);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.06em} .brand b{color:var(--amber)}
+.call{font-family:var(--mono);font-weight:700;font-size:18px}
+.muted{color:var(--muted)} .small{font-size:12.5px} .spacer{flex:1} .mono{font-family:var(--mono)}
+.pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);font-family:var(--mono)}
+.pill.att{border-color:var(--amber);color:var(--amber)}
+nav{display:flex;gap:2px;padding:0 10px;background:#0f1c28;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;border:0;color:var(--muted);padding:11px 14px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--text);border-bottom-color:var(--amber)}
+main{padding:18px 16px 60px;max-width:1180px;margin:0 auto}
+h2{margin:0 0 4px;font-size:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:16px}
+.card h3{margin:0 0 2px;font-size:18px;display:flex;align-items:center;gap:10px}
+.card h3 .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 15px var(--mono);border:2px solid var(--amber);color:var(--amber);flex:none}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.grid>*{min-width:0}
+label.f{display:block;font-size:12.5px;color:var(--muted)}
+select,input[type=text],input[type=number]{display:block;width:100%;margin-top:3px;background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+select:focus,input:focus{outline:2px solid #2d6da3;border-color:#2d6da3}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 13px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:38px}
+.btn:hover{border-color:#2d5a80} .btn.pri{background:#1f4f7a;border-color:#2d6da3} .btn.tx{background:#5a1f1f;border-color:#a33d3d}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.res{margin-top:12px;border-radius:10px;padding:10px 12px;font-size:14px;display:none}
+.res.on{display:block} .res.ok{background:#12301f;border:1px solid #2c5a3a} .res.bad{background:#341818;border:1px solid #6a2a2a} .res.run{background:#0f1b27;border:1px solid var(--line)}
+.res .big{font:700 16px var(--mono)}
+.meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+@media (max-width:600px){.meters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.meter{background:#0f1b27;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.meter .k{font:11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.meter .v{font:700 17px var(--mono)}
+.prog{height:6px;border-radius:3px;background:#0f1b27;overflow:hidden;margin-top:8px} .prog i{display:block;height:100%;width:0;background:var(--blue);transition:width .25s}
+.modes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.mode{border:1px solid var(--line);background:#0f1b27;color:var(--text);border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit;text-align:left;min-width:120px}
+.mode b{display:block} .mode span{font-size:12px;color:var(--muted)}
+.mode.on{border-color:var(--amber);background:#2a2213}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+th{text-align:left;font:12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid #1b2e40;vertical-align:middle}
+td input[type=text]{width:110px;display:inline-block;margin:0;padding:5px 8px;font-family:var(--mono)}
+tr.off td{color:var(--muted)} tr.off td input{opacity:.5}
+.tag{font-size:11.5px;border-radius:999px;padding:1px 8px;white-space:nowrap;font-family:var(--mono)}
+.tag.auto{background:#12301f;color:var(--green);border:1px solid #2c5a3a} .tag.attd{background:#2a2213;color:var(--amber);border:1px solid #7a5a1f}
+.tag.edit{background:#16283a;color:var(--blue);border:1px solid #2d6da3}
+pre{margin:0;font:12.5px/1.5 var(--mono);color:#c9d6e2;white-space:pre-wrap;background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+details{margin-top:12px} summary{cursor:pointer;color:var(--muted);font-size:13px}
+.checks{display:flex;flex-direction:column;gap:6px;font-size:14px;margin-top:8px}
+.checks label{display:flex;gap:8px;align-items:flex-start}
+.note{border-left:3px solid var(--amber);padding:4px 10px;font-size:13px;color:#d8c7a8;margin-top:10px}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="mock"><b>MOCKUP</b> · Radios tab, simpler setup · nothing here talks to a real radio · proposed for 0.6.0</div>
+<header><span class="brand">HAM<b>LET</b></span><span class="call">W4ERJ</span><span class="pill att">attended</span><span class="spacer"></span><span class="small muted">console mockup</span></header>
+<nav><button>Workflow</button><button>Messages</button><button>Heard</button><button class="on">Radios</button><button>Site</button><button>Log</button></nav>
+<main>
+  <h2>Set up a radio</h2>
+  <div class="muted">Three steps: connect the radio, pick what you want to run, then test it. Everything below is what HAMLET found plugged in.</div>
+
+  <!-- 1: radio + CAT -->
+  <div class="card">
+    <h3><span class="n">1</span>Connect the radio (CAT)</h3>
+    <div class="small muted">Lets HAMLET tune the radio, read power and SWR, and key it.</div>
+    <div class="grid">
+      <div>
+        <label class="f">Radio
+          <input type="text" id="model" value="Yaesu FTDX-10 (Hamlib 1042)" list="models">
+        </label>
+        <datalist id="models"><option value="Yaesu FTDX-10 (Hamlib 1042)"><option value="Yaesu FT-991 / 991A (Hamlib 1035)"><option value="Yaesu FT-891 (Hamlib 1036)"><option value="Icom IC-7300 (Hamlib 3073)"></datalist>
+        <div class="hint">Type part of the name. <b>Detect</b> can also read the model from Yaesu radios.</div>
+      </div>
+      <div>
+        <label class="f">CAT port
+          <select id="port">
+            <option value="p0">CP2105 USB-to-serial · port 0 (Enhanced, CAT)</option>
+            <option value="p1">CP2105 USB-to-serial · port 1 (Standard, PTT)</option>
+            <option value="aioc">AIOC (All-In-One-Cable) · ttyACM0</option>
+            <option value="other">Other… (type a name)</option>
+          </select></label>
+        <div class="row" style="margin-top:4px"><button class="btn" style="min-height:28px;padding:3px 10px;font-size:13px" onclick="rescan(this)">↻ Rescan</button><span class="hint" id="scanmsg" style="margin:0">3 found · 0.4 s ago</span></div>
+      </div>
+      <div>
+        <label class="f">Baud
+          <select id="baud"><option>4800</option><option>9600</option><option>19200</option><option selected>38400</option><option>57600</option><option>115200</option></select></label>
+        <div class="hint">Must match the radio's <b>CAT RATE</b> menu.</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn pri" onclick="detect()">Detect (try every port and speed)</button>
+      <button class="btn" onclick="testCat()">Test CAT</button>
+      <span class="small muted">Both pause radio control for a few seconds. Neither transmits.</span>
+    </div>
+    <div class="res" id="catres"></div>
+  </div>
+
+  <!-- 2: mode and band -->
+  <div class="card">
+    <h3><span class="n">2</span>What do you want to run?</h3>
+    <div class="small muted">Pick a mode, tick the bands. HAMLET fills in the usual frequency and sideband; change a frequency if your area uses another.</div>
+    <div class="modes" id="modes"></div>
+    <div class="scroll"><table id="bands"></table></div>
+    <div class="grid">
+      <div><label class="f">Sound card
+        <select id="audio"><option>USB Audio CODEC · card 2 (the radio's USB audio)</option><option>AIOC · card 3</option><option>Other… (type a name)</option></select></label>
+        <div class="hint">Only cards that can record and play are listed (not the Pi's headphone jack or HDMI).</div></div>
+      <div><label class="f">Push-to-talk
+        <select id="ptt"><option>Through CAT (recommended)</option><option>CP2105 port 1 · RTS</option><option>CP2105 port 1 · DTR</option><option>VOX (no keying line)</option></select></label>
+        <div class="hint">CAT is simplest when step 1 works.</div></div>
+      <div><label class="f">Call for this mode
+        <input type="text" id="mcall" value="W4ERJ-7"></label>
+        <div class="hint" id="callhint">Packet uses an SSID, e.g. -7.</div></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn pri" onclick="addMode()">+ Add <span id="addname">HF packet</span></button><span class="small muted" id="addmsg"></span></div>
+    <details><summary>What this writes to hamlet.toml (the same channel you'd set up by hand today)</summary><pre id="toml"></pre></details>
+    <div class="note">Tags come from HAMLET's guard: <span class="tag auto">unattended OK</span> means the whole signal sits inside a §97.221(b) automatic-control segment; <span class="tag attd">attended</span> means the station only transmits there while you're at the console (or answers ≤500 Hz replies). The guard checks every transmission either way.</div>
+  </div>
+
+  <!-- 3: test transmit -->
+  <div class="card">
+    <h3><span class="n">3</span>Test transmit</h3>
+    <div class="small muted">Keys the radio for about 4 seconds and sends your call in CW (<span class="mono">W4ERJ TEST</span>), so the test is identified. It checks push-to-talk, the audio path, and power and SWR together.</div>
+    <div class="grid">
+      <div><label class="f">Frequency
+        <select id="txf"></select></label></div>
+      <div><label class="f">Power: <b id="pwv">10</b> W
+        <input type="range" id="pw" min="5" max="100" step="5" value="10" style="width:100%;margin-top:10px" oninput="pwv.textContent=this.value"></label>
+        <div class="hint">Low power is enough for a test. Your maximum is 100 W.</div></div>
+      <div class="checks">
+        <label><input type="checkbox" id="c1" onchange="txok()"><span>I listened and the frequency is clear (or I'm on a dummy load)</span></label>
+        <label><input type="checkbox" id="c2" onchange="txok()"><span>An antenna or dummy load is connected</span></label>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn tx" id="txbtn" disabled onclick="testTx()">Send test (4 s)</button><button class="btn" id="stopbtn" style="display:none" onclick="stopTx()">■ Stop now</button><span class="small muted">Attended only. Goes through the guard like any transmission.</span></div>
+    <div class="res" id="txres"></div>
+  </div>
+</main>
+
+<script>
+// HAMLET's real numbers: rig.py PRESETS, js8.py JS8_DIALS, guard.py AUTO_SEGMENTS; PSK31 spots as commonly listed.
+const SEG = [[3.585,3.600],[7.100,7.105],[10.140,10.150],[14.0950,14.0995],[14.1005,14.112],[18.105,18.110],[21.090,21.100],[24.925,24.930],[28.120,28.189]];
+const MODES = {
+  pkt:  {name:"HF packet", sub:"300 baud · Net 105/40/30", side:"LSB", c:1700, bw:500, call:"-7", hint:"Packet uses an SSID, e.g. -7.",
+         bands:[["40 m",7.104,"Net 40",1],["30 m",10.144,"Net 30",1],["20 m",14.105,"Net 105",1]]},
+  js8:  {name:"JS8", sub:"JS8Call / JF8Call", side:"USB", c:1500, bw:50, call:"", hint:"JS8 uses your plain call.",
+         bands:[["80 m",3.578,"",0],["40 m",7.078,"",1],["30 m",10.130,"",0],["20 m",14.078,"",1],["17 m",18.104,"",0],["15 m",21.078,"",0],["10 m",28.078,"",0]]},
+  psk:  {name:"PSK31", sub:"keyboard, via fldigi", side:"USB", c:1500, bw:100, call:"", hint:"PSK31 uses your plain call.",
+         bands:[["80 m",3.580,"",0],["40 m",7.070,"",1],["30 m",10.142,"",0],["20 m",14.070,"",1],["17 m",18.100,"",0],["15 m",21.070,"",0],["10 m",28.120,"",0]]},
+  vara: {name:"VARA HF", sub:"VarAC calling spots", side:"USB", c:1500, bw:2400, call:"", hint:"VARA uses your plain call.",
+         bands:[["40 m",7.105,"VarAC",1],["20 m",14.105,"VarAC",1]]},
+  aprs: {name:"APRS", sub:"2 m, North America", side:"FM", c:0, bw:0, call:"-10", hint:"An APRS SSID, e.g. -10 for a gateway.",
+         bands:[["2 m",144.390,"APRS",1]]},
+  vhf:  {name:"VHF packet", sub:"1200 baud", side:"FM", c:0, bw:0, call:"-7", hint:"Packet uses an SSID, e.g. -7.",
+         bands:[["2 m",145.010,"",1],["2 m (alt)",145.050,"",0]]},
+};
+let cur = "pkt", added = [];
+const $ = s => document.querySelector(s);
+
+function span(f, m) { // MHz occupied, from the dial, the sideband and the audio tones
+  if (m.side === "FM") return null;
+  const lo = (m.c - m.bw/2)/1e6, hi = (m.c + m.bw/2)/1e6;
+  return m.side === "USB" ? [f+lo, f+hi] : [f-hi, f-lo];
+}
+function tag(f, m) {
+  if (f >= 50) return '<span class="tag auto">unattended OK</span>';
+  const s = span(f, m); const ok = s && SEG.some(([a,b]) => a <= s[0] && s[1] <= b);
+  return ok ? '<span class="tag auto">unattended OK</span>' : '<span class="tag attd">attended</span>';
+}
+function drawModes() {
+  $("#modes").innerHTML = Object.entries(MODES).map(([k,m]) => `<button class="mode${k===cur?" on":""}" onclick="pick('${k}')"><b>${m.name}</b><span>${m.sub}</span></button>`).join("");
+}
+function pick(k) { cur = k; drawModes(); drawBands(); const m = MODES[k];
+  $("#mcall").value = "W4ERJ" + m.call; $("#callhint").textContent = m.hint; $("#addname").textContent = m.name; $("#addmsg").textContent = ""; }
+function drawBands() {
+  const m = MODES[cur];
+  $("#bands").innerHTML = `<tr><th></th><th>Band</th><th>Dial MHz</th><th>Sideband</th><th>Rules</th><th></th></tr>` + m.bands.map((b,i) =>
+    `<tr class="${b[3]?"":"off"}" id="b${i}"><td><input type="checkbox" ${b[3]?"checked":""} onchange="MODES[cur].bands[${i}][3]=this.checked?1:0;drawBands()"></td>
+     <td>${b[0]}</td><td><input type="text" value="${b[1].toFixed(3)}" onchange="edit(${i},this.value)"></td>
+     <td class="mono">${m.side === "FM" ? "FM" : m.side + " (DATA-" + m.side[0] + ")"}</td><td>${tag(b[1], m)}</td>
+     <td class="small muted">${b[2]}${b.std !== undefined && b.std !== b[1] ? ' <span class="tag edit">changed</span>' : ""}</td></tr>`).join("");
+  toml(); txfreqs();
+}
+function edit(i, v) { const b = MODES[cur].bands[i]; const f = parseFloat(v); if (!isFinite(f)) return drawBands();
+  if (b.std === undefined) b.std = b[1]; b[1] = f; drawBands(); }
+function toml() {
+  const m = MODES[cur], on = m.bands.filter(b => b[3]);
+  const kind = {pkt:"packet", js8:"js8", psk:"keyboard", vara:"vara", aprs:"aprs", vhf:"packet"}[cur];
+  const fr = on.map(b => b[1].toFixed(3) + (m.side === "FM" ? "" : " " + m.side)).join(", ");
+  $("#toml").textContent = `[[channel]]\nkey = "${cur}"\nkind = "${kind}"\ncall = "${$("#mcall").value}"\nfreq = "${fr || "(tick a band)"}"`
+    + (cur === "pkt" ? `\nmodem = 300` : cur === "vhf" || cur === "aprs" ? `\nmodem = 1200` : "") + (cur === "psk" ? `\npreset = "psk31"` : "")
+    + `\naudio = "${$("#audio").value.split(" ·")[0]}"\nptt = "${$("#ptt").value.startsWith("Through CAT") ? "RIG 2 localhost:4532" : $("#ptt").value}"`;
+}
+function addMode() { const m = MODES[cur], n = m.bands.filter(b => b[3]).length;
+  if (!n) { $("#addmsg").textContent = "Tick at least one band."; return; }
+  added.push(cur); $("#addmsg").innerHTML = `<span style="color:var(--green)">✓ ${m.name} added on ${n} band${n>1?"s":""}.</span> HAMLET restarts the modem; the radio follows when you pick a band on the Workflow tab.`; txfreqs(); }
+function txfreqs() {
+  const opts = []; Object.entries(MODES).forEach(([k,m]) => { if (k === cur || added.includes(k)) m.bands.filter(b => b[3]).forEach(b => opts.push(`${m.name} · ${b[1].toFixed(3)} ${m.side}`)); });
+  $("#txf").innerHTML = [...new Set(opts)].map(o => `<option>${o}</option>`).join("");
+}
+function rescan(btn) { $("#scanmsg").textContent = "looking…"; setTimeout(() => $("#scanmsg").textContent = "3 found · just now", 600); }
+
+function show(id, cls, html) { const r = $(id); r.className = "res on " + cls; r.innerHTML = html; }
+function detect() {
+  const ports = ["port 0 (Enhanced)", "port 1 (Standard)"], bauds = [38400, 4800, 9600, 19200, 57600, 115200];
+  const tries = []; ports.forEach(p => bauds.forEach(b => tries.push([p,b])));
+  let i = 0;
+  const want = tries.findIndex(t => t[0].startsWith("port 0") && t[1] === 4800); // FTDX10 often ships at 4800
+  const tick = () => {
+    const [p,b] = tries[i];
+    show("#catres", "run", `Asking the radio for its frequency: <b class="mono">${p} · ${b} baud</b> (${i+1} of ${tries.length})<div class="prog"><i style="width:${(i+1)/tries.length*100}%"></i></div>`);
+    if (i === want) { setTimeout(() => {
+      show("#catres", "ok", `<div class="big">✓ Found it: Yaesu FTDX-10 on CP2105 port 0 at 4800 baud</div>
+        <div class="small" style="margin-top:4px">The radio answered <span class="mono">ID0761;</span> (FTDX-10) and is on <b class="mono">14.105.000 DATA-L</b>.
+        Tip: set the radio's CAT RATE to 38400 for snappier tuning, then press Detect again.</div>
+        <div class="row" style="margin-top:8px"><button class="btn pri" onclick="useIt()">Use these settings</button><button class="btn" onclick="$('#catres').className='res'">Not now</button></div>`); }, 500); return; }
+    i++; setTimeout(tick, 330);
+  };
+  tick();
+}
+function useIt() { $("#port").value = "p0"; $("#baud").value = "4800"; $("#model").value = "Yaesu FTDX-10 (Hamlib 1042)";
+  show("#catres", "ok", "✓ Saved: CP2105 port 0, 4800 baud, Hamlib 1042. rigctld restarted, and HAMLET is reading the radio."); }
+function testCat() {
+  show("#catres", "run", "Talking to the radio through rigctld …");
+  setTimeout(() => {
+    if ($("#port").value !== "p0") { show("#catres", "bad", `<div class="big">✗ No answer on ${$("#port").selectedOptions[0].text.split(" · ")[1]} at ${$("#baud").value} baud</div>
+      <div class="small" style="margin-top:4px">Check, in this order: the radio is on · the USB cable · its <b>CAT RATE</b> matches the baud here · <b>CAT RTS</b> is OFF · this is the <b>Enhanced</b> port. Or press <b>Detect</b>.</div>`); return; }
+    show("#catres", "ok", `<div class="big">✓ The radio answers</div><div class="meters">
+      <div class="meter"><div class="k">Frequency</div><div class="v">14.105.000</div></div><div class="meter"><div class="k">Mode</div><div class="v">PKTLSB</div></div>
+      <div class="meter"><div class="k">Power setting</div><div class="v">50 W</div></div><div class="meter"><div class="k">Round trip</div><div class="v">38 ms</div></div></div>
+      <div class="small muted" style="margin-top:6px">Read-only: frequency, mode and power setting. Nothing was changed on the radio.</div>`);
+  }, 900);
+}
+function txok() { $("#txbtn").disabled = !($("#c1").checked && $("#c2").checked); }
+let txT = null;
+function testTx() {
+  const f = $("#txf").value, w = $("#pw").value; let t = 0; $("#txbtn").disabled = true; $("#stopbtn").style.display = "";
+  const step = () => {
+    t += 0.25; const w2 = (w * (0.94 + Math.random()*0.04)).toFixed(1), swr = (1.25 + Math.random()*0.08).toFixed(2);
+    show("#txres", "run", `<b style="color:var(--red)">● ON AIR</b> · ${f} · power set to ${w} W · sending <span class="mono">W4ERJ TEST</span> in CW<div class="prog"><i style="width:${t/4*100}%;background:var(--red)"></i></div>
+      <div class="meters"><div class="meter"><div class="k">Output</div><div class="v">${w2} W</div></div><div class="meter"><div class="k">SWR</div><div class="v">${swr}</div></div>
+      <div class="meter"><div class="k">ALC</div><div class="v">ok</div></div><div class="meter"><div class="k">PTT</div><div class="v">keyed</div></div></div>`);
+    if (t >= 4) return done(w2, swr);
+    txT = setTimeout(step, 250);
+  };
+  const done = (w2, swr) => { $("#stopbtn").style.display = "none"; txok();
+    show("#txres", "ok", `<div class="big">✓ Test sent: ${w2} W out, SWR ${swr}</div>
+      <div class="small" style="margin-top:4px">Push-to-talk, audio and the antenna all look right. The radio's power is back to its normal setting, and HAMLET logged the test.</div>`); };
+  step();
+}
+function stopTx() { clearTimeout(txT); $("#stopbtn").style.display = "none"; txok(); show("#txres", "bad", "■ Stopped. Push-to-talk released."); }
+document.querySelectorAll("#audio,#ptt,#mcall").forEach(e => e.onchange = toml);
+drawModes(); drawBands();
+</script>
+</body>
+</html>

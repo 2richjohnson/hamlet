@@ -131,6 +131,18 @@ cache can lag a new release.
 19. **Preset editor check:** warn when a new preset's frequency and sideband aren't on any channel, and offer to add it (offered).
 20. **Update the HAMLET repo README** (it still says "not yet on the air" and mentions a 145.010 node that doesn't exist; offered).
 22. **Upgrade polish:** make `backups/` mode 0700; a real rollback drill on a throwaway venv.
+25. **Simpler radio setup: MOCKUP `mockup/radios-setup/`, waiting for Rich's OK; aimed at 0.6.0.** It covers:
+    - **Dropdowns:** real dropdowns for sound card, CAT port and PTT (hostos.py already lists them), with Rescan and
+      "Other…".
+    - **Detect:** tries the CAT ports × bauds (38400 first) with rigctld paused, and reads the Yaesu `ID;` to fill
+      the model. The FTDX10 ID (0761?) is unverified.
+    - **Test CAT:** a read-only check of frequency, mode and power.
+    - **Mode + band picker:** writes the same `[[channel]]`; the frequencies come from rig.py PRESETS, JS8_DIALS and
+      the PSK31 spots. Each row gets a guard tag (unattended OK / attended), computed from AUTO_SEGMENTS + the
+      sideband + the audio span.
+    - **Test transmit:** attended, through the guard, with a "listened / load connected" checkbox. About 4 s of CW
+      `CALL TEST` via cwid at reduced power, with output, SWR and ALC read back, then power restored.
+    - Also: an FTDX10 hint, and the rigctld error message naming the user's radio, not the FT-991A.
 24. **Network map: BUILT on main, not released (0.6.0 waits for Rich's OK).** Mockup `mockup/network-map/`.
     - **HAMLET side:** `netmap.py` + `[map]` (`enabled`, `grid6`, `url`). The Network map tile and panel show exactly
       what's sent; the API is `/api/netmap` (`/api/map` is the Heard map). It reports every 10 min and on change, and
