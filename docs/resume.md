@@ -14,7 +14,8 @@ Session handoff: where everything stands, what's running, and what's next. Read 
 - HF packet defaults covering **Net 105/40/30**, the example JS8 channel on 7.078 and 14.078, and a test that every rig preset
   lands on a default channel.
 
-Unreleased on main: nothing (docs only). Tests: **304 pass**.
+**Unreleased on main:** the Windows Winlink fixes (`a3591db`: backslashes in the Pat path, UTF-8), so cut **0.4.1** before
+anyone uses Winlink on Windows. Tests: **305 pass**; CI is green on Linux and Windows.
 Pi upgrade tip: `pip install --no-cache-dir --index-url https://pypi.org/simple hamlet-radio==X`, because piwheels or pip's
 cache can lag a new release.
 
@@ -38,7 +39,7 @@ cache can lag a new release.
 
 ## Station state (Pi `rich@192.168.1.219`)
 
-- **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs the `main` zip, identical to 0.4.0.
+- **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs **0.4.0 from PyPI**.
 - **User services**, all active:
     - `rigctld` (4532);
     - `direwolf` (AGW 8000 / KISS 8001);
