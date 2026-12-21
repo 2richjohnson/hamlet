@@ -161,6 +161,11 @@ def test_off_by_default_and_never_from_the_simulator(tmp_path):
     assert col.got == []
 
 
+def test_identical_channels_are_one_line():
+    cfg = parse_config(CFG + '[[channel]]\nkey = "aprs2"\nkind = "aprs"\nport = 3\ncall = "W4ERJ-10"\nfreq = "144.390"\n')
+    assert [c["mode"] for c in build_report(cfg)["channels"]] == ["APRS", "JS8", "HF packet"]
+
+
 def test_no_grid_no_report(tmp_path):
     col = Collector()
     m = MapReporter(parse_config(CFG.replace('grid = "EM93cs"', 'grid = ""')), tmp_path, opener=col)

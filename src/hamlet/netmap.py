@@ -70,8 +70,9 @@ def build_report(cfg, rig=None, grid6: bool = False) -> dict:
         if ch.receive_only:
             continue
         fs = ch.freqs
-        chans.append({"mode": mode_name(ch), "mhz": [round(f, 4) for f, _ in fs],
-                      "visit": "" if cfg.listen_only else visit_text(ch)})
+        entry = {"mode": mode_name(ch), "mhz": [round(f, 4) for f, _ in fs], "visit": "" if cfg.listen_only else visit_text(ch)}
+        if entry not in chans:  # two channels doing the same job (e.g. a second APRS) are one line on the map
+            chans.append(entry)
         on = getattr(rig, "on_rig", None)
         if real is not None and live is None and (on is None or on(ch)):
             for f, sb in fs:
