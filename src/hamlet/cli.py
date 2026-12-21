@@ -157,6 +157,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--check", action="store_true", help="only say whether a newer version is out")
     p.add_argument("-y", "--yes", action="store_true", help="don't ask before upgrading")
     p.add_argument("--now", action="store_true", help="don't wait for the radio to be idle")
+    p.add_argument("--log", type=Path, default=None, help=argparse.SUPPRESS)  # set by the console's Upgrade now
     if argv is None and len(sys.argv) == 1 and getattr(sys, "frozen", False):
         argv = ["run", "--open"]  # double-clicked HAMLET.exe: start the station and open the console
     a = ap.parse_args(argv)
@@ -175,7 +176,7 @@ def main(argv: list[str] | None = None) -> None:
             Setup(data, dry_run=a.dry_run).run()
     elif a.cmd == "upgrade":
         from .updates import cmd_upgrade
-        sys.exit(cmd_upgrade(data, a.to, a.yes, a.check, a.now))
+        sys.exit(cmd_upgrade(data, a.to, a.yes, a.check, a.now, log=a.log))
     elif a.cmd == "direwolf-conf":
         from .config import load_config
         from .direwolf import direwolf_conf

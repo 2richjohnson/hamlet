@@ -93,6 +93,8 @@
 #updpanel .cmd{display:flex;gap:8px;align-items:center;background:#08111a;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:14px var(--mono);margin:8px 0}
 #updpanel .cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;color:#e8d44d}
 #updpanel ol{margin:6px 0 0 20px;padding:0;font-size:13.5px} #updpanel ol li{margin:3px 0}
+#updpanel .term{background:#05090d;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:12.5px/1.5 var(--mono);color:#c9d6e2;white-space:pre-wrap;margin-top:10px;max-height:260px;overflow:auto}
+#updpanel .ustate{font-weight:700;margin-top:10px} #updpanel .ustate.ok{color:var(--green)} #updpanel .ustate.bad{color:var(--red)} #updpanel .ustate.run{color:var(--amber)}
 #updpanel .setrow{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 #flow .prefs{margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
 #op .opgrid{display:grid;grid-template-columns:230px 1fr;gap:12px}
@@ -1335,7 +1337,12 @@ $("#flowstart").onchange = async () => {
 };
 
 // --- Software updates (updates.py): a daily look at PyPI; the sysop upgrades with `hamlet upgrade`
-const UPD = {open: false, full: null};
+const UPD = {open: false, full: null, run: null};
+setTimeout(async () => {  // a reload in the middle of an upgrade picks the progress view back up
+  try { const p = await api("/api/update/progress");
+        if (p.state === "starting" || p.state === "running") { UPD.run = {target: p.target, from: p.current, t0: Date.now(), p, down: false}; wfTab("flow"); updRunRender(); updPoll(); } }
+  catch (e) { /* older server or no upgrade */ }
+}, 1500);
 function updTile() {
   const u = S.update;
   if (!u) return ["", "Software", "v" + esc(S.version), "", ""];
@@ -1369,6 +1376,7 @@ async function updOpen() {
   updRender(); $("#updpanel").scrollIntoView({behavior: "smooth", block: "start"});
 }
 function updRender() {
+  if (UPD.run) { updRunRender(); return; }
   const u = UPD.full; if (!UPD.open || !u) { $("#updpanel").innerHTML = ""; return; }
   const m = u.method || {}, close = `<button class="btn" onclick="UPD.open=false;updRender()">Close</button>`;
   const settings = `<div class="setrow"><label><input type="checkbox" id="updon" ${u.enabled ? "checked" : ""}> Check for new versions once a day</label>`
@@ -1388,9 +1396,11 @@ function updRender() {
       + `<ol><li>The installer closes HAMLET, replaces the program and starts it again.</li><li>Your settings and messages live in your user folder, not the program folder, so they stay.</li>`
       + `<li>Not code-signed yet: if SmartScreen warns, choose <i>More info → Run anyway</i>.</li></ol><div class="small muted" style="margin-top:6px">Going back: run the older installer from the releases page.</div></div>`;
     else if (m.kind === "dev") how = `<div class="box"><h4>How to upgrade</h4><div>This HAMLET runs from <b>a source checkout</b>: update it with <span class="mono">git pull</span>, then restart.</div></div>`;
-    else how = `<div class="box"><h4>How to upgrade this ${m.service ? "station" : "computer"}</h4><div>Installed with <b>${esc(m.label)}</b>${m.service ? `, running as the <b>${esc(m.service)}</b> user service` : ""}. In a terminal on this machine, run:</div>`
+    else how = `<div class="box"><h4>How to upgrade this ${m.service ? "station" : "computer"}</h4><div>Installed with <b>${esc(m.label)}</b>${m.service ? `, running as the <b>${esc(m.service)}</b> user service` : ""}.${m.service ? "" : " In a terminal on this machine, run:"}</div>`
+      + (m.service ? `<div class="row" style="margin:10px 0"><button class="btn pri" onclick="updInstall()" ${S.status && S.status.control === "attended" ? "" : "disabled title=\"Only while you're at the console (Control: attended)\""}>Upgrade now</button>`
+          + `<span class="small muted">${S.status && S.status.control === "attended" ? "or in a terminal:" : "Mark yourself at the console to use this, or in a terminal:"}</span></div>` : "")
       + `<div class="cmd"><code>${esc(m.command)}</code><button class="btn" onclick="updCopy()">copy</button></div>`
-      + `<div class="small muted">It does this, in order, and asks before changing anything:</div><ol>`
+      + `<div class="small muted">Either way it does this, in order${m.service ? "" : ", and asks before changing anything"}:</div><ol>`
       + `<li>Backs up <span class="mono">hamlet.toml</span> and the message store.</li>`
       + (m.service ? `<li>Waits until nothing is transmitting and no one is connected.</li>` : "")
       + `<li>Installs ${esc(u.latest)} from PyPI.</li>`
@@ -1403,6 +1413,42 @@ function updRender() {
       + `<a href="${esc(u.url)}" target="_blank" rel="noopener">Full release notes on GitHub</a></div>${how}</div>${settings}</div>`;
   }
   const cb = $("#updon"); if (cb) cb.onchange = () => updSet({update_check: cb.checked});
+}
+// "Upgrade now": the server starts `hamlet upgrade` as its own unit; HAMLET restarts in the middle, so this
+// page keeps polling /api/update/progress through the gap and reloads itself on the new version.
+async function updInstall() {
+  const u = UPD.full; if (!u) return;
+  if (!confirm(`Upgrade HAMLET ${u.current} → ${u.latest} now?\n\nIt backs up your settings and messages, waits until nothing is transmitting and no one is connected, then installs and restarts HAMLET (about a minute off the air). If the new version doesn't come back, it puts ${u.current} back.`)) return;
+  try { await api("/api/update/install", {method: "POST", json: {version: u.latest}}); }
+  catch (e) { toast(e.message); return; }
+  UPD.run = {target: u.latest, from: u.current, t0: Date.now(), p: {state: "starting", log: []}, down: false};
+  updRunRender(); updPoll();
+}
+async function updPoll() {
+  const r = UPD.run; if (!r) return;
+  try {
+    r.p = await api("/api/update/progress"); r.down = false;
+    if (r.p.state === "done") {
+      const st = await api("/api/state");
+      if (st.version === r.target) { r.ok = true; updRunRender(); setTimeout(() => location.reload(), 3000); return; }
+    }
+    if (r.p.state === "failed" || r.p.state === "rolled_back") { r.ended = true; updRunRender(); return; }
+  } catch (e) { r.down = true; }
+  if (Date.now() - r.t0 > 15 * 60 * 1000) { r.ended = true; r.p.error = r.p.error || "no answer for 15 minutes"; updRunRender(); return; }
+  updRunRender(); setTimeout(updPoll, 2000);
+}
+function updRunRender() {
+  const r = UPD.run, p = r.p || {};
+  const head = r.ok ? `<div class="ustate ok">Upgraded to ${esc(r.target)}. Reloading the console …</div>`
+    : p.state === "rolled_back" ? `<div class="ustate bad">${esc(r.target)} didn't come back, so ${esc(r.from)} was put back. Your station is running ${esc(r.from)}.</div>`
+    : p.state === "failed" ? `<div class="ustate bad">The upgrade stopped: ${esc(p.error || "see the lines below")}. ${/still busy|Nothing changed|nothing was changed/i.test((p.log || []).join(" ") + (p.error || "")) ? "Nothing was changed." : ""}</div>`
+    : r.down ? `<div class="ustate run">HAMLET is restarting … this page reconnects by itself.</div>`
+    : `<div class="ustate run">Upgrading ${esc(r.from)} → ${esc(r.target)} … keep this page open.</div>`;
+  const done = r.ok || r.ended;
+  $("#updpanel").innerHTML = `<div class="panel ${r.ok ? "okp" : ""}"><div class="ph"><h3>Upgrading HAMLET</h3><span class="vers">${esc(r.from)} → <span class="to">${esc(r.target)}</span></span></div>`
+    + head + `<div class="term">${(p.log || []).map(esc).join("\n") || "starting …"}</div>`
+    + (done && !r.ok ? `<div class="row" style="margin-top:10px"><button class="btn" onclick="UPD.run=null;updOpen()">Back</button></div>` : "") + `</div>`;
+  const t = $("#updpanel .term"); if (t) t.scrollTop = t.scrollHeight;
 }
 async function updSet(f) {
   try { await api("/api/console", {method: "PUT", json: f}); UPD.full = await api("/api/update"); await refresh(); updRender(); }

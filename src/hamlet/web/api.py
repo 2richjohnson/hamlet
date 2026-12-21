@@ -31,6 +31,10 @@ class WinlinkReq(BaseModel):
     force: bool = True
 
 
+class UpgradeReq(BaseModel):
+    version: str
+
+
 class ConsoleReq(BaseModel):
     start_tab: str | None = None
     update_check: bool | None = None
@@ -525,6 +529,34 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     @app.post("/api/update/check", dependencies=A)
     async def update_check():
         return await h.updates.check()
+
+    @app.post("/api/update/install", dependencies=A)
+    def update_install(req: UpgradeReq):
+        """The panel's "Upgrade now": runs `hamlet upgrade --to VERSION -y` as its own user unit (Linux service
+        installs only), and only while the sysop is at the console."""
+        from .. import updates as U
+        if h.station.guard.state() != "attended":
+            raise HTTPException(409, "Only while you're at the console: mark yourself attended first")
+        m = U.install_method()
+        if m["kind"] not in ("venv", "pipx", "pip") or not m.get("service"):
+            raise HTTPException(409, "This install can't upgrade itself from the console: "
+                                     + ("run the new Windows installer" if m["kind"] == "windows" else f"run {m['command'] or 'hamlet upgrade'}"))
+        st = h.updates.status()
+        if req.version not in (st["latest"], st["current"]) or not st["latest"]:
+            raise HTTPException(409, f"{req.version} isn't the newest version ({st['latest'] or 'not checked yet'})")
+        if U.unit_active():
+            raise HTTPException(409, "An upgrade is already running")
+        try:
+            U.launch_from_console(h.data_dir, req.version)
+        except U.UpgradeError as e:
+            raise HTTPException(500, f"couldn't start the upgrade: {e}") from e
+        h.bus.publish("site", text=f"Upgrading HAMLET to {req.version}")
+        return {"ok": True}
+
+    @app.get("/api/update/progress", dependencies=A)
+    def update_progress():
+        from ..updates import progress
+        return progress(h.data_dir)
 
     @app.get("/api/radios", dependencies=A)
     def radios_get():

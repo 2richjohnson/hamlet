@@ -286,6 +286,19 @@ class Upgrader:
     current: str = __version__
     service: str | None = None
     console: Any = None  # callable() -> /api/state dict, or None when HAMLET isn't answering
+    state_file: Path | None = None  # <data>/upgrade-state.json when the console started us (it follows this)
+
+    def mark(self, state: str, **kw) -> None:
+        if self.state_file is None:
+            return
+        try:
+            old = json.loads(self.state_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            old = {}
+        new = {**old, **kw, "state": state, "at": self.now()}
+        tmp = self.state_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(new), encoding="utf-8")
+        tmp.replace(self.state_file)
 
     def pip_install(self, version: str) -> None:
         cmd = [self.python, "-m", "pip", "install", "--upgrade", "--no-cache-dir", "--index-url", INDEX,
@@ -340,6 +353,17 @@ class Upgrader:
             self.sleep(5)
 
     def __call__(self, to: str | None = None, yes: bool = False, check: bool = False, now: bool = False) -> int:
+        self.mark("running", target=to or "", started=self.now(), current=self.current)
+        try:
+            rc = self._upgrade(to=to, yes=yes, check=check, now=now)
+        except Exception as e:
+            self.out(f"Stopped: {e}")
+            self.mark("failed", rc=1, error=str(e))
+            raise
+        self.mark({0: "done", 2: "rolled_back"}.get(rc, "failed"), rc=rc)
+        return rc
+
+    def _upgrade(self, to: str | None = None, yes: bool = False, check: bool = False, now: bool = False) -> int:
         m = install_method()
         if m["kind"] == "windows":
             rel = latest_release(self.fetch)
@@ -430,9 +454,18 @@ def local_console(data: Path):
     return get
 
 
-def cmd_upgrade(data: Path, to: str | None, yes: bool, check: bool, now: bool) -> int:
+def cmd_upgrade(data: Path, to: str | None, yes: bool, check: bool, now: bool, log: Path | None = None) -> int:
     svc = service_name()
-    up = Upgrader(data=data, service=svc, console=local_console(data) if svc else None)
+    out = print
+    if log is not None:  # started from the console: it shows this file as the upgrade runs
+        log.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(log, "a", encoding="utf-8", buffering=1)  # noqa: SIM115 (open for the life of the command)
+
+        def out(s: str) -> None:
+            print(s)
+            fh.write(time.strftime("%H:%M:%SZ ", time.gmtime()) + s + "\n")
+    up = Upgrader(data=data, service=svc, console=local_console(data) if svc else None, out=out,
+                  state_file=data / "upgrade-state.json" if log is not None else None)
     try:
         return up(to=to, yes=yes, check=check, now=now)
     except UpgradeError as e:
@@ -441,3 +474,50 @@ def cmd_upgrade(data: Path, to: str | None, yes: bool, check: bool, now: bool) -
     except OSError as e:
         print(f"hamlet upgrade: couldn't reach PyPI ({_why(e)}). Nothing changed.", file=sys.stderr)
         return 1
+
+
+# ------------------------------------------------------------------ "Upgrade now" in the console
+UNIT = "hamlet-upgrade"
+
+
+def launch_from_console(data: Path, target: str, run=subprocess.run, python: str = sys.executable) -> None:
+    """Start `hamlet upgrade --to TARGET -y` as its own systemd user unit.
+
+    A child of the hamlet service would be killed when the upgrade restarts that service (KillMode=control-group),
+    so the upgrade runs outside it and the console follows <data>/upgrade.log and upgrade-state.json.
+    """
+    log, st = data / "upgrade.log", data / "upgrade-state.json"
+    log.write_text("", encoding="utf-8")
+    st.write_text(json.dumps({"state": "starting", "target": target, "current": __version__, "at": time.time(),
+                              "started": time.time()}), encoding="utf-8")
+    cmd = ["systemd-run", "--user", "--unit", UNIT, "--collect", "--quiet",
+           python, "-m", "hamlet", "upgrade", "--data", str(data), "--to", target, "-y", "--log", str(log)]
+    r = run(cmd, capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        why = (r.stderr or r.stdout or "").strip().splitlines()[-1:] or ["systemd-run failed"]
+        st.write_text(json.dumps({"state": "failed", "target": target, "error": why[0], "at": time.time()}), encoding="utf-8")
+        raise UpgradeError(why[0])
+
+
+def unit_active(run=subprocess.run) -> bool:
+    try:
+        r = run(["systemctl", "--user", "is-active", UNIT], capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() in ("active", "activating")
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def progress(data: Path, run=subprocess.run, lines: int = 80) -> dict:
+    """What the console shows while an upgrade it started is running (and after HAMLET comes back)."""
+    try:
+        st = json.loads((data / "upgrade-state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"state": "none", "log": []}
+    try:
+        log = (data / "upgrade.log").read_text(encoding="utf-8").splitlines()[-lines:]
+    except OSError:
+        log = []
+    if st.get("state") in ("starting", "running") and not unit_active(run) and time.time() - st.get("at", 0) > 30:
+        st["state"] = "failed"  # the unit is gone without a result
+        st.setdefault("error", "the upgrade stopped without finishing; see journalctl --user -u hamlet-upgrade")
+    return {**st, "log": log}

@@ -300,3 +300,102 @@ def test_reinstalling_the_same_version_says_so(tmp_path):
     w = World(tmp_path)
     assert w.upgrader()(to="0.4.0") == 0
     assert any("Reinstall 0.4.0 → 0.4.0" in s for s in w.said) and w.running == "0.4.0"
+
+
+
+# ------------------------------------------------------------------ "Upgrade now" from the console
+def test_state_file_follows_the_upgrade(tmp_path):
+    w = World(tmp_path)
+    up = w.upgrader()
+    up.state_file = tmp_path / "upgrade-state.json"
+    assert up(to="0.4.1", yes=True) == 0
+    import json
+    st = json.loads(up.state_file.read_text())
+    assert st["state"] == "done" and st["rc"] == 0 and st["current"] == "0.4.0"
+
+
+def test_state_file_says_rolled_back_and_failed(tmp_path):
+    import json
+    w = World(tmp_path, comes_up=False)
+    up = w.upgrader()
+    up.state_file = tmp_path / "upgrade-state.json"
+    assert up(yes=True) == 2
+    assert json.loads(up.state_file.read_text())["state"] == "rolled_back"
+    w2 = World(tmp_path, busy=10 ** 6)
+    up2 = w2.upgrader()
+    up2.state_file = tmp_path / "upgrade-state.json"
+    with pytest.raises(UpgradeError):
+        up2(yes=True)
+    st = json.loads(up2.state_file.read_text())
+    assert st["state"] == "failed" and "still busy" in st["error"]
+
+
+def test_launch_runs_outside_the_service(tmp_path):
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    updates.launch_from_console(tmp_path, "0.5.1", run=run, python="/v/bin/python")
+    assert seen == [["systemd-run", "--user", "--unit", "hamlet-upgrade", "--collect", "--quiet", "/v/bin/python", "-m",
+                     "hamlet", "upgrade", "--data", str(tmp_path), "--to", "0.5.1", "-y", "--log", str(tmp_path / "upgrade.log")]]
+    p = updates.progress(tmp_path, run=lambda *a, **k: subprocess.CompletedProcess(a, 0, "active\n", ""))
+    assert p["state"] == "starting" and p["target"] == "0.5.1" and p["log"] == []
+
+
+def test_launch_failure_is_reported(tmp_path):
+    def run(cmd, **kw):
+        return subprocess.CompletedProcess(cmd, 1, "", "Failed to connect to bus: No medium found")
+    with pytest.raises(UpgradeError, match="bus"):
+        updates.launch_from_console(tmp_path, "0.5.1", run=run)
+    assert updates.progress(tmp_path)["state"] == "failed"
+
+
+def test_progress_notices_a_vanished_unit(tmp_path):
+    import json
+    (tmp_path / "upgrade-state.json").write_text(json.dumps({"state": "running", "at": 0}))
+    (tmp_path / "upgrade.log").write_text("a\nb\n")
+    p = updates.progress(tmp_path, run=lambda *a, **k: subprocess.CompletedProcess(a, 3, "inactive\n", ""))
+    assert p["state"] == "failed" and p["log"] == ["a", "b"]
+    assert updates.progress(tmp_path / "nothing")["state"] == "none"
+
+
+def test_cmd_upgrade_writes_the_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates, "service_name", lambda: None)
+    monkeypatch.setattr(updates, "latest_release", lambda fetch=None: {"latest": "0.4.0", "on_pypi": ["0.4.0"], "url": "u", "todo": ""})
+    monkeypatch.setattr(updates, "__version__", "0.4.0")
+    monkeypatch.setattr(updates.Upgrader, "current", "0.4.0")
+    log = tmp_path / "upgrade.log"
+    assert updates.cmd_upgrade(tmp_path, None, True, False, False, log=log) == 0
+    assert "You're up to date." in log.read_text()
+
+
+def test_api_upgrade_now_rules(tmp_path, monkeypatch):
+    from hamlet.app import build
+    from hamlet.config import load_config
+    from hamlet.web.api import create_app
+    (tmp_path / "site.txt").write_text("=== root\nhi\n")
+    (tmp_path / "hamlet.toml").write_text(CFG)
+    h = build(load_config(tmp_path / "hamlet.toml"), tmp_path)
+    h.updates.fetch, h.updates.current = fake_fetch(), "0.4.0"
+    c = TestClient(create_app(h))
+    c.post("/api/update/check")
+    launched = []
+    monkeypatch.setattr(updates, "launch_from_console", lambda data, v: launched.append((data, v)))
+    monkeypatch.setattr(updates, "unit_active", lambda run=None: False)
+    monkeypatch.setattr(updates, "install_method", lambda: {"kind": "venv", "label": "", "command": "hamlet upgrade", "service": "hamlet"})
+    r = c.post("/api/update/install", json={"version": "0.4.1"})
+    assert r.status_code == 409 and "attended" in r.json()["detail"]          # not at the console
+    c.post("/api/attend", json={"here": True})
+    assert c.post("/api/update/install", json={"version": "9.9.9"}).status_code == 409   # only the newest
+    monkeypatch.setattr(updates, "unit_active", lambda run=None: True)
+    assert "already running" in c.post("/api/update/install", json={"version": "0.4.1"}).json()["detail"]
+    monkeypatch.setattr(updates, "unit_active", lambda run=None: False)
+    monkeypatch.setattr(updates, "install_method", lambda: {"kind": "windows", "label": "", "command": "", "service": ""})
+    assert "Windows installer" in c.post("/api/update/install", json={"version": "0.4.1"}).json()["detail"]
+    monkeypatch.setattr(updates, "install_method", lambda: {"kind": "venv", "label": "", "command": "hamlet upgrade", "service": ""})
+    assert c.post("/api/update/install", json={"version": "0.4.1"}).status_code == 409     # no service to restart
+    monkeypatch.setattr(updates, "install_method", lambda: {"kind": "venv", "label": "", "command": "hamlet upgrade", "service": "hamlet"})
+    assert c.post("/api/update/install", json={"version": "0.4.1"}).json() == {"ok": True}
+    assert launched == [(tmp_path, "0.4.1")]
+    assert c.get("/api/update/progress").json()["state"] == "none"
