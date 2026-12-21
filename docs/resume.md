@@ -4,7 +4,14 @@ Session handoff: where everything stands, what's running, and what's next. Read 
 
 ## Where we are
 
-**Released:** HAMLET **0.5.0** (2026-12-21) on PyPI and GitHub Releases, with `HAMLET-0.5.0-windows-setup.exe`.
+**Released:** HAMLET **0.5.1** (2026-12-21) on PyPI and GitHub Releases, with `HAMLET-0.5.1-windows-setup.exe`.
+
+- **0.5.1, Upgrade now in the console:** `POST /api/update/install` (attended only, newest version only, Linux service
+  installs only) starts `python -m hamlet upgrade --to X -y --log <data>/upgrade.log` as the transient user unit
+  `hamlet-upgrade` via `systemd-run --user --collect`. It has to run outside the hamlet service, whose
+  KillMode=control-group would kill it at the restart. The panel polls `/api/update/progress` (`upgrade-state.json` +
+  the log), shows "restarting" through the gap, and reloads on the new version. **Tested for real on the Pi:** 26 s
+  from click to reload.
 
 - **0.5.0, easy upgrades:**
     - the daily PyPI check (`updates.py` `UpdateChecker`; `[console] update_check` / `update_skip`), shown as a
@@ -17,8 +24,8 @@ Session handoff: where everything stands, what's running, and what's next. Read 
 - **0.4.0:** the Workflow tab, the Winlink last hop through Pat (internet, send-only), the three-radios logo, and
   Net 105/40/30 defaults.
 
-Unreleased on main: nothing. Tests: **326 pass**; CI is green on Linux and Windows.
-**Upgrading the Pi from now on:** `~/hamlet-venv/bin/hamlet upgrade` (or click the Software tile for what's new).
+Unreleased on main: nothing. Tests: **333 pass**; CI is green on Linux and Windows.
+**Upgrading the Pi from now on:** the Software tile → **Upgrade now**, or `~/hamlet-venv/bin/hamlet upgrade`.
 Pi upgrade tip: `pip install --no-cache-dir --index-url https://pypi.org/simple hamlet-radio==X`, because piwheels or pip's
 cache can lag a new release.
 
@@ -42,7 +49,7 @@ cache can lag a new release.
 
 ## Station state (Pi `rich@192.168.1.219`)
 
-- **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs **0.5.0 from PyPI**.
+- **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs **0.5.1 from PyPI**.
 - **User services**, all active:
     - `rigctld` (4532);
     - `direwolf` (AGW 8000 / KISS 8001);
@@ -123,8 +130,7 @@ cache can lag a new release.
 18. **"Via Winlink" route** in Messages, and visitors' `MSG` to absent hams over Winlink (after his own test works).
 19. **Preset editor check:** warn when a new preset's frequency and sideband aren't on any channel, and offer to add it (offered).
 20. **Update the HAMLET repo README** (it still says "not yet on the air" and mentions a 145.010 node that doesn't exist; offered).
-22. **Upgrade polish:** an "Upgrade now" button in the panel (attended only, same steps as the command); make
-    `backups/` mode 0700; a real rollback drill on a throwaway venv.
+22. **Upgrade polish:** make `backups/` mode 0700; a real rollback drill on a throwaway venv.
 21. **Website:** publish to the root with an approval step; Rich reviews the draft wording (About, home).
 14. **APRS → JS8 live bridge** (diagram 7, idea). A bridge session opened from Rich's HT: allow-listed calls plus a PIN, one bridge at a time,
     closed by `73` or 10 idle minutes, no status chatter.
