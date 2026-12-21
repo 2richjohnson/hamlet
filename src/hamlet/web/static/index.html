@@ -62,7 +62,8 @@
 @keyframes wfpulse{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){#flow .dot{animation:none}}
 #flow .empty{border:1px dashed var(--line);border-radius:10px;padding:14px;color:var(--muted);font-size:13.5px}
-#flow .strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+#flow .strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:16px}
+@media (max-width:1200px){#flow .strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:980px){#flow .strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){#flow .strip{grid-template-columns:1fr}}
 #flow .tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;color:var(--text);cursor:pointer;text-align:left;font:inherit}
@@ -71,6 +72,28 @@
 #flow .tile .v{font-size:17px;font-weight:700} #flow .tile .s{font-size:12.5px;color:var(--muted)}
 #flow .tile.warn .v{color:var(--amber)} #flow .tile.good .v{color:var(--green)} #flow .tile.bad .v{color:var(--red)}
 #flow .coming{font:10.5px var(--mono);border:1px dashed var(--amber);color:var(--amber);border-radius:4px;padding:0 5px;margin-left:6px}
+/* software updates (updates.py): the Software tile opens this panel; nothing installs by itself */
+#hupd{display:none;cursor:pointer;background:none;font:12px var(--mono);border:1px solid var(--amber);color:var(--amber);border-radius:999px;padding:2px 9px}
+#flow .tile.upd{border-color:#7a5a1f} #flow .tile.upd .v{color:var(--amber)}
+#updpanel .panel{background:var(--panel);border:1px solid #7a5a1f;border-radius:14px;padding:16px 18px;margin-top:14px}
+#updpanel .panel.okp{border-color:#2c5a3a}
+#updpanel .ph{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:4px}
+#updpanel .ph h3{margin:0;font-size:18px}
+#updpanel .vers{font:700 15px var(--mono)} #updpanel .vers .to{color:var(--amber)}
+#updpanel .cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-top:10px}
+@media (max-width:900px){#updpanel .cols{grid-template-columns:1fr}}
+#updpanel .cols>*{min-width:0}
+#updpanel .box{background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+#updpanel .box h4{margin:0 0 8px;font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#updpanel .todo{background:#1d3b27;border:1px solid #2c5a3a;border-radius:8px;padding:8px 10px;margin-bottom:10px}
+#updpanel .todo .tl{color:var(--green);font-weight:700}
+#updpanel .notes{font-size:13.5px;max-height:340px;overflow:auto} #updpanel .notes h5{margin:10px 0 2px;font-size:13.5px}
+#updpanel .notes ul{margin:2px 0 6px 18px;padding:0} #updpanel .notes li{margin:2px 0} #updpanel .notes p{margin:4px 0}
+#updpanel .notes pre{background:#08111a;border-radius:6px;padding:6px 8px;overflow-x:auto;margin:4px 0}
+#updpanel .cmd{display:flex;gap:8px;align-items:center;background:#08111a;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:14px var(--mono);margin:8px 0}
+#updpanel .cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;color:#e8d44d}
+#updpanel ol{margin:6px 0 0 20px;padding:0;font-size:13.5px} #updpanel ol li{margin:3px 0}
+#updpanel .setrow{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 #flow .prefs{margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
 #op .opgrid{display:grid;grid-template-columns:230px 1fr;gap:12px}
 @media (max-width:760px){#op .opgrid{grid-template-columns:1fr} #opheardcard{order:2}}
@@ -216,6 +239,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <div class="brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x='7.2' y='26' width='3.2' height='11' rx='1.6' fill='#e6edf3'/><rect x='5' y='35' width='15' height='23' rx='2.6' fill='#e6edf3'/><rect x='7.6' y='38' width='9.8' height='6' rx='1' fill='#132a3d'/><rect x='46.2' y='26' width='3.2' height='11' rx='1.6' fill='#e6edf3'/><rect x='44' y='35' width='15' height='23' rx='2.6' fill='#e6edf3'/><rect x='46.6' y='38' width='9.8' height='6' rx='1' fill='#132a3d'/><rect x='25.7' y='11' width='3.2' height='14' rx='1.6' fill='#f2a93b'/><rect x='23.5' y='23' width='17' height='35' rx='2.6' fill='#f2a93b'/><rect x='26.1' y='26' width='11.8' height='8' rx='1' fill='#132a3d'/><path d='M32.74 8.96 A6 6 0 0 0 29.35 5.86' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/><path d='M25.25 5.86 A6 6 0 0 0 21.86 8.96' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/><path d='M36.82 7.06 A10.5 10.5 0 0 0 30.89 1.63' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/><path d='M23.71 1.63 A10.5 10.5 0 0 0 17.78 7.06' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/></svg><span>HAM<b>LET</b></span></div>
   <div class="call" id="hcall">…</div>
   <div class="muted small" id="hgrid"></div>
+  <button id="hupd" title="A newer HAMLET is out" onclick="updOpen()"></button>
   <div class="spacer"></div>
   <span class="pill" id="pkiss">KISS</span>
   <span class="pill" id="pagw">AGW</span>
@@ -239,7 +263,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 </nav>
 <main>
 
-<section id="flow"><div id="flowbody"></div>
+<section id="flow"><div id="flowbody"></div><div id="updpanel"></div>
   <div class="prefs"><label>Open HAMLET on <select id="flowstart"></select></label><span id="flowsaved"></span></div>
 </section>
 
@@ -563,6 +587,8 @@ async function refresh() {
   if (typeof wlRender === "function") wlRender();
   $("#hcall").textContent = S.station.call;
   $("#hgrid").textContent = S.station.grid + "  ·  v" + S.version;
+  const up = S.update; $("#hupd").style.display = up && up.show ? "inline-block" : "none";
+  if (up && up.show) $("#hupd").textContent = `● ${up.latest} available`;
   document.title = S.station.call + " · HAMLET";
   pill("#pkiss", S.status.kiss); pill("#pagw", S.status.agw); ctlPill(S.status.control, S.status.lapse_in);
   if (S.channels.some(c => c.kind === "js8")) { $("#pjs8").style.display = ""; pill("#pjs8", S.status.js8); }
@@ -1273,8 +1299,9 @@ function wfStrip() {
     [att ? "good" : "", "Control", att ? "Attended" : "Unattended", att ? "you're at the console: you're the control operator" : "automatic-control rules apply (Part 97)", "attend"],
     [unread.length ? "warn" : "", "Messages", unread.length ? `${unread.length} unread` : "No new mail", unread.length ? `latest from ${esc(unread[0].frm)}${unread[0].via ? " via " + esc(unread[0].via) : ""}` : "visitors leave mail with MSG", "msg"],
     wlTile(),
+    updTile(),
     [probs.length ? "bad" : "good", "Station health", probs.length ? `${probs.length} problem${probs.length === 1 ? "" : "s"}` : "All good", probs.length ? esc(probs.join(" · ")) + " down" : "radio, modems and Direwolf all connected", "dash"]];
-  return `<div class="strip">${t.map(x => `<button class="tile ${x[0]}" ${x[4] === "attend" ? `onclick="$('#pctl').click()"` : x[4] ? `onclick="wfTab('${x[4]}')"` : "disabled"}><span class="k">${x[1]}</span><span class="v">${x[2]}</span><span class="s">${x[3]}</span></button>`).join("")}</div>`;
+  return `<div class="strip">${t.map(x => `<button class="tile ${x[0]}" ${x[4] === "attend" ? `onclick="$('#pctl').click()"` : x[4] === "upd" ? `onclick="updOpen()"` : x[4] ? `onclick="wfTab('${x[4]}')"` : "disabled"}><span class="k">${x[1]}</span><span class="v">${x[2]}</span><span class="s">${x[3]}</span></button>`).join("")}</div>`;
 }
 function wfRender() {
   if (!S || !$("#flow").classList.contains("on")) return;
@@ -1306,6 +1333,91 @@ $("#flowstart").onchange = async () => {
         $("#flowsaved").textContent = "saved: every browser opens here"; setTimeout(() => $("#flowsaved").textContent = "", 3000); }
   catch (e) { toast(e.message); }
 };
+
+// --- Software updates (updates.py): a daily look at PyPI; the sysop upgrades with `hamlet upgrade`
+const UPD = {open: false, full: null};
+function updTile() {
+  const u = S.update;
+  if (!u) return ["", "Software", "v" + esc(S.version), "", ""];
+  if (u.show) return ["upd", "Software", `${esc(u.latest)} available`, `you have ${esc(u.current)} · what's new and how to upgrade`, "upd"];
+  if (!u.enabled) return ["", "Software", "v" + esc(u.current), "update check is off", "upd"];
+  if (u.available) return ["", "Software", "v" + esc(u.current), `${esc(u.latest)} is out (hidden until a newer one)`, "upd"];
+  if (u.ok === false) return ["", "Software", "Couldn't check", `${esc(u.error || "no internet")} · you have ${esc(u.current)} · tries again hourly`, "upd"];
+  if (!u.latest) return ["", "Software", "v" + esc(u.current), "checks for a newer version once a day", "upd"];
+  return ["good", "Software", "Up to date", `v${esc(u.current)} · checked ${hhmm(u.checked_at)}`, "upd"];
+}
+function updMd(md) {  // the release notes: headings, bullets, code blocks, **bold**, `code`, links
+  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, '<span class="mono">$1</span>')
+    .replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  let h = "", list = false, code = false;
+  for (const ln of String(md || "").split(/\r?\n/)) {
+    if (/^```/.test(ln)) { if (list) { h += "</ul>"; list = false; } h += code ? "</pre>" : "<pre class=\"mono\">"; code = !code; continue; }
+    if (code) { h += esc(ln) + "\n"; continue; }
+    const m = ln.match(/^\s*[-*]\s+(.*)/);
+    if (m) { if (!list) { h += "<ul>"; list = true; } h += `<li>${inl(m[1])}</li>`; continue; }
+    if (list && /^\s{2,}\S/.test(ln)) { h += " " + inl(ln.trim()); continue; }
+    if (list) { h += "</ul>"; list = false; }
+    const hd = ln.match(/^#+\s+(.*)/);
+    if (hd) h += `<h5>${inl(hd[1])}</h5>`; else if (ln.trim()) h += `<p>${inl(ln)}</p>`;
+  }
+  return h + (list ? "</ul>" : "") + (code ? "</pre>" : "");
+}
+async function updOpen() {
+  if (!$("#flow").classList.contains("on")) wfTab("flow");
+  UPD.open = true;
+  try { UPD.full = await api("/api/update"); } catch (e) { toast(e.message); return; }
+  updRender(); $("#updpanel").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function updRender() {
+  const u = UPD.full; if (!UPD.open || !u) { $("#updpanel").innerHTML = ""; return; }
+  const m = u.method || {}, close = `<button class="btn" onclick="UPD.open=false;updRender()">Close</button>`;
+  const settings = `<div class="setrow"><label><input type="checkbox" id="updon" ${u.enabled ? "checked" : ""}> Check for new versions once a day</label>`
+    + (u.available && u.show ? `<button class="btn" onclick="updSet({update_skip:'${esc(u.latest)}'})">Hide until the next version</button>` : "")
+    + (u.available && !u.show && u.skip ? `<button class="btn" onclick="updSet({update_skip:''})">Show ${esc(u.latest)} again</button>` : "")
+    + `<button class="btn" onclick="updCheck()">Check now</button>${close}`
+    + `<span>The check asks PyPI and GitHub for the newest version number and its notes, and sends nothing about your station. HAMLET never installs anything by itself.</span></div>`;
+  if (!u.available) {
+    const why = u.ok === false ? `HAMLET couldn't reach PyPI to check (${esc(u.error || "no internet")}). The station runs fine without it; it tries again in an hour.`
+      : u.latest ? `You have the newest release${u.checked_at ? ", checked " + hhmm(u.checked_at) : ""}.` : "Not checked yet.";
+    $("#updpanel").innerHTML = `<div class="panel okp"><div class="ph"><h3>Software</h3><span class="vers">v${esc(u.current)}</span></div><div class="muted">${why}</div>`
+      + (u.latest ? `<div class="row" style="margin-top:10px"><a class="btn go" href="${esc(u.url)}" target="_blank" rel="noopener">Release notes</a></div>` : "") + settings + "</div>";
+  } else {
+    let how;
+    if (m.kind === "windows") how = `<div class="box"><h4>How to upgrade this PC</h4><div>This copy was installed with <b>the Windows installer</b>. Run the new one over it:</div>`
+      + `<div class="row" style="margin:10px 0"><a class="btn pri" href="${esc(u.windows || u.url)}" target="_blank" rel="noopener">Download HAMLET ${esc(u.latest)} for Windows</a></div>`
+      + `<ol><li>The installer closes HAMLET, replaces the program and starts it again.</li><li>Your settings and messages live in your user folder, not the program folder, so they stay.</li>`
+      + `<li>Not code-signed yet: if SmartScreen warns, choose <i>More info → Run anyway</i>.</li></ol><div class="small muted" style="margin-top:6px">Going back: run the older installer from the releases page.</div></div>`;
+    else if (m.kind === "dev") how = `<div class="box"><h4>How to upgrade</h4><div>This HAMLET runs from <b>a source checkout</b>: update it with <span class="mono">git pull</span>, then restart.</div></div>`;
+    else how = `<div class="box"><h4>How to upgrade this ${m.service ? "station" : "computer"}</h4><div>Installed with <b>${esc(m.label)}</b>${m.service ? `, running as the <b>${esc(m.service)}</b> user service` : ""}. In a terminal on this machine, run:</div>`
+      + `<div class="cmd"><code>${esc(m.command)}</code><button class="btn" onclick="updCopy()">copy</button></div>`
+      + `<div class="small muted">It does this, in order, and asks before changing anything:</div><ol>`
+      + `<li>Backs up <span class="mono">hamlet.toml</span> and the message store.</li>`
+      + (m.service ? `<li>Waits until nothing is transmitting and no one is connected.</li>` : "")
+      + `<li>Installs ${esc(u.latest)} from PyPI.</li>`
+      + (m.service ? `<li>Restarts HAMLET and checks the console answers as ${esc(u.latest)}.</li><li><b>If it doesn't come back, puts ${esc(u.current)} back</b> and restarts that.</li>` : `<li>Then you stop HAMLET and start it again.</li>`)
+      + `</ol><div class="small muted" style="margin-top:6px">Going back by hand: <span class="mono">${esc(m.command)} --to ${esc(u.current)}</span></div></div>`;
+    $("#updpanel").innerHTML = `<div class="panel"><div class="ph"><h3>HAMLET ${esc(u.latest)} is available</h3><span class="vers">${esc(u.current)} → <span class="to">${esc(u.latest)}</span></span>`
+      + `<span class="small muted">${u.released ? "released " + esc(u.released) : ""}</span></div>`
+      + `<div class="cols"><div class="box"><h4>What's new</h4>${u.todo ? `<div class="todo"><span class="tl">What you need to do:</span> ${updMd(u.todo).replace(/^<p>|<\/p>$/g, "")}</div>` : ""}`
+      + `<div class="notes">${updMd((u.notes || "").replace(/^#+\s*What you need to do[\s\S]*?(?=^#+\s|$(?![\s\S]))/mi, "")) || '<span class="muted">No notes.</span>'}</div>`
+      + `<a href="${esc(u.url)}" target="_blank" rel="noopener">Full release notes on GitHub</a></div>${how}</div>${settings}</div>`;
+  }
+  const cb = $("#updon"); if (cb) cb.onchange = () => updSet({update_check: cb.checked});
+}
+async function updSet(f) {
+  try { await api("/api/console", {method: "PUT", json: f}); UPD.full = await api("/api/update"); await refresh(); updRender(); }
+  catch (e) { toast(e.message); }
+}
+async function updCheck() {
+  toast("Checking PyPI …");
+  try { UPD.full = await api("/api/update/check", {method: "POST"}); await refresh(); updRender();
+        toast(UPD.full.available ? `${UPD.full.latest} is available` : UPD.full.ok === false ? "Couldn't check: " + (UPD.full.error || "no internet") : "Up to date"); }
+  catch (e) { toast(e.message); }
+}
+function updCopy() {
+  const t = (UPD.full && UPD.full.method && UPD.full.method.command) || "hamlet upgrade";
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Copied: " + t), () => toast(t));
+}
 
 // --- Winlink last hop (winlink.py): unread messages for the sysop go to CALL@winlink.org through Pat
 function wlTile() {

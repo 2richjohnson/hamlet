@@ -5,6 +5,7 @@
     hamlet --sim                      shortcut: run in simulator mode (no radio needed)
     hamlet direwolf-conf              print a direwolf.conf matching hamlet.toml
     hamlet setup [--dry-run]          Linux: config + background services, then finish in the browser
+    hamlet upgrade [--to X] [--check] newest HAMLET from PyPI: back up, install, restart, roll back if it fails
 """
 from __future__ import annotations
 
@@ -150,6 +151,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--programs", type=Path, default=None, help="folder with direwolf/rigctld (Windows installer)")
     p = sub.add_parser("direwolf-conf", help="print a direwolf.conf for this station")
     p.add_argument("--data", type=Path, default=None)
+    p = sub.add_parser("upgrade", help="install the newest HAMLET (backs up, restarts, rolls back if it fails)")
+    p.add_argument("--data", type=Path, default=None)
+    p.add_argument("--to", metavar="VERSION", help="install this version instead (also for going back)")
+    p.add_argument("--check", action="store_true", help="only say whether a newer version is out")
+    p.add_argument("-y", "--yes", action="store_true", help="don't ask before upgrading")
+    p.add_argument("--now", action="store_true", help="don't wait for the radio to be idle")
     if argv is None and len(sys.argv) == 1 and getattr(sys, "frozen", False):
         argv = ["run", "--open"]  # double-clicked HAMLET.exe: start the station and open the console
     a = ap.parse_args(argv)
@@ -166,6 +173,9 @@ def main(argv: list[str] | None = None) -> None:
         else:
             from .setupcmd import Setup
             Setup(data, dry_run=a.dry_run).run()
+    elif a.cmd == "upgrade":
+        from .updates import cmd_upgrade
+        sys.exit(cmd_upgrade(data, a.to, a.yes, a.check, a.now))
     elif a.cmd == "direwolf-conf":
         from .config import load_config
         from .direwolf import direwolf_conf

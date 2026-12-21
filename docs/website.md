@@ -33,6 +33,14 @@ life (ID, TTL, one keeper). [**Open the workflows →**](mockup/workflows/index.
 A status strip below shows control, messages, phone alerts and station health. Every box links to the tab that does the
 work. Switch between "a brand-new station" and "on the air" at the top. [**Open the console mockup →**](mockup/console-workflow/index.html){ target=_blank }
 
+### Software updates in the console
+
+The Workflow tab's **Software** tile and a header badge say when a newer HAMLET is out (one PyPI check a day, never
+an automatic install). The panel shows what's new and the right way to upgrade this install: `hamlet upgrade` on
+Linux and the Pi (backup → wait for a quiet radio → install → restart → check → roll back if it fails), the new
+installer on Windows. Switch between a Pi, Windows, up to date and no internet at the top.
+[**Open the updates mockup →**](mockup/console-upgrade/index.html){ target=_blank }
+
 <iframe src="../mockup/simple/index.html" title="HAMLET website mockup 2" style="width:100%;height:860px;border:1px solid var(--md-default-fg-color--lightest);border-radius:12px"></iframe>
 
 ## Logo options

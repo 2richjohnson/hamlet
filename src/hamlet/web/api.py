@@ -32,7 +32,9 @@ class WinlinkReq(BaseModel):
 
 
 class ConsoleReq(BaseModel):
-    start_tab: str
+    start_tab: str | None = None
+    update_check: bool | None = None
+    update_skip: str | None = None
 
 
 class CloseReq(BaseModel):
@@ -136,6 +138,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                 h.rig.start()
             if h.winlink is not None:
                 h.winlink.start()
+            if h.updates is not None:
+                h.updates.start()
             if dw is not None:
                 from ..sim.scenery import run_scenery
                 scen = asyncio.create_task(run_scenery(dw, h.cfg, js8=js8))
@@ -148,6 +152,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             await h.rig.stop()
         if h.winlink is not None:
             await h.winlink.stop()
+        if h.updates is not None:
+            await h.updates.stop()
         await app.state.taps.stop()
         if start_station:
             await h.station.stop()
@@ -206,6 +212,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "listen_only": c.listen_only,
             "console": {"start_tab": c.console.get("start_tab", "flow")},
             "winlink": h.winlink.status() if h.winlink is not None else None,
+            "update": h.updates.status() if h.updates is not None else None,
             "channels": [{"key": x.key, "name": x.name, "kind": x.kind, "port": x.port, "call": x.call,
                           "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
                           "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key),
@@ -488,16 +495,36 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     @app.put("/api/console", dependencies=A)
     def console_settings(req: ConsoleReq):
         """Console preferences kept in hamlet.toml [console], so every browser and phone gets them."""
-        if req.start_tab not in START_TABS:
-            raise HTTPException(400, f"unknown tab {req.start_tab}")
+        f = {}
+        if req.start_tab is not None:
+            if req.start_tab not in START_TABS:
+                raise HTTPException(400, f"unknown tab {req.start_tab}")
+            f["start_tab"] = req.start_tab
+        if req.update_check is not None:
+            f["update_check"] = req.update_check
+        if req.update_skip is not None:
+            if req.update_skip and not __import__("re").match(r"^\d+(\.\d+)*\w*$", req.update_skip):
+                raise HTTPException(400, "bad version")
+            f["update_skip"] = req.update_skip
+        if not f:
+            raise HTTPException(400, "nothing to change")
         if h.cfg.path is not None:
             from ..config_edit import set_table_fields
-            new = set_table_fields(h.cfg.path.read_text(), "console", {"start_tab": req.start_tab})
+            new = set_table_fields(h.cfg.path.read_text(encoding="utf-8"), "console", f)
             tmp = h.cfg.path.with_suffix(".tmp")
-            tmp.write_text(new)
+            tmp.write_text(new, encoding="utf-8")
             tmp.replace(h.cfg.path)
-        h.cfg.console["start_tab"] = req.start_tab
-        return {"ok": True, "start_tab": req.start_tab}
+        h.cfg.console.update(f)
+        return {"ok": True, **{k: h.cfg.console.get(k) for k in f}}
+
+    @app.get("/api/update", dependencies=A)
+    def update_status():
+        """Newest HAMLET version, its notes, and how to upgrade this install (hamlet upgrade)."""
+        return h.updates.status(full=True)
+
+    @app.post("/api/update/check", dependencies=A)
+    async def update_check():
+        return await h.updates.check()
 
     @app.get("/api/radios", dependencies=A)
     def radios_get():

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W4ERJ · HAMLET · Updates (mockup)</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff; --js8:#e8d44d; --vara:#6cb6ff; --fld:#9be89b;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+.mock{background:#f2a93b;color:#111;font:12px var(--mono);text-align:center;padding:5px 10px}
+.mock b{font-weight:800} .mock button{font:inherit;margin-left:6px;border:1px solid #111;background:none;border-radius:5px;padding:1px 8px;cursor:pointer}
+.mock button.on{background:#111;color:#f2a93b}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(90deg,#0f2233,#132a3d);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.06em} .brand b{color:var(--amber)}
+.call{font-family:var(--mono);font-weight:700;font-size:18px}
+.muted{color:var(--muted)} .small{font-size:12.5px} .spacer{flex:1} .mono{font-family:var(--mono)}
+.pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);font-family:var(--mono)}
+.pill.up{border-color:var(--green);color:var(--green)} .pill.down{border-color:var(--red);color:var(--red)} .pill.att{border-color:var(--amber);color:var(--amber)}
+nav{display:flex;gap:2px;padding:0 10px;background:#0f1c28;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:52px;z-index:4}
+nav button{background:none;border:0;color:var(--muted);padding:11px 14px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--text);border-bottom-color:var(--amber)}
+nav .new{font-size:10px;background:var(--amber);color:#111;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:800;vertical-align:1px}
+main{padding:18px 16px 40px;max-width:1300px;margin:0 auto}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 13px;font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:38px}
+.btn:hover{border-color:#2d5a80}
+.btn.pri{background:#1f4f7a;border-color:#2d6da3}
+.btn.go::after{content:"→";color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* the three steps */
+.intro{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 14px}
+.intro h2{margin:0;font-size:22px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;position:relative}
+@media (max-width:980px){.steps{grid-template-columns:1fr;gap:14px}}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;position:relative;margin-right:28px;display:flex;flex-direction:column;min-height:420px}
+.step:last-child{margin-right:0}
+@media (max-width:980px){.step{margin-right:0;min-height:0}}
+.step::after{content:"";position:absolute;right:-24px;top:42px;border:10px solid transparent;border-left:14px solid var(--line)}
+.step:last-child::after{display:none}
+@media (max-width:980px){.step::after{display:none}}
+.step.ok{border-color:#2c5a3a} .step.todo{border-color:#7a5a1f} .step.locked{opacity:.55}
+.shead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.num{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 18px var(--mono);border:2px solid var(--line);flex:none}
+.ok .num{border-color:var(--green);color:var(--green)} .todo .num{border-color:var(--amber);color:var(--amber)} .locked .num{color:var(--muted)}
+.shead h3{margin:0;font-size:17px} .shead .st{font:12px var(--mono);margin-top:2px}
+.ok .st{color:var(--green)} .todo .st{color:var(--amber)} .locked .st{color:var(--muted)}
+.item{display:grid;grid-template-columns:18px 1fr;gap:4px 8px;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.item .i{font:700 13px var(--mono);padding-top:1px}
+.item .i.g{color:var(--green)} .item .i.a{color:var(--amber)} .item .i.r{color:var(--red)} .item .i.m{color:var(--muted)}
+.item b{font-weight:650} .item .d{grid-column:2;font-size:12.5px;color:var(--muted)}
+.sfoot{margin-top:auto;padding-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+
+/* the status strip */
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+@media (max-width:980px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.strip{grid-template-columns:1fr}}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--text)}
+.tile:hover{border-color:#2d5a80}
+.tile .k{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tile .v{font-size:17px;font-weight:700} .tile .s{font-size:12.5px;color:var(--muted)}
+.tile.warn .v{color:var(--amber)} .tile.good .v{color:var(--green)}
+.coming{font:10.5px var(--mono);border:1px dashed var(--amber);color:var(--amber);border-radius:4px;padding:0 5px;margin-left:6px}
+.toast{position:fixed;right:16px;bottom:16px;background:#1f4f7a;border:1px solid #2d6da3;border-radius:10px;padding:10px 14px;display:none;max-width:420px}
+
+.brand{display:flex;align-items:center;gap:8px} .brand .mark{width:34px;height:34px}
+.strip{grid-template-columns:repeat(5,minmax(0,1fr))}
+.verpill{cursor:pointer;background:none;color:var(--muted);font:12px var(--mono);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.verpill.new{border-color:var(--amber);color:var(--amber)}
+.verpill.new::before{content:"● ";}
+.tile.upd{border-color:#7a5a1f} .tile.upd .v{color:var(--amber)}
+.ghost{opacity:.45;pointer-events:none}
+/* update panel */
+.panel{background:var(--panel);border:1px solid #7a5a1f;border-radius:14px;padding:18px;margin-top:16px}
+.panel.ok{border-color:#2c5a3a}
+.ph{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.ph h3{margin:0;font-size:19px}
+.vers{font:700 16px var(--mono)} .vers .from{color:var(--muted)} .vers .to{color:var(--amber)}
+.cols>*{min-width:0} .cmd code{min-width:0}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;margin-top:12px}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.box{background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h4{margin:0 0 8px;font-size:13px;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.todo{background:#1d3b27;border:1px solid #2c5a3a;border-radius:8px;padding:8px 10px;margin-bottom:10px}
+.todo b{color:var(--green)}
+.notes ul{margin:4px 0 8px 18px;padding:0} .notes li{margin:3px 0}
+.cmd{display:flex;gap:8px;align-items:center;background:#08111a;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:14px var(--mono);margin:8px 0}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap;color:#e8d44d}
+.cmd button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;font:12px var(--mono);padding:3px 8px;cursor:pointer}
+ol.does{margin:6px 0 0 20px;padding:0;font-size:13.5px} ol.does li{margin:4px 0}
+.term{background:#05090d;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:12.5px/1.55 var(--mono);color:#c9d6e2;white-space:pre-wrap;margin-top:12px;min-height:60px}
+.term .p{color:var(--green)} .term .y{color:#e8d44d} .term .m{color:var(--muted)} .term .ok{color:var(--green)} .term .w{color:var(--amber)}
+.setrow{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px}
+.setrow label{display:flex;gap:6px;align-items:center}
+.later{font:10.5px var(--mono);border:1px dashed var(--amber);color:var(--amber);border-radius:4px;padding:0 5px;margin-left:6px}
+.why{font-size:12.5px;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="mock"><b>MOCKUP</b> · updates in the HAMLET console · sample data · show:
+  <button data-s="pi" class="on">Pi, update available</button><button data-s="win">Windows, update available</button><button data-s="ok">up to date</button><button data-s="off">no internet</button></div>
+<header>
+  <div class="brand"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect x='7.2' y='26' width='3.2' height='11' rx='1.6' fill='#e6edf3'/><rect x='5' y='35' width='15' height='23' rx='2.6' fill='#e6edf3'/><rect x='7.6' y='38' width='9.8' height='6' rx='1' fill='#132a3d'/><rect x='46.2' y='26' width='3.2' height='11' rx='1.6' fill='#e6edf3'/><rect x='44' y='35' width='15' height='23' rx='2.6' fill='#e6edf3'/><rect x='46.6' y='38' width='9.8' height='6' rx='1' fill='#132a3d'/><rect x='25.7' y='11' width='3.2' height='14' rx='1.6' fill='#f2a93b'/><rect x='23.5' y='23' width='17' height='35' rx='2.6' fill='#f2a93b'/><rect x='26.1' y='26' width='11.8' height='8' rx='1' fill='#132a3d'/><path d='M32.74 8.96 A6 6 0 0 0 29.35 5.86' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/><path d='M25.25 5.86 A6 6 0 0 0 21.86 8.96' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/><path d='M36.82 7.06 A10.5 10.5 0 0 0 30.89 1.63' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/><path d='M23.71 1.63 A10.5 10.5 0 0 0 17.78 7.06' fill='none' stroke='#f2a93b' stroke-width='2.4' stroke-linecap='round'/></svg><span>HAM<b>LET</b></span></div>
+  <div class="call">W4ERJ</div><div class="muted small">EM93</div>
+  <button class="verpill" id="ver" title="Software version">v0.4.0</button>
+  <div class="spacer"></div>
+  <span class="pill up">KISS</span><span class="pill up">AGW</span><span class="pill up">JS8</span>
+  <span class="pill att">ATTENDED</span>
+</header>
+<nav>
+  <button class="on">Workflow</button>
+  <button>Dashboard</button><button>Heard map</button><button>Monitor</button><button>Messages</button><button>Mail</button>
+  <button>Chat</button><button>Operate</button><button>Terminal</button><button>Site editor</button><button>Radios</button>
+</nav>
+<main>
+  <div class="intro"><h2>On the air</h2><span class="muted">The three step cards are unchanged; they're dimmed here so the new parts stand out.</span></div>
+  <div class="steps ghost">
+    <section class="step ok" style="min-height:120px"><div class="shead"><div class="num">1</div><div><h3>Set up your radios</h3><div class="st">done · 2 radios</div></div></div></section>
+    <section class="step ok" style="min-height:120px"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">on the air: JS8</div></div></div></section>
+    <section class="step ok" style="min-height:120px"><div class="shead"><div class="num">3</div><div><h3>Your direct links</h3><div class="st">2 hamlets · 0 connected now</div></div></div></section>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div id="panel"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+  var NOTES = {todo: "Nothing. Upgrade and restart; your settings and messages stay.",
+    fixes: ["Winlink last hop on Windows: a path to Pat lost its backslashes, and Pat's config was read with the wrong character set. Linux wasn't affected."]};
+  var S = "pi";
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+  function toast(t){ var e=document.getElementById("toast"); e.textContent=t; e.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(function(){e.style.display="none";},3800); }
+  window.upToast = toast;
+  function avail(){ return S === "pi" || S === "win"; }
+  function strip(){
+    var sw = avail() ? ["upd","Software","0.4.1 available","you have 0.4.0 · what's new","open"]
+      : S === "ok" ? ["good","Software","Up to date","0.4.1 · checked 06:12Z today","open"]
+      : ["","Software","Couldn't check","no internet · you have 0.4.1 · next try in an hour","open"];
+    var t = [["good","Control","Attended","you're at the console"],["warn","Messages","2 unread","latest: K4ABC via JS8, 1902Z"],
+             ["warn","Winlink last hop","Needs setup","Pat needs your password"],["good","Station health","All good","6 programs running"]];
+    return t.map(function(x){ return `<a class="tile ${x[0]} ghost"><span class="k">${x[1]}</span><span class="v">${x[2]}</span><span class="s">${x[3]}</span></a>`; }).join("")
+      + `<a class="tile ${sw[0]}" href="#" onclick="upOpen();return false"><span class="k">${sw[1]}</span><span class="v">${sw[2]}</span><span class="s">${sw[3]}</span></a>`;
+  }
+  function how(){
+    if (S === "win") return `<div class="box"><h4>How to upgrade this PC</h4>
+      <div>This copy was installed with the <b>Windows installer</b>. Run the new one over it:</div>
+      <div class="row" style="margin:10px 0"><a class="btn pri" href="#" onclick="upToast('Downloads HAMLET-0.4.1-windows-setup.exe from the GitHub release (37 MB)');return false">Download HAMLET 0.4.1 for Windows</a></div>
+      <ol class="does"><li>The installer closes HAMLET, replaces the program and starts it again.</li>
+      <li>Your settings and messages (in your user folder) are kept.</li>
+      <li>Not code-signed yet: if SmartScreen warns, <i>More info → Run anyway</i>.</li></ol>
+      <div class="why">Going back: run the older installer from the release page.</div></div>`;
+    return `<div class="box"><h4>How to upgrade this Pi</h4>
+      <div>Installed with <b>pip in ~/hamlet-venv</b>, running as the <b>hamlet</b> user service. On the Pi, run:</div>
+      <div class="cmd"><code>hamlet upgrade</code><button onclick="upToast('Copied');">copy</button></div>
+      <div class="small muted">It does five things, in order:</div>
+      <ol class="does">
+        <li>Backs up <span class="mono">hamlet.toml</span> and the message store.</li>
+        <li>Waits until nothing is transmitting and no one is connected.</li>
+        <li>Installs 0.4.1 from PyPI.</li>
+        <li>Restarts HAMLET and checks the console answers as 0.4.1.</li>
+        <li><b>If it doesn't come back, puts 0.4.0 back</b> and restarts that.</li></ol>
+      <div class="row" style="margin-top:10px"><button class="btn" onclick="upRun()">Show what it prints</button>
+        <button class="btn" disabled title="planned" style="opacity:.55">Upgrade now</button><span class="later">later</span></div>
+      <div class="why">Going back by hand: <span class="mono">hamlet upgrade --to 0.4.0</span></div>
+      <div id="term"></div></div>`;
+  }
+  function panel(){
+    if (S === "off") return `<section class="panel ok"><div class="ph"><h3>Software</h3><span class="vers">v0.4.1</span></div>
+      <div class="muted">HAMLET couldn't reach PyPI to check for a newer version (no internet). The station runs fine without it; it tries again in an hour.</div>${settings()}</section>`;
+    if (S === "ok") return `<section class="panel ok"><div class="ph"><h3>Software</h3><span class="vers">v0.4.1</span><span class="tag two">up to date</span></div>
+      <div class="muted">You have the latest release. Checked 06:12Z today.</div>
+      <div class="row" style="margin-top:10px"><a class="btn go" href="#" onclick="upToast('Opens the 0.4.1 release page on GitHub');return false">Release notes</a></div>${settings()}</section>`;
+    return `<section class="panel"><div class="ph"><h3>HAMLET 0.4.1 is available</h3><span class="vers"><span class="from">0.4.0</span> → <span class="to">0.4.1</span></span><span class="muted small">released 20 Dec 2026 · fix release</span></div>
+      <div class="cols"><div class="box notes"><h4>What's new</h4>
+        <div class="todo"><b>What you need to do:</b> ${esc(NOTES.todo)}</div>
+        <b>Fixes</b><ul>${NOTES.fixes.map(function(f){return "<li>"+esc(f)+"</li>";}).join("")}</ul>
+        <a href="#" onclick="upToast('Opens the full release notes on GitHub');return false">Full release notes on GitHub</a></div>
+      ${how()}</div>${settings()}</section>`;
+  }
+  function settings(){
+    return `<div class="setrow"><label><input type="checkbox" checked> Check for new versions once a day</label>
+      ${avail() ? '<button class="btn" onclick="upToast(\'Hidden until a version newer than 0.4.1 comes out\')">Hide until the next version</button>' : ""}
+      <span class="small muted">The check asks PyPI and GitHub for the latest version number and notes; it sends nothing about your station. It never installs anything by itself.</span></div>`;
+  }
+  window.upRun = function(){
+    var L = [["p","rich@hamlet:~ $ "],["","hamlet upgrade\n"],
+      ["","HAMLET 0.4.0 is installed. Newest on PyPI: "],["y","0.4.1"],["","\n"],
+      ["m","  What you need to do: nothing.\n  Fix: Winlink last hop on Windows (paths, character set).\n"],
+      ["","Upgrade 0.4.0 → 0.4.1 and restart HAMLET? [y/N] "],["y","y\n"],
+      ["","Backing up hamlet.toml and the message store → ~/.local/share/hamlet/backups/0.4.0-20261221-1412Z/\n"],
+      ["","Waiting for a quiet moment: "],["ok","radio idle, no one connected\n"],
+      ["","Installing hamlet-radio 0.4.1 from PyPI ... "],["ok","done\n"],
+      ["","Restarting the hamlet service ... "],["ok","console answering as 0.4.1 (6 s)\n"],
+      ["ok","Upgraded to 0.4.1."],["","  If anything looks wrong: hamlet upgrade --to 0.4.0\n"]];
+    var t = document.getElementById("term"); t.className = "term"; t.innerHTML = ""; var i = 0;
+    (function next(){ if (i >= L.length) return; var x = L[i++]; var s = document.createElement("span"); if (x[0]) s.className = x[0]; s.textContent = x[1]; t.appendChild(s); setTimeout(next, x[0] === "y" ? 500 : 260); })();
+  };
+  window.upOpen = function(){ document.getElementById("panel").scrollIntoView({behavior:"smooth"}); };
+  function render(){
+    document.getElementById("strip").innerHTML = strip();
+    document.getElementById("panel").innerHTML = panel();
+    var v = document.getElementById("ver");
+    v.textContent = S === "ok" || S === "off" ? "v0.4.1" : "v0.4.0";
+    v.className = "verpill" + (avail() ? " new" : ""); v.title = avail() ? "0.4.1 is available" : "Software version";
+    v.onclick = window.upOpen;
+  }
+  document.querySelectorAll("[data-s]").forEach(function(b){ b.onclick = function(){ S = b.dataset.s;
+    document.querySelectorAll("[data-s]").forEach(function(x){ x.classList.toggle("on", x === b); }); render(); }; });
+  render();
+})();
+</script>
+</body>
+</html>

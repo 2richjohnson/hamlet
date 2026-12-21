@@ -26,6 +26,7 @@ class Hamlet:
     rig: object = None
     supervisor: object = None
     winlink: object = None
+    updates: object = None
 
     @property
     def site_path(self) -> Path:
@@ -95,4 +96,6 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
         wl.update(pat=f"{sys.executable} {fakepat.__file__}", config=str(data_dir / "sim-pat" / "config.json"),
                   mbox=str(data_dir / "sim-pat" / "mailbox"))
     winlink = Winlink(wl, store, cfg.call, cfg.grid, bus=bus)
-    return Hamlet(cfg, data_dir, store, engine, bus, station, heard, rig, winlink=winlink)
+    from .updates import UpdateChecker
+    updates = UpdateChecker(data_dir, cfg.console)
+    return Hamlet(cfg, data_dir, store, engine, bus, station, heard, rig, winlink=winlink, updates=updates)
