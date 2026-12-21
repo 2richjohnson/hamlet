@@ -58,8 +58,8 @@ def test_every_rig_preset_lands_on_the_default_channel_for_its_mode():
     from pathlib import Path
     from hamlet.config import Channel
     from hamlet.rig import PRESETS
-    html = (Path(__file__).parent.parent / "src/hamlet/web/static/index.html").read_text(encoding="utf-8")
-    defaults = dict(re.findall(r'(\w+): "([^"]+)"', re.search(r'\$\("#ad-freq"\)\.value = \{([^}]*)\}', html).group(1)))
+    from hamlet.radiotools import BANDPLAN  # what "Add a radio" ticks by default
+    defaults = {k: ", ".join(f"{f:.3f} {sd}".strip() for _, f, sd, _, on in rows if on) for k, rows in BANDPLAN.items()}
     ex = (Path(__file__).parent.parent / "src/hamlet/examples/hamlet.toml").read_text(encoding="utf-8")
     defaults["js8"] = re.search(r'kind = "js8"[\s\S]*?freq = "([^"]+)"', ex).group(1)  # JS8 comes from the example config
     chans = [Channel(key=k, name=k, kind="packet", port=0, call="N0CALL", freq=f) for k, f in defaults.items()]

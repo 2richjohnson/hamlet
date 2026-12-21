@@ -72,6 +72,10 @@
 #flow .tile .v{font-size:17px;font-weight:700} #flow .tile .s{font-size:12.5px;color:var(--muted)}
 #flow .tile.warn .v{color:var(--amber)} #flow .tile.good .v{color:var(--green)} #flow .tile.bad .v{color:var(--red)}
 #flow .coming{font:10.5px var(--mono);border:1px dashed var(--amber);color:var(--amber);border-radius:4px;padding:0 5px;margin-left:6px}
+/* Tune (radiotools.Tuner): red while transmitting, like WSJT-X */
+.btn.tune{min-width:130px;justify-content:center;font-weight:700;letter-spacing:.04em}
+.btn.tune.on{background:#c62828;border-color:#ff6b6b;color:#fff;box-shadow:0 0 0 3px rgba(229,83,75,.35);animation:tunepulse 1s infinite}
+@keyframes tunepulse{50%{box-shadow:0 0 0 7px rgba(229,83,75,.15)}}
 /* the w4erj.com network map (netmap.py) */
 #flow .tile.mapnew{border-color:#2d6da3} #flow .tile.mapnew .v{color:var(--blue)}
 #mappanel .panel{background:var(--panel);border:1px solid #2d6da3;border-radius:14px;padding:16px 18px;margin-top:14px}
@@ -503,6 +507,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <div class="grid" id="radchans"></div>
   <div class="card" id="radadd" style="margin-top:14px"></div>
   <div class="card" id="radrig" style="margin-top:14px"></div>
+  <div class="card" id="radtune" style="margin-top:14px;display:none"></div>
   <datalist id="dl-serial"></datalist><datalist id="dl-audio"></datalist>
   <div class="small muted" style="margin-top:10px">Apply checks everything, backs up the old files (<span class="mono">.bak</span>), rewrites
     <span class="mono">hamlet.toml</span>, <span class="mono">direwolf.conf</span> and the rigctld service, restarts them and checks Direwolf
@@ -1771,7 +1776,7 @@ function renderRig(r) {
   $("#rigname").textContent = r.name || "Radio";
   if (!r.up) {
     $("#rigfreq").textContent = "—"; $("#rigmode").textContent = ""; $("#rigptt").innerHTML = ""; $("#rigmeters").innerHTML = "";
-    $("#rigwarn").innerHTML = `<div class="alert" style="margin-top:8px">Can't reach the radio through rigctld${r.error ? ": " + esc(r.error) : ""}. Is the FT-991A on and rigctld running?</div>`;
+    $("#rigwarn").innerHTML = `<div class="alert" style="margin-top:8px">Can't reach the radio through rigctld${r.error ? ": " + esc(r.error) : ""}. Is the ${esc(r.name || "radio")} on and rigctld running? (Radios → Radio control → Test CAT)</div>`;
     return;
   }
   if (dialHz == null) $("#rigfreq").textContent = fmtHz(r.freq);
@@ -1819,8 +1824,32 @@ $("#rigsetw").onclick = () => { const w = +$("#rigw").value; if (!w) { toast("En
 let RAD = null;
 const fld = (id, label, val, attrs = "", hint = "") => `<label class="small" style="display:block;margin-top:8px">${label}
   <input ${attrs} id="${id}" value="${esc(val ?? "")}" style="display:block;width:100%;margin-top:3px">${hint ? `<span class="muted">${hint}</span>` : ""}</label>`;
+// Dropdowns of what's plugged in (hostos.py), with "Other…" for anything unusual and the saved value kept
+function devOpts(kind) {
+  if (kind === "audio") return RAD.devices.audio.map(a => [a.device, a.label]);
+  if (kind === "serial") return (RAD.devices.serial_labels || RAD.devices.serial.map(s => ({device: s, label: s}))).map(s => [s.device, s.label]);
+  return pttOptions();
+}
+function devOptHtml(kind, value) {
+  const opts = devOpts(kind), known = opts.some(o => o[0] === (value || ""));
+  const list = (value && !known ? [[value, value.split("/").pop() + " (not plugged in now)"]] : []).concat(opts);
+  return (!value && !opts.some(o => o[0] === "") ? '<option value="">(choose)</option>' : "")
+    + list.map(o => `<option value="${esc(o[0])}"${o[0] === (value || "") ? " selected" : ""}>${esc(o[1])}</option>`).join("")
+    + '<option value="__other">Other… (type it)</option>';
+}
+function devsel(id, label, value, kind, hint = "") {
+  return `<label class="small" style="display:block;margin-top:8px">${label}<select id="${id}" data-dev="${kind}" onchange="devOther(this)" style="display:block;width:100%;margin-top:3px">${devOptHtml(kind, value)}</select>
+    <input id="${id}-o" style="display:none;width:100%;margin-top:4px" placeholder="type the device name">${hint ? `<span class="muted">${hint}</span>` : ""}</label>`;
+}
+function devOther(sel) { const o = $("#" + sel.id + "-o"); if (!o) return; o.style.display = sel.value === "__other" ? "" : "none"; if (sel.value === "__other") o.focus(); }
+async function devRescan() {
+  try { const d = await api("/api/radios"); RAD.devices = d.devices; } catch (e) { toast(e.message); return; }
+  document.querySelectorAll("select[data-dev]").forEach(s => { const cur = s.value === "__other" ? ($("#" + s.id + "-o").value.trim() || "") : s.value; s.innerHTML = devOptHtml(s.dataset.dev, cur); devOther(s); });
+  toast(`Found ${RAD.devices.serial.length} serial port${RAD.devices.serial.length === 1 ? "" : "s"} and ${RAD.devices.audio.length} sound card${RAD.devices.audio.length === 1 ? "" : "s"}`);
+}
 async function loadRadios() {
   try { RAD = await api("/api/radios"); } catch (e) { $("#radmsg").innerHTML = `<div class="alert">${esc(e.message)}</div>`; return; }
+  try { RAD.bandplan = await api("/api/radios/bandplan"); } catch (e) { RAD.bandplan = {}; }
   radRender();
 }
 function radSnapshot() {  // keep what's been typed before re-rendering
@@ -1856,12 +1885,12 @@ function radRender() {
     ${c.kind === "keyboard" ? `<label class="small" style="display:block;margin-top:8px">Mode<select id="r-${c.key}-preset" style="display:block;margin-top:3px">
       ${(RAD.keyboard_modes || []).map(m => `<option value="${m.key}" ${m.key === c.preset ? "selected" : ""}>${esc(m.label)} (${m.bw} Hz)</option>`).join("")}</select></label>
       ${fld(`r-${c.key}-carrier`, "Audio offset (Hz)", c.carrier, 'type="number" min="200" max="2800" step="10"', "Where on the waterfall the mode sits. 1500 is the usual place.")}
-      ${fld(`r-${c.key}-audio`, "Sound card", c.audio, 'list="dl-audio"')}
-      ${fld(`r-${c.key}-ptt`, "Push-to-talk", c.ptt, 'list="dl-serial"', "HAMLET keys the radio for fldigi through rigctld: <span class='mono'>RIG 2 localhost:4532</span>")}` : ""}
+      ${devsel(`r-${c.key}-audio`, "Sound card", c.audio, "audio")}
+      ${devsel(`r-${c.key}-ptt`, "Push-to-talk", c.ptt, "ptt", "HAMLET keys the radio for fldigi through rigctld: <span class='mono'>RIG 2 localhost:4532</span>")}` : ""}
     ${c.kind === "js8" || c.kind === "vara" || c.kind === "keyboard" ? "" : `<label class="small" style="display:block;margin-top:8px">Modem<select id="r-${c.key}-modem" style="display:block;margin-top:3px">
         ${RAD.modems.map(m => `<option value="${m}"${m === c.modem ? " selected" : ""}>${m} baud${m === 300 ? " (HF)" : m === 1200 ? " (VHF/UHF)" : ""}</option>`).join("")}</select></label>
-      ${fld(`r-${c.key}-audio`, "Sound card", c.audio, 'list="dl-audio"', "Pick from what's plugged in: " + (RAD.devices.audio.map(a => esc(a.label)).join(", ") || "none found"))}
-      ${fld(`r-${c.key}-ptt`, "Push-to-talk (Direwolf PTT)", c.ptt, 'list="dl-serial"', "e.g. <span class='mono'>RIG 2 localhost:4532</span> (via rigctld), <span class='mono'>/dev/serial/by-id/…AIOC… DTR -RTS</span>, or <span class='mono'>CM108</span>")}`}
+      ${devsel(`r-${c.key}-audio`, "Sound card", c.audio, "audio", "Pick from what's plugged in: " + (RAD.devices.audio.map(a => esc(a.label)).join(", ") || "none found"))}
+      ${devsel(`r-${c.key}-ptt`, "Push-to-talk (Direwolf PTT)", c.ptt, "ptt", "e.g. <span class='mono'>RIG 2 localhost:4532</span> (via rigctld), <span class='mono'>/dev/serial/by-id/…AIOC… DTR -RTS</span>, or <span class='mono'>CM108</span>")}`}
     ${c.kind === "aprs" ? fld(`r-${c.key}-path`, "APRS path", c.path.join(","), "", "e.g. WIDE2-1") : ""}
   </div>`).join("");
   radAddForm();
@@ -1875,14 +1904,18 @@ function radRender() {
         <label class="small" style="display:block;margin-top:8px">Serves channel<select id="rg-channel" style="display:block;margin-top:3px">
           ${RAD.channels.map(c => `<option value="${c.key}"${c.key === r.channel ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
         ${fld("rg-max", "Maximum power (W)", r.max_watts, 'type="number" min="1"')}</div>
-      <div>${fld("rg-model", "Hamlib model number", r.model || "", 'type="number"', "1035 = Yaesu FT-991/991A")}
+      <div>${fld("rg-model", "Hamlib model number", r.model || "", 'type="number"', "e.g. 1035 Yaesu FT-991/991A, 1042 FTDX-10. Detect fills it in for Yaesu radios.")}
         <label class="small" style="display:block;margin-top:4px">Find your radio <input id="rg-find" placeholder="e.g. ic-7300, ft-891, ts-590" style="display:block;width:100%;margin-top:3px"></label>
         <div id="rg-hits" class="small"></div>
-        ${fld("rg-device", "CAT port", r.device, 'list="dl-serial"', RAD.platform === "win32" ? "The COM port of the radio's CAT (Enhanced) port" : "Use the /dev/serial/by-id name so it survives reboots")}
+        ${devsel("rg-device", "CAT port", r.device, "serial", RAD.platform === "win32" ? "The COM port of the radio's CAT (Enhanced) port" : "Use the /dev/serial/by-id name so it survives reboots")}
         <label class="small" style="display:block;margin-top:8px">Baud<select id="rg-baud" style="display:block;margin-top:3px">
           ${RAD.bauds.map(b => `<option${b === +r.baud ? " selected" : ""}>${b}</option>`).join("")}</select></label>
         ${fld("rg-options", "Extra rigctld options (-C)", r.options, "", "Optional, e.g. <span class='mono'>rts_state=ON</span>")}</div>
     </div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" onclick="rigDetect()">Detect (try every port and speed)</button>
+      <button class="btn" onclick="rigTestCat()">Test CAT</button><button class="btn" onclick="devRescan()">↻ Rescan</button>
+      <span class="small muted">Detect pauses radio control for up to half a minute. Neither transmits.</span></div>
+    <div id="rg-res"></div>
     <h4 style="margin:14px 0 4px">Presets</h4>
     <table><thead><tr><th>Label</th><th>MHz</th><th>Mode</th><th></th></tr></thead><tbody id="rg-presets"></tbody></table>
     <button class="btn" style="margin-top:6px" onclick="RAD.rig.presets.push({label:'',hz:0,mode:'PKTLSB'});radPresets()">+ Add preset</button>`;
@@ -1894,6 +1927,7 @@ function radRender() {
       $("#rg-hits").innerHTML = m.length ? m.map(x => `<a href="#" onclick="$('#rg-model').value=${x.model};$('#rg-hits').innerHTML='';return false">${x.model} · ${esc(x.maker)} ${esc(x.name)}</a>`).join("<br>")
         : '<span class="muted">No match (is Hamlib installed? sudo apt install libhamlib-utils)</span>'; }, 300); };
   }
+  tuneRender();
 }
 function radToggleRemove(key) {
   const i = RAD.removes.indexOf(key); if (i >= 0) RAD.removes.splice(i, 1); else RAD.removes.push(key);
@@ -1916,7 +1950,7 @@ function pttOptions() {
   o.push(["CM108", "CM108 sound-card GPIO"]);
   if (RAD.platform === "win32") {  // Direwolf for Windows has no Hamlib: key HF rigs by RTS on a COM port
     if (RAD.rig && RAD.rig.device) o.push([`${RAD.rig.device} RTS`, "RTS on the radio's CAT port (set the rig's PC-keying menu to RTS)"]);
-  } else o.push(["RIG 2 localhost:4532", "CAT via rigctld (HF rigs like the FT-991A)"]);
+  } else o.push(["RIG 2 localhost:4532", "CAT via rigctld (radios with CAT, e.g. FT-991A, FTDX-10)"]);
   RAD.devices.serial.filter(s => !/AIOC/i.test(s)).forEach(s => o.push([`${s} RTS`, "Serial RTS on " + s.split("/").pop()]));
   o.push(["", "None (receive only)"]);
   return o;
@@ -1940,7 +1974,7 @@ function radAddForm() {
           <option value="2300">2300 Hz (standard)</option><option value="500">500 Hz (narrow: may answer unattended anywhere in the data segments)</option>
           <option value="2750">2750 Hz (wide)</option></select></label></div>
         ${fld("ad-name", "Name", "", 'placeholder="e.g. APRS (UV-K6)"')}
-        ${fld("ad-freq", "Frequency", "144.390")}
+        <div id="ad-bands"></div><input type="hidden" id="ad-freq" value="144.390">
         ${fld("ad-call", "Callsign-SSID for this radio", base + "-10", 'style="text-transform:uppercase"', "APRS stations usually use -10 for a messaging/info station; packet nodes -7")}</div>
       <div><label class="small" style="display:block;margin-top:8px">Sound card it's plugged into<select id="ad-audio" style="display:block;width:100%;margin-top:3px">
           ${RAD.devices.audio.map(a => `<option value="${esc(a.device)}">${esc(a.label)}</option>`).join("")}<option value="">Other (type it below)…</option></select></label>
@@ -1955,7 +1989,7 @@ function radAddForm() {
   kind.onchange = () => {
     const k = kind.value;
     const base = (($("#st-call") && $("#st-call").value.trim()) || RAD.station.call || "N0CALL").toUpperCase();
-    $("#ad-freq").value = {aprs: "144.390", vhf: "145.010", hf: "14.105 LSB, 7.104 LSB, 10.144 LSB", vara: "7.105 USB, 14.105 USB", fldigi: "7.070 USB, 14.070 USB"}[k];
+    adBandsReset(k);
     $("#ad-call").value = base.replace(/-\d+$/, "") + (k === "aprs" ? "-10" : k === "vara" || k === "fldigi" ? "" : "-7");
     $("#ad-bwwrap").style.display = k === "vara" ? "" : "none";
     $("#ad-kbwrap").style.display = k === "fldigi" ? "" : "none";
@@ -1969,9 +2003,125 @@ function radAddForm() {
                path: $("#ad-path").value.split(",").map(s => s.trim()).filter(Boolean), bw: +$("#ad-bw").value,
                preset: $("#ad-preset") ? $("#ad-preset").value : ""};
     if (!a.audio) { toast("Pick the sound card this radio is plugged into"); return; }
+    if (!a.freq) { toast("Tick at least one frequency"); return; }
     RAD.adds.push(a); radAddForm(); toast("Added. Press Apply to save.");
   };
+  adBandsReset(kind.value);
+  ["#ad-bw", "#ad-preset"].forEach(s => { const el = $(s); if (el) el.onchange = () => adRules(); });
 }
+// "Add a radio": the usual frequencies for the mode (radiotools.BANDPLAN), each tagged by the guard
+let AD = {kind: "", rows: []}, adT = null;
+function adSide(k) { return {hf: "LSB", vara: "USB", fldigi: "USB"}[k] || ""; }
+function adBandsReset(k) { AD.kind = k; AD.rows = ((RAD.bandplan || {})[k] || []).map(r => ({...r, mhz: r.mhz.toFixed(3)})); adBands(); }
+function adBands() {
+  const hf = !!adSide(AD.kind);
+  $("#ad-bands").innerHTML = `<div class="small" style="margin-top:8px">Frequencies <span class="muted">(tick the bands; change a number if your area uses another)</span></div>
+    <table class="small" style="width:100%;margin-top:4px"><tbody>${AD.rows.map((r, i) => `<tr${r.on ? "" : ' style="opacity:.55"'}>
+      <td style="width:22px"><input type="checkbox" ${r.on ? "checked" : ""} onchange="AD.rows[${i}].on=this.checked;adBands()"></td>
+      <td>${esc(r.band || "")}</td>
+      <td><input value="${esc(r.mhz)}" class="mono" style="width:88px" onchange="AD.rows[${i}].mhz=this.value.trim();adBands()"></td>
+      <td>${hf ? `<select onchange="AD.rows[${i}].side=this.value;adBands()">${["USB", "LSB"].map(s => `<option${s === r.side ? " selected" : ""}>${s}</option>`).join("")}</select>` : "FM"}</td>
+      <td id="ad-tag-${i}"></td><td class="muted">${esc(r.note || "")}</td></tr>`).join("")}</tbody></table>
+    <button class="btn" style="padding:3px 10px;margin-top:4px" onclick="AD.rows.push({band:'',mhz:'',side:adSide(AD.kind),note:'',on:true});adBands()">+ Another frequency</button>
+    <div class="small muted" style="margin-top:4px"><b>unattended OK</b>: inside a §97.221(b) segment. <b>attended</b>: sends there only while you're at the console (or answers with ≤500 Hz). Hover a tag for the rule.</div>`;
+  $("#ad-freq").value = AD.rows.filter(r => r.on && parseFloat(r.mhz) > 0).map(r => (+r.mhz).toFixed(3) + (r.side ? " " + r.side : "")).join(", ");
+  clearTimeout(adT); adT = setTimeout(adRules, 250);
+}
+async function adRules() {
+  const idx = AD.rows.map((r, i) => [r, i]).filter(([r]) => parseFloat(r.mhz) > 0);
+  if (!idx.length) return;
+  try {
+    const res = await api("/api/radios/rules", {json: {kind: AD.kind, freqs: idx.map(([r]) => (+r.mhz).toFixed(4) + (r.side ? " " + r.side : "")),
+      preset: $("#ad-preset") ? $("#ad-preset").value : "psk31", bw: $("#ad-bw") ? +$("#ad-bw").value : 2300}});
+    res.rules.forEach((x, j) => { const td = $("#ad-tag-" + idx[j][1]); if (td) td.innerHTML = `<span class="chip" title="${esc(x.rule)}" style="${x.auto
+      ? "color:var(--green);border-color:#2c5a3a" : "color:var(--amber);border-color:#7a5a1f"}">${x.auto ? "unattended OK" : "attended"}</span>`; });
+  } catch (e) { /* tags are a hint; the guard still decides */ }
+}
+// Detect / Test CAT (radiotools.detect, /api/radios/testcat)
+let DET = null;
+async function rigDetect() {
+  const res = $("#rg-res");
+  try { await api("/api/radios/detect", {json: {model: +(($("#rg-model") || {}).value) || 0}}); }
+  catch (e) { res.innerHTML = `<div class="alert" style="margin-top:8px">⛔ ${esc(e.message)}</div>`; return; }
+  const poll = async () => {
+    let d; try { d = await api("/api/radios/detect"); } catch (e) { setTimeout(poll, 800); return; }
+    if (d.running) { res.innerHTML = `<div class="small" style="margin-top:8px">Asking the radio who it is: <b class="mono">${esc((d.label || "").split("/").pop())} · ${d.baud || ""} baud</b> (${d.i || 0} of ${d.n || "?"})</div>`; setTimeout(poll, 400); return; }
+    const r = d.result || {};
+    if (r.found) {
+      DET = r;
+      res.innerHTML = `<div class="alert" style="margin-top:8px;background:#0f2a1a;border-color:var(--green);color:var(--text)">✅ <b>Found ${esc(r.name || "the radio")}</b> on <span class="mono">${esc(r.label.split("/").pop())}</span> at <b>${r.baud}</b> baud (${esc(r.how)}).${r.model ? ` Hamlib model ${r.model}.` : ""}
+        ${r.baud !== 38400 ? `<div class="small" style="margin-top:4px">Tip: set the radio's CAT RATE menu to 38400 for snappier tuning, then Detect again.</div>` : ""}
+        <div class="row" style="margin-top:8px"><button class="btn pri" onclick="rigUseDetect()">Use these settings</button></div></div>`;
+    } else res.innerHTML = `<div class="alert" style="margin-top:8px">⛔ ${r.error ? esc(r.error) : `No radio answered (${r.tried || 0} port and speed combinations tried).`}
+        <div class="small" style="margin-top:4px">Check, in this order: the radio is on · the USB cable · the radio's <b>CAT RTS</b> menu is OFF · for Icom and other makes, pick the model first so Detect can ask Hamlib.</div>
+        ${(r.skipped || []).length ? `<div class="small muted" style="margin-top:4px">Left alone: ${r.skipped.map(s => esc(s.device.split("/").pop()) + " (" + esc(s.why) + ")").join(", ")}</div>` : ""}</div>`;
+  };
+  poll();
+}
+function rigUseDetect() {
+  const r = DET; if (!r) return;
+  const sel = $("#rg-device");
+  if (![...sel.options].some(o => o.value === r.device)) sel.insertAdjacentHTML("afterbegin", `<option value="${esc(r.device)}">${esc(r.label)}</option>`);
+  sel.value = r.device; devOther(sel); $("#rg-baud").value = String(r.baud);
+  if (r.model) $("#rg-model").value = r.model;
+  if (r.name && $("#rg-name") && !$("#rg-name").value.trim()) $("#rg-name").value = r.name;
+  $("#rg-res").innerHTML = `<div class="small" style="margin-top:8px;color:var(--green)">Filled in. Press <b>Apply</b> to save; radio control restarts with them.</div>`;
+}
+async function rigTestCat() {
+  const res = $("#rg-res"); res.innerHTML = `<div class="small" style="margin-top:8px">Talking to the radio through rigctld …</div>`;
+  try {
+    const r = await api("/api/radios/testcat", {method: "POST"});
+    res.innerHTML = r.ok ? `<div class="alert" style="margin-top:8px;background:#0f2a1a;border-color:var(--green);color:var(--text)">✅ <b>${esc(r.name)} answers</b> in ${r.ms} ms: <span class="mono">${fmtHz(r.freq)} ${esc(r.mode || "")}</span>${r.power_set_w ? `, power set to ${r.power_set_w} W` : ""}.
+        <span class="small muted">Read only, nothing changed. This tests the saved settings (press Apply first after changing them).</span></div>`
+      : `<div class="alert" style="margin-top:8px">⛔ No answer from the radio (${esc(r.error)}). Saved settings: model ${r.model || "?"}, ${esc((r.device || "?").split("/").pop())}, ${r.baud || "?"} baud.
+        <div class="small" style="margin-top:4px">Check, in this order: the radio is on · the USB cable · its CAT RATE matches Baud · CAT RTS is OFF · this is the Enhanced port. Or press <b>Detect</b>.</div></div>`;
+  } catch (e) { res.innerHTML = `<div class="alert" style="margin-top:8px">⛔ ${esc(e.message)}</div>`; }
+}
+// Tune: WSJT-X style test transmit (radiotools.Tuner)
+let TUNE = {on: false, t: null};
+function tuneRender() {
+  const el = $("#radtune"); if (!el) return;
+  if (!RAD || !RAD.rig) { el.style.display = "none"; return; }
+  el.style.display = "";
+  const mx = RAD.rig.max_watts || 100, rs = (typeof RIG !== "undefined" && RIG) || {};
+  el.innerHTML = `<div class="row"><b>Test transmit (Tune)</b><span class="spacer"></span><span class="small muted">like WSJT-X's Tune button</span></div>
+    <div class="small muted">Press <b>Tune</b> and it turns red while the radio sends a steady tone: push-to-talk, audio, power and SWR all at once. Press it again to stop (it stops by itself after 15 s). Then HAMLET sends your call in CW.</div>
+    <div class="grid" style="margin-top:4px">
+      <div><div class="small" style="margin-top:8px">Frequency</div><div class="mono" style="font-size:16px">${rs.up ? fmtHz(rs.freq) + " " + esc(rs.mode || "") : "radio not reachable"}</div><div class="small muted">Change it on the Workflow tab first if needed.</div></div>
+      <div><label class="small" style="display:block;margin-top:8px">Power: <b id="tu-wv">${Math.min(10, mx)}</b> W<input type="range" id="tu-w" min="5" max="${mx}" step="5" value="${Math.min(10, mx)}" style="display:block;width:100%;margin-top:6px" oninput="$('#tu-wv').textContent=this.value"></label>
+        <div class="small muted">Put back to your normal setting afterwards.</div></div>
+      <div class="small" style="margin-top:8px"><label style="display:flex;gap:6px"><input type="checkbox" id="tu-c1" onchange="tuneOk()"><span>I listened: the frequency is clear (or I'm on a dummy load)</span></label>
+        <label style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="tu-c2" onchange="tuneOk()"><span>An antenna or dummy load is connected</span></label></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn tune" id="tu-b" disabled onclick="tuneToggle()">Tune</button><span class="small muted">Attended only; the guard checks it like any transmission. <b>Esc</b> stops it.</span></div>
+    <div id="tu-res"></div>`;
+  tuneBtn();
+}
+function tuneOk() { const b = $("#tu-b"); if (b) b.disabled = !TUNE.on && !($("#tu-c1").checked && $("#tu-c2").checked); }
+function tuneBtn() { const b = $("#tu-b"); if (!b) return; b.classList.toggle("on", TUNE.on); b.textContent = TUNE.on ? "■ TX · stop" : "Tune"; tuneOk(); }
+async function tuneToggle() {
+  try {
+    if (TUNE.on) { await api("/api/radios/tune", {json: {on: false}}); }
+    else { await api("/api/radios/tune", {json: {on: true, watts: +$("#tu-w").value}}); TUNE.on = true; tuneBtn(); tunePoll(); }
+  } catch (e) { $("#tu-res").innerHTML = `<div class="alert" style="margin-top:8px">⛔ ${esc(e.message)}</div>`; }
+}
+async function tunePoll() {
+  let s; try { s = await api("/api/radios/tune"); } catch (e) { TUNE.t = setTimeout(tunePoll, 800); return; }
+  const n = (v, d = 1) => v == null ? "–" : (+v).toFixed(d);
+  if (s.on) {
+    const m = s.meters || {};
+    $("#tu-res").innerHTML = `<div style="margin-top:10px"><b style="color:var(--red)">● ON AIR</b> · ${n(s.mhz, 4)} MHz · ${s.seconds} s of ${s.limit}
+      <div class="row" style="margin-top:6px"><span class="chip">Output ${n(m.watts)} W</span><span class="chip">SWR ${n(m.swr, 2)}</span><span class="chip">ALC ${n(m.alc, 2)}</span></div></div>`;
+    TUNE.t = setTimeout(tunePoll, 500); return;
+  }
+  TUNE.on = false; tuneBtn();
+  const p = s.peak || {};
+  $("#tu-res").innerHTML = s.error
+    ? `<div class="alert" style="margin-top:8px">⛔ ${esc(s.error)}. Push-to-talk released.</div>`
+    : `<div class="alert" style="margin-top:8px;background:#0f2a1a;border-color:var(--green);color:var(--text)">✅ <b>Done: ${n(p.watts)} W out, SWR ${n(p.swr, 2)}</b> (peaks).
+       ${s.why === "15-second limit" ? "Stopped by the 15-second limit. " : s.why === "you left the console" ? "Stopped because the console went idle. " : ""}Identified in CW as ${esc(s.id || "?")}, and the power is back to its normal setting. Logged.</div>`;
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && TUNE.on) tuneToggle(); });
 function radPresetsRead() {
   return [...$("#rg-presets").querySelectorAll("tr")].map(tr => ({label: tr.querySelector(".pl").value.trim(),
     hz: Math.round(parseFloat(tr.querySelector(".pf").value || "0") * 1e6), mode: tr.querySelector(".pm").value}));
@@ -1985,7 +2135,7 @@ function radPresets() {
     <td><button class="btn" title="Remove" onclick="RAD.rig.presets=radPresetsRead();RAD.rig.presets.splice(${i},1);$('#rg-presets').innerHTML='';radPresets()">✕</button></td></tr>`).join("");
 }
 function radCollect() {
-  const v = id => { const el = $("#" + id); return el ? el.value : undefined; };
+  const v = id => { const el = $("#" + id); if (!el) return undefined; return el.value === "__other" ? ($("#" + id + "-o").value || "").trim() : el.value; };
   const chans = RAD.channels.map(c => {
     const o = {key: c.key, name: v(`r-${c.key}-name`), call: v(`r-${c.key}-call`), freq: v(`r-${c.key}-freq`)};
     if (c.kind !== "js8") Object.assign(o, {audio: v(`r-${c.key}-audio`), ptt: v(`r-${c.key}-ptt`)});

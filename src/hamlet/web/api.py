@@ -7,6 +7,7 @@ import contextlib
 import hashlib
 import secrets
 import sys
+import time
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -29,6 +30,22 @@ class SendReq(BaseModel):
 
 class WinlinkReq(BaseModel):
     force: bool = True
+
+
+class DetectReq(BaseModel):
+    model: int = 0
+
+
+class RulesReq(BaseModel):
+    kind: str
+    freqs: list[str]
+    preset: str = "psk31"
+    bw: int = 2300
+
+
+class TuneReq(BaseModel):
+    on: bool
+    watts: float | None = None
 
 
 class MapReq(BaseModel):
@@ -126,7 +143,10 @@ from ..hostos import parse_asound  # noqa: E402  (kept importable from here)
 def detect_devices() -> dict:
     """What's plugged in: serial ports (stable names where possible) and sound cards, on any OS."""
     from ..hostos import audio_devices, serial_ports
-    return {"serial": [s["device"] for s in serial_ports()], "serial_labels": serial_ports(),
+    from ..radiotools import device_lists
+    from ..radiotools import radio_ports
+    ports = radio_ports(serial_ports())
+    return {"serial": [s["device"] for s in ports], "serial_labels": device_lists(ports, [])["serial"],
             "audio": audio_devices()}
 
 
@@ -167,6 +187,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             await h.updates.stop()
         if h.netmap is not None:
             await h.netmap.stop()
+        if tuner.state.get("on"):
+            await tuner.stop()
         await app.state.taps.stop()
         if start_station:
             await h.station.stop()
@@ -606,6 +628,100 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     def radios_models(q: str = ""):
         from ..radios import hamlib_models
         return {"models": hamlib_models(q) if len(q) >= 2 else []}
+
+    # ------------------------------------------------------------- radio setup helpers (radiotools.py)
+    from ..radiotools import Tuner, TuneError
+    tuner = Tuner(h)
+    det = {"running": False}
+
+    def need_attended():
+        g = h.station.guard
+        g.activity()
+        if g.state() != "attended":
+            raise HTTPException(409, "This needs you at the console (attended).")
+
+    @app.get("/api/radios/bandplan", dependencies=A)
+    def radios_bandplan():
+        from ..radiotools import bandplan
+        return bandplan()
+
+    @app.post("/api/radios/rules", dependencies=A)
+    def radios_rules(req: RulesReq):
+        from ..radiotools import rules_for
+        return {"rules": rules_for(req.kind, req.freqs[:20], req.preset, req.bw)}
+
+    @app.get("/api/radios/detect", dependencies=A)
+    def radios_detect_status():
+        return det
+
+    @app.post("/api/radios/detect", dependencies=A)
+    async def radios_detect(req: DetectReq):
+        from ..radiotools import RigctldPause, candidate_ports, detect
+        need_attended()
+        if det.get("running"):
+            return det
+        if tuner.state.get("on"):
+            raise HTTPException(409, "Tune is on: stop it first.")
+        if h.rig is not None and h.rig.state.get("ptt"):
+            raise HTTPException(409, "The radio is transmitting: try again in a moment.")
+        ports = candidate_ports(device_lists_now(), h.cfg.channels)
+        if not any(not p.skip for p in ports):
+            raise HTTPException(400, "No serial ports to try: is the radio's USB cable plugged in?")
+        det.clear()
+        det.update(running=True, i=0, n=0, label="", baud=0, result=None, started=time.time())
+
+        def progress(i, n, label, baud):
+            det.update(i=i + 1, n=n, label=label, baud=baud)
+
+        async def run():
+            try:
+                async with RigctldPause(h.cfg, getattr(h, "supervisor", None)):
+                    det["result"] = await detect(ports, model=req.model, progress=progress)
+            except Exception as e:  # noqa: BLE001
+                det["result"] = {"found": False, "error": str(e)}
+            finally:
+                det["running"] = False
+                if det.get("result", {}).get("found"):
+                    r = det["result"]
+                    h.store.log("rig", "rig", f"Detect: {r.get('name') or 'radio'} on {r['device']} at {r['baud']} baud")
+        asyncio.get_running_loop().create_task(run())
+        return det
+
+    def device_lists_now():
+        from ..hostos import serial_ports
+        from ..radiotools import radio_ports
+        return radio_ports(serial_ports())
+
+    @app.post("/api/radios/testcat", dependencies=A)
+    async def radios_testcat():
+        if h.rig is None:
+            raise HTTPException(404, "HAMLET isn't running radio control: the simulator never talks to radios."
+                                if h.cfg.rig and h.cfg.sim else "Radio control isn't running yet: add it, press Apply, then test.")
+        t0 = time.monotonic()
+        try:
+            st = await h.rig.refresh()
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e) or "no answer", "model": (h.cfg.rig or {}).get("model"),
+                    "device": (h.cfg.rig or {}).get("device"), "baud": (h.cfg.rig or {}).get("baud")}
+        return {"ok": True, "ms": round((time.monotonic() - t0) * 1000), "freq": st.get("freq"), "mode": st.get("mode"),
+                "power_set_w": st.get("power_set_w"), "name": h.rig.name}
+
+    @app.get("/api/radios/tune", dependencies=A)
+    def radios_tune_status():
+        return tuner.status()
+
+    @app.post("/api/radios/tune", dependencies=A)
+    async def radios_tune(req: TuneReq):
+        if not req.on:
+            return await tuner.stop()
+        if det.get("running"):
+            raise HTTPException(409, "Detect is running: wait for it to finish.")
+        try:
+            return await tuner.start(req.watts)
+        except TuneError as e:
+            raise HTTPException(400, str(e))
+        except Exception as e:  # noqa: BLE001 (rigctld down...)
+            raise HTTPException(503, f"radio not reachable: {e}")
 
     @app.post("/api/radios/apply", dependencies=A)
     async def radios_apply(edit: dict):
