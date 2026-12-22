@@ -242,6 +242,17 @@ cache can lag a new release.
 33. **Direction (draft):** JS8 is the starting backbone, pull-style (every unattended send is a reply). Single-mode hamlets
     keep the microsite and message store; cross-mode hamlets bridge. Notes: [Cross-Mode Reach](reach.md).
     Decided 2026-12-22: `CALL W4C` (no bare-call shortcut); no APRS-IS yet; day/night schedule set by the user.
+35. **0.6.0 RELEASED 2026-12-22** (PyPI + Windows installer, `d194bc8`, release notes on GitHub). The Pi was upgraded with
+    `hamlet upgrade` from 0.5.1 (backup `backups/0.5.1-20261222-1447Z`, plus `hamlet.toml.pre-060`): it worked end to end.
+    Greg: console **Upgrade now** (Software tile) or `hamlet upgrade`; then Workflow → Network map; JS8 via Radios → Add a radio.
+    **Still not tried on air:** Go, Tune, the announcement's Send.
+36. **Website (preview) updated for 0.6.0** (`~/w4erj.com` `f280343`, `ac6d356`): news post, wiki (radios, operating, modes,
+    install), **Where HAMLET is heading** (`hamlet/ideas.md`, the three diagrams), **Comments** page. Map Mode filter uses the
+    modes a hamlet is on *now* (report field `"on"`, HAMLET 0.6+; collector keeps it; older reports count as on).
+    - **Comments:** `api/comment.php` (honeypot, 3 s minimum, 5/hour per hashed IP, 200/day, no IP stored), review page
+      `w4erj.com/preview/review/` with a comments-only **review_token** in `~/.config/w4erj/api-config.php` (admin token still
+      separate; review token can't touch the map). Form and review talk to `report.w4erj.com` directly: Cloudflare challenges
+      posts to w4erj.com, and mod_security returns 406 to a HeadlessChrome user agent (real browsers are fine).
 34. **Rule (Rich): automatic band/mode changes only with the operator at the keyboard, with a warning on every change**
     (check the radio is tuned, SWR sane, not stuck transmitting). **Existing code to fix:** after a restart,
     `OnAir.restore()` retunes the CAT radio back to the sysop's saved spot by itself. It should only do that while attended,
