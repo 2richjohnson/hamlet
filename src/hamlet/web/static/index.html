@@ -1967,7 +1967,12 @@ function radAddForm() {
           <option value="aprs">APRS (VHF 144.390, 1200 baud)</option><option value="vhf">VHF/UHF packet (1200 baud, e.g. 145.010)</option>
           <option value="hf">HF packet (300 baud, e.g. Net 105 on 14.105)</option>
           <option value="vara">VARA HF via XARA (Winlink/VarAC-compatible, e.g. 14.105 USB)</option>
-          <option value="fldigi">Keyboard modes via fldigi (PSK31, Olivia, RTTY…)</option></select></label>
+          <option value="fldigi">Keyboard modes via fldigi (PSK31, Olivia, RTTY…)</option>
+          <option value="js8">JS8 (JF8Call run by HAMLET, or your own JS8Call)</option></select></label>
+        <div id="ad-js8wrap" style="display:none"><label class="small" style="display:block;margin-top:8px">JS8 program<select id="ad-driver" style="display:block;width:100%;margin-top:3px">
+          <option value="jf8call">JF8Call: HAMLET runs it, no screen needed (a Pi)</option>
+          <option value="js8call">JS8Call you already run on this computer (its TCP API on port 2442)</option></select></label>
+          <div id="ad-js8st" class="small" style="margin-top:6px"></div></div>
         <div id="ad-kbwrap" style="display:none"><label class="small" style="display:block;margin-top:8px">Mode<select id="ad-preset" style="display:block;width:100%;margin-top:3px">
           ${(RAD.keyboard_modes || []).map(m => `<option value="${m.key}">${esc(m.label)} (${m.bw} Hz)</option>`).join("")}</select></label></div>
         <div id="ad-bwwrap" style="display:none"><label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="ad-bw" style="display:block;width:100%;margin-top:3px">
@@ -1990,10 +1995,13 @@ function radAddForm() {
     const k = kind.value;
     const base = (($("#st-call") && $("#st-call").value.trim()) || RAD.station.call || "N0CALL").toUpperCase();
     adBandsReset(k);
-    $("#ad-call").value = base.replace(/-\d+$/, "") + (k === "aprs" ? "-10" : k === "vara" || k === "fldigi" ? "" : "-7");
+    $("#ad-call").value = base.replace(/-\d+$/, "") + (k === "aprs" ? "-10" : k === "vara" || k === "fldigi" || k === "js8" ? "" : "-7");
     $("#ad-bwwrap").style.display = k === "vara" ? "" : "none";
     $("#ad-kbwrap").style.display = k === "fldigi" ? "" : "none";
     $("#ad-pathwrap").style.display = k === "aprs" ? "" : "none";
+    $("#ad-js8wrap").style.display = k === "js8" ? "" : "none";
+    if (k === "js8") { $("#ad-driver").value = RAD.platform === "linux" ? "jf8call" : "js8call"; js8Status(); }
+    adJs8Fields();
     if (k === "hf" || k === "vara" || k === "fldigi") $("#ad-ptt").value = RAD.platform === "win32" ? (RAD.rig && RAD.rig.device ? `${RAD.rig.device} RTS` : "") : "RIG 2 localhost:4532";
   };
   $("#ad-go").onclick = () => {
@@ -2002,12 +2010,45 @@ function radAddForm() {
                audio: $("#ad-audio").value || $("#ad-audio2").value.trim(), ptt: $("#ad-ptt").value,
                path: $("#ad-path").value.split(",").map(s => s.trim()).filter(Boolean), bw: +$("#ad-bw").value,
                preset: $("#ad-preset") ? $("#ad-preset").value : ""};
-    if (!a.audio) { toast("Pick the sound card this radio is plugged into"); return; }
+    if (kind.value === "js8") { a.driver = $("#ad-driver").value; delete a.ptt; delete a.path; if (a.driver === "js8call") a.audio = ""; }
+    if (!a.audio && !(kind.value === "js8" && a.driver === "js8call")) { toast("Pick the sound card this radio is plugged into"); return; }
+    if (kind.value === "js8" && a.driver === "jf8call" && JS8 && !JS8.installed) { toast("Install JF8Call first (button above)"); return; }
     if (!a.freq) { toast("Tick at least one frequency"); return; }
     RAD.adds.push(a); radAddForm(); toast("Added. Press Apply to save.");
   };
   adBandsReset(kind.value);
   ["#ad-bw", "#ad-preset"].forEach(s => { const el = $(s); if (el) el.onchange = () => adRules(); });
+  $("#ad-driver").onchange = () => { adJs8Fields(); js8Status(); };
+}
+// JS8: JF8Call installed? Install it (jf8install.py) / or use the ham's own JS8Call
+let JS8 = null, js8T = null;
+function adJs8Fields() {
+  const js8 = $("#ad-kind").value === "js8", own = js8 && $("#ad-driver").value === "js8call";
+  const show = (sel, on) => { const el = $(sel); if (el) (el.closest("label") || el).style.display = on ? "" : "none"; };
+  show("#ad-ptt", !js8); show("#ad-audio", !own); show("#ad-audio2", !own);
+}
+async function js8Status() {
+  const el = $("#ad-js8st"); if (!el) return;
+  if ($("#ad-driver").value === "js8call") {
+    el.innerHTML = `<span class="muted">In JS8Call: <b>File → Settings → Reporting</b>: tick <b>Enable TCP Server API</b> (port 2442) and <b>Accept TCP Requests</b>.
+      Set JS8Call's radio to <b>Hamlib NET rigctl</b>, <span class="mono">127.0.0.1:4532</span>, so it shares the radio with HAMLET.</span>`; return; }
+  try { JS8 = await api("/api/radios/js8"); } catch (e) { el.textContent = e.message; return; }
+  const p = JS8.progress || {};
+  if (p.state === "running") {
+    el.innerHTML = `⏳ Building JF8Call: ${esc(p.step || "")} <span class="muted">(${Math.round((Date.now() / 1000 - p.started) / 60)} min so far; you can keep using HAMLET)</span>`;
+    clearTimeout(js8T); js8T = setTimeout(js8Status, 4000); return;
+  }
+  if (JS8.installed) { el.innerHTML = `<span style="color:var(--green)">✓ JF8Call is installed</span> <span class="muted mono">${esc(JS8.installed)}</span>${p.state === "done" ? ` · ${esc(p.step)}` : ""}`; return; }
+  if (!JS8.can_install) { el.innerHTML = `<span class="muted">HAMLET can install JF8Call on a Linux station running as a service (like a Pi). Here, use JS8Call instead.</span>`; return; }
+  el.innerHTML = (p.state === "failed" ? `<div class="alert" style="margin:4px 0">⛔ The last build failed: <span class="mono" style="white-space:pre-wrap">${esc(p.step || "")}</span></div>` : "")
+    + `JF8Call (JS8, no screen needed) isn't installed yet. ` + (JS8.missing.length
+      ? `<div style="margin-top:4px">First, over SSH, run this once (needs your password):<div class="mono" style="background:#0f1b27;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:4px;user-select:all">${esc(JS8.sudo)}</div>
+         <button class="btn" style="margin-top:6px" onclick="js8Status()">I've done that: check again</button></div>`
+      : `<div style="margin-top:6px"><button class="btn pri" onclick="js8Install()">Install JF8Call ${esc(JS8.version)} (about 10 minutes on a Pi 4)</button></div>`);
+}
+async function js8Install() {
+  try { await api("/api/radios/js8/install", {method: "POST"}); toast("Building JF8Call…"); } catch (e) { toast(e.message); }
+  js8Status();
 }
 // "Add a radio": the usual frequencies for the mode (radiotools.BANDPLAN), each tagged by the guard
 let AD = {kind: "", rows: []}, adT = null;

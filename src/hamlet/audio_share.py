@@ -73,7 +73,7 @@ def asound_block(cfg: Config, chans=capture_channels, pchans=playback_channels) 
     out, cards = [BEGIN], {}
     for ch in cfg.channels:
         c = card_of(ch.audio)
-        if ch.kind != "js8" and c is not None:
+        if c is not None:  # JS8 channels too, when HAMLET runs JF8Call on the card
             cards.setdefault(c, []).append(ch)
     for (card, dev), chs in cards.items():
         base = f"hamlet_card_{re.sub(r'[^A-Za-z0-9]', '_', card)}" + (f"_{dev}" if dev else "")

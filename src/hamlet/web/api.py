@@ -707,6 +707,31 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         return {"ok": True, "ms": round((time.monotonic() - t0) * 1000), "freq": st.get("freq"), "mode": st.get("mode"),
                 "power_set_w": st.get("power_set_w"), "name": h.rig.name}
 
+    @app.get("/api/radios/js8", dependencies=A)
+    def radios_js8():
+        """JF8Call on this computer: installed? system packages? a build running?"""
+        from .. import jf8install as j
+        from ..hostos import IS_MAC, IS_WINDOWS
+        can = not (IS_WINDOWS or IS_MAC) and h.cfg.system.get("manage") == "systemd-user"
+        miss = j.missing_packages() if can else []
+        return {"installed": j.find(h.cfg), "can_install": can, "missing": miss, "sudo": j.sudo_command(miss),
+                "version": j.VERSION, "progress": j.progress(h.data_dir)}
+
+    @app.post("/api/radios/js8/install", dependencies=A)
+    def radios_js8_install():
+        from .. import jf8install as j
+        need_attended()
+        if h.cfg.system.get("manage") != "systemd-user" or sys.platform != "linux":
+            raise HTTPException(400, "The JF8Call install is for Linux stations running as a service (like a Pi). "
+                                     "On Windows or a Mac, use JS8Call.")
+        miss = j.missing_packages()
+        if miss:
+            raise HTTPException(409, "First run this once over SSH: " + j.sudo_command(miss))
+        try:
+            return j.start_background(h.data_dir)
+        except j.InstallError as e:
+            raise HTTPException(500, str(e))
+
     @app.get("/api/radios/tune", dependencies=A)
     def radios_tune_status():
         return tuner.status()

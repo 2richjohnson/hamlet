@@ -22,6 +22,7 @@ ADD_KINDS = {  # what the "Add a radio" form offers -> (channel kind, modem, sug
     "aprs": ("aprs", 1200, 10), "vhf": ("packet", 1200, 7), "hf": ("packet", 300, 7),
     "vara": ("vara", 0, 0),  # VARA HF through XARA: the plain callsign, like Winlink/VarAC stations
     "fldigi": ("keyboard", 0, 0),  # PSK31 / Olivia / RTTY... through fldigi: the plain callsign
+    "js8": ("js8", 0, 0),  # JS8 through JF8Call (headless, HAMLET runs it) or the ham's own JS8Call
 }
 CHANNEL_FIELDS = ("name", "call", "freq", "modem", "audio", "ptt", "path", "bw", "preset", "carrier")
 RIG_FIELDS = ("name", "channel", "model", "device", "baud", "max_watts", "options")
@@ -148,14 +149,23 @@ def apply_edit(text: str, edit: dict) -> str:
         used_keys.add(key)
         used_ports.add(port)
         name = str(a.get("name") or key).strip()
-        if not a.get("audio"):
+        driver = str(a.get("driver") or "jf8call") if kind == "js8" else ""
+        if kind == "js8" and driver not in ("jf8call", "js8call"):
+            raise ConfigError(f"{name}: JS8 program must be jf8call or js8call")
+        if not a.get("audio") and driver != "js8call":  # JS8Call picks its own sound card
             raise ConfigError(f"{name}: pick the sound card this radio is connected to")
         call = str(a.get("call") or "").strip().upper()
         if not _CALL.match(call):
             raise ConfigError(f"{name}: callsign-SSID '{call}' doesn't look right (e.g. W4ERJ-10)")
         fields = {"key": key, "name": name, "kind": kind, "port": port, "call": call,
                   "freq": str(a.get("freq") or "").strip(), "modem": modem,
-                  "audio": str(a["audio"]).strip(), "ptt": str(a.get("ptt") or "").strip()}
+                  "audio": str(a.get("audio") or "").strip(), "ptt": str(a.get("ptt") or "").strip()}
+        if kind == "js8":  # the JS8 program keys the radio itself, through rigctld
+            del fields["modem"], fields["ptt"]
+            fields["driver"] = driver
+            if driver == "js8call":
+                del fields["audio"]
+                fields.update(host="127.0.0.1", api_port=2442)
         if kind == "vara":
             bw = int(a.get("bw") or 2300)
             if bw not in (500, 2300, 2750):
@@ -312,6 +322,16 @@ class Applier:
                     exe = new.programs.get("xara") or "%h/bin/xara"
                     exe = exe.get("path") if isinstance(exe, dict) else exe
                     files[self.unit_dir / f"xara-{ch.key}.service"] = xara_unit(new, ch, exe)
+                if ch.kind == "js8" and ch.driver == "jf8call" and ch.audio:  # set up by HAMLET (Add a radio)
+                    from .audio_share import device_for, shared
+                    from .hostos import is_alsa_name
+                    from .jf8install import find, merge_settings, settings_path, unit_text
+                    exe = find(new)
+                    if exe:
+                        files[self.unit_dir / "jf8call.service"] = unit_text(exe)
+                    sp = settings_path()
+                    audio = device_for(ch) if shared(new) and is_alsa_name(ch.audio) else ch.audio
+                    files[sp] = merge_settings(sp.read_text(encoding="utf-8") if sp.exists() else "", new, ch, audio)
                 if ch.kind == "keyboard" and ch.driver == "fldigi":
                     from .keyboard import fldigi_config_dir, fldigi_device, merge_fldigi_defaults
                     exe = new.programs.get("fldigi") or "/usr/bin/fldigi"
@@ -335,6 +355,8 @@ class Applier:
         files = self._files(new_text)
         backup = {p: (p.read_text() if p.exists() else None) for p in files}
         changed = {p for p, t in files.items() if backup[p] != t}
+        if any(p.name == "settings.json" and p.parent.name == ".jf8call" for p in changed):
+            await self.sys.run("systemctl", "--user", "stop", "jf8call")  # or it saves its old settings over ours
         for p in changed:
             if backup[p] is not None:
                 shutil.copyfile(p, p.with_name(p.name + ".bak"))
@@ -408,6 +430,10 @@ class Applier:
             for u in ("jf8call", *sorted(p.stem for p in self.unit_dir.glob("fldigi-*.service"))):
                 if (self.unit_dir / f"{u}.service").exists():
                     await self.sys.run("systemctl", "--user", "try-restart", u)
+        if any(p.name == "jf8call.service" or (p.name == "settings.json" and p.parent.name == ".jf8call") for p in changed):
+            await self.sys.run("systemctl", "--user", "daemon-reload")
+            await self.sys.run("systemctl", "--user", "enable", "jf8call")
+            await self.sys.run("systemctl", "--user", "restart", "jf8call")
         unit_changed = any(p.name == "rigctld.service" for p in changed)
         if unit_changed:
             await self.sys.run("systemctl", "--user", "daemon-reload")

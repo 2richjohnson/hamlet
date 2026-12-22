@@ -39,10 +39,13 @@ BANDPLAN = {
     "fldigi": [("80 m", 3.580, "USB", "", False), ("40 m", 7.070, "USB", "", True), ("30 m", 10.142, "USB", "", False),
                ("20 m", 14.070, "USB", "", True), ("17 m", 18.100, "USB", "", False), ("15 m", 21.070, "USB", "", False),
                ("10 m", 28.120, "USB", "", False)],
+    "js8": [("80 m", 3.578, "USB", "", False), ("40 m", 7.078, "USB", "", True), ("30 m", 10.130, "USB", "", False),
+            ("20 m", 14.078, "USB", "", True), ("17 m", 18.104, "USB", "", False), ("15 m", 21.078, "USB", "", False),
+            ("10 m", 28.078, "USB", "", False)],
     "aprs": [("2 m", 144.390, "", "APRS, North America", True)],
     "vhf": [("2 m", 145.010, "", "", True), ("2 m", 145.050, "", "", False)],
 }
-ADD_TO_KIND = {"hf": ("packet", 300), "vara": ("vara", 0), "fldigi": ("keyboard", 0), "aprs": ("aprs", 1200),
+ADD_TO_KIND = {"js8": ("js8", 0), "hf": ("packet", 300), "vara": ("vara", 0), "fldigi": ("keyboard", 0), "aprs": ("aprs", 1200),
                "vhf": ("packet", 1200)}
 
 

@@ -6,6 +6,7 @@
     hamlet direwolf-conf              print a direwolf.conf matching hamlet.toml
     hamlet setup [--dry-run]          Linux: config + background services, then finish in the browser
     hamlet upgrade [--to X] [--check] newest HAMLET from PyPI: back up, install, restart, roll back if it fails
+    hamlet install jf8call            build JF8Call (headless JS8) on this computer at the tested version
 """
 from __future__ import annotations
 
@@ -129,6 +130,31 @@ def cmd_stop(data: Path) -> int:
         return 1
 
 
+def cmd_install_jf8call(data: Path, check: bool = False, log: Path | None = None) -> int:
+    from . import jf8install as j
+    have, miss = j.find(), j.missing_packages()
+    if check:
+        print(f"JF8Call: {have or 'not installed'}")
+        print("system packages: " + ("all there" if not miss else "missing: " + " ".join(miss)))
+        if miss:
+            print("  " + j.sudo_command(miss))
+        return 0
+    out = open(log, "a", encoding="utf-8") if log else None
+
+    def say(line):
+        print(line, flush=True)
+        if out:
+            out.write(line + "\n")
+            out.flush()
+    try:
+        path = j.install(data, log=say)
+    except j.InstallError as e:
+        say(f"Not installed: {e}")
+        return 1
+    say(f"JF8Call is in {path}. Add a JS8 radio in the console (Radios → Add a radio → JS8) and press Apply.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="hamlet", description="HAMLET: every station is a hamlet.")
     ap.add_argument("--version", action="version", version=__version__)
@@ -158,6 +184,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("-y", "--yes", action="store_true", help="don't ask before upgrading")
     p.add_argument("--now", action="store_true", help="don't wait for the radio to be idle")
     p.add_argument("--log", type=Path, default=None, help=argparse.SUPPRESS)  # set by the console's Upgrade now
+    p = sub.add_parser("install", help="install a helper program HAMLET can run (jf8call: headless JS8)")
+    p.add_argument("program", choices=["jf8call"])
+    p.add_argument("--data", type=Path, default=None)
+    p.add_argument("--check", action="store_true", help="only say what's installed and what's missing")
+    p.add_argument("--log", type=Path, default=None, help=argparse.SUPPRESS)  # set by the console's Install button
     if argv is None and len(sys.argv) == 1 and getattr(sys, "frozen", False):
         argv = ["run", "--open"]  # double-clicked HAMLET.exe: start the station and open the console
     a = ap.parse_args(argv)
@@ -177,6 +208,8 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "upgrade":
         from .updates import cmd_upgrade
         sys.exit(cmd_upgrade(data, a.to, a.yes, a.check, a.now, log=a.log))
+    elif a.cmd == "install":
+        sys.exit(cmd_install_jf8call(data, a.check, a.log))
     elif a.cmd == "direwolf-conf":
         from .config import load_config
         from .direwolf import direwolf_conf
