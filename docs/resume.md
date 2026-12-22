@@ -214,6 +214,15 @@ cache can lag a new release.
 14. **APRS → JS8 live bridge** (diagram 7, idea). A bridge session opened from Rich's HT: allow-listed calls plus a PIN, one bridge at a time,
     closed by `73` or 10 idle minutes, no status chatter.
 
+28. **Dashboard v2: MOCKUP `mockup/dashboard-v2/`, waiting for Rich's OK** (asked 2026-12-22).
+    - Why: on the Pi, HF packet is only on 20 m, so the band-first picker hid it on 40 m ("4 modes, 3 options").
+    - Picker in one row: Radio ▾ → **Mode ▾ → Band ▾** (bands of that mode only) → frequency ± 1 kHz → Go.
+    - The guard tag becomes a quiet explained line ("can answer on its own" / "only while you're here").
+    - **Presets removed** (they retune without telling HAMLET the mode); the frequency dial stays.
+    - **One small waterfall per radio**, side by side (stacked on a phone), click to enlarge. Click-to-tune only with
+      CAT; the UV-K6 shows its FM audio, look only. One audio stream per sound card, only while watched.
+    - **Recently heard** scrolls in a 360 px box like Activity, sticky column titles, keeps 100.
+
 ## Radio setup notes (FT-991A, digital)
 
 - **Transmit audio:** **DT GAIN** in F (M-LIST), not a numbered menu. The default 50 is far too high.

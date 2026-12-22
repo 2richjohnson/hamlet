@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W4ERJ · HAMLET · Dashboard v2 (mockup)</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.mock{background:var(--amber);color:#111;font:12px var(--mono);text-align:center;padding:5px 10px}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(90deg,#0f2233,#132a3d);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.06em} .brand b{color:var(--amber)}
+.call{font-family:var(--mono);font-weight:700;font-size:18px}
+.muted{color:var(--muted)} .small{font-size:12.5px} .spacer{flex:1} .mono{font-family:var(--mono)}
+.pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid #2c5a3a;color:var(--green);font-family:var(--mono)}
+.pill.att{border-color:var(--amber);color:var(--amber)}
+nav{display:flex;gap:2px;padding:0 10px;background:#0f1c28;border-bottom:1px solid var(--line);overflow-x:auto}
+nav span{color:var(--muted);padding:11px 14px;white-space:nowrap;border-bottom:2px solid transparent}
+nav span.on{color:var(--text);border-bottom-color:var(--amber)}
+main{padding:16px 16px 60px;max-width:1240px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px}
+.card h3{margin:0 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn:hover{border-color:#2d5a80} .btn.go{background:var(--amber);color:#111;border-color:var(--amber);font-weight:700}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input{background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.note{border:1px dashed #7a5a1f;background:#1d1a12;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
+.note b{color:var(--amber)}
+.new{font:700 10px var(--mono);background:var(--amber);color:#111;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:2px}
+
+/* radio glance cards */
+.glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.gl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+.gl.sel{border-color:var(--amber)} .gl .t{display:flex;justify-content:space-between}
+.gl .big{font:700 17px var(--mono);margin-top:3px}
+
+/* one-row picker */
+.picker{display:grid;grid-template-columns:minmax(140px,1.1fr) minmax(150px,1.3fr) minmax(90px,.8fr) auto auto;gap:10px;align-items:end}
+@media (max-width:900px){.picker{grid-template-columns:1fr 1fr}.picker .fq,.picker .gobox{grid-column:1/-1}}
+.picker>*{min-width:0}
+.picker select{width:100%}
+.fq .in{display:flex;gap:6px;align-items:center}
+.fq input{width:120px;font:700 19px var(--mono);padding:6px 10px}
+.gobox{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.why{font-size:12px;color:var(--muted);margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font:11.5px var(--mono);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.tag.auto{background:#12301f;color:var(--green);border:1px solid #2c5a3a}
+.tag.attd{background:#2a2213;color:var(--amber);border:1px solid #7a5a1f}
+.result{font-size:13px;margin-top:8px;color:var(--green)}
+
+/* rig card */
+.dial{font:700 34px var(--mono);letter-spacing:.02em}
+.steps .btn{padding:5px 10px;font-family:var(--mono)}
+.gone{opacity:.55;text-decoration:line-through;font-size:12.5px;color:var(--muted)}
+
+/* waterfalls */
+.wfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.wf{background:#08111a;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:zoom-in}
+.wf.big{grid-column:1/-1;cursor:zoom-out}
+.wf .hd{display:flex;gap:8px;align-items:center;padding:6px 10px;font-size:13px;background:#0f1b27;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.wf canvas{display:block;width:100%;height:150px}
+.wf.big canvas{height:260px}
+.wf .sc{display:flex;justify-content:space-between;font:10.5px var(--mono);color:var(--muted);padding:2px 8px 4px}
+
+/* heard + activity */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+.two>.card{margin-top:0;min-width:0}
+.scroll{max-height:360px;overflow-y:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{position:sticky;top:0;background:#0f1b27;text-align:left;font-weight:600;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line);z-index:1}
+td{padding:5px 10px;border-bottom:1px solid #1a2d3e}
+.feed div{padding:5px 10px;border-bottom:1px solid #1a2d3e;font-size:13.5px}
+.feed .ts{font:12px var(--mono);color:var(--muted);margin-right:8px}
+.changes{margin:14px 0 0;padding-left:20px;font-size:14px} .changes li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="mock">MOCKUP · Dashboard v2 · nothing here talks to the radio</div>
+<header><span class="brand">HAM<b>LET</b></span><span class="call">W4ERJ</span><span class="muted small">EM93 · v0.6.0-dev</span><span class="spacer"></span>
+  <span class="pill">KISS</span><span class="pill">AGW</span><span class="pill">JS8</span><span class="pill att">ATTENDED</span></header>
+<nav><span>Workflow</span><span class="on">Dashboard</span><span>Heard map</span><span>Monitor</span><span>Messages</span><span>Mail</span><span>Chat</span><span>Operate</span><span>Terminal</span><span>Site editor</span><span>Radios</span></nav>
+<main>
+
+<div class="card" style="margin-top:0">
+  <b>What changed in this mockup</b>
+  <ol class="changes">
+    <li><b>Mode dropdown, then band.</b> The mode list always shows every mode on the radio (all four on the FT-991A), and the band list shows only that mode's bands. HF packet no longer disappears on 40 m.</li>
+    <li><b>The "attended" tag is now a quiet line under the picker</b> that explains itself, instead of something that looks like a button.</li>
+    <li><b>Presets are gone</b> from the radio card. The frequency dial stays, for anything without a mode (WWV, a voice net).</li>
+    <li><b>A small waterfall per radio, side by side.</b> Click one to enlarge it, click again to shrink. Click-to-tune only on the FT-991A (the UV-K6 has no CAT).</li>
+    <li><b>Recently heard scrolls</b> in a box the same height as Activity, with the column titles staying put.</li>
+  </ol>
+</div>
+
+<div class="glance" style="margin-top:14px" id="glance"></div>
+
+<div class="card">
+  <div class="picker">
+    <label class="f">Radio<select id="radio"></select></label>
+    <label class="f">Mode<select id="mode"></select></label>
+    <label class="f">Band<select id="band"></select></label>
+    <div class="fq" id="fqbox"></div>
+    <div class="gobox"><button class="btn go" id="go">Go</button></div>
+  </div>
+  <div class="why" id="why"></div>
+  <div class="result" id="result"></div>
+</div>
+
+<div class="card">
+  <div class="row"><h3 style="margin:0">FT-991A</h3><span class="spacer"></span><span class="small muted">updated just now</span></div>
+  <div class="small" style="margin-top:4px"><span style="color:var(--green)">●</span> On <b id="rigon">FT-991A · JS8</b></div>
+  <div class="row" style="margin-top:6px"><span class="dial" id="dial">7.078.000</span><span>PKTUSB</span><span class="pill">RX</span><span class="small muted">power set 15 W</span></div>
+  <div class="row steps" style="margin-top:8px"><button class="btn">−1k</button><button class="btn">−100</button><button class="btn">−10</button><button class="btn">+10</button><button class="btn">+100</button><button class="btn">+1k</button>
+    <span class="small muted">· scroll on the frequency, or click it and use ↑ ↓ · for frequencies with no mode (WWV, a voice net)</span></div>
+  <div class="gone" style="margin-top:8px">Presets: 40m JS8 · 20m JS8 · Net 105 · 40m VARA · 20m PSK31 … <span class="new" style="text-decoration:none;display:inline-block">REMOVED</span></div>
+</div>
+
+<div class="card">
+  <h3>Waterfalls <span class="new">NEW</span></h3>
+  <div class="wfs" id="wfs"></div>
+</div>
+
+<div class="two" style="margin-top:14px">
+  <div class="card"><div class="row"><h3 style="margin:0">Recently heard</h3><span class="spacer"></span><span class="small muted" id="hcount"></span></div>
+    <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Call</th><th>Heard on</th><th>When</th></tr></thead><tbody id="heard"></tbody></table></div></div>
+  <div class="card"><h3>Activity</h3><div class="scroll feed" id="act"></div></div>
+</div>
+</main>
+
+<script>
+const RADIOS = [
+  {key:"ft991a", name:"FT-991A", cat:true, modes:[
+    {mode:"HF packet", prog:"Direwolf", freqs:[{band:"20 m", mhz:14.105, side:"LSB", auto:true}]},
+    {mode:"JS8", prog:"JF8Call", freqs:[{band:"40 m", mhz:7.078, side:"USB", auto:false},{band:"20 m", mhz:14.078, side:"USB", auto:false}]},
+    {mode:"VARA HF", prog:"XARA", freqs:[{band:"40 m", mhz:7.105, side:"USB", auto:false},{band:"20 m", mhz:14.105, side:"USB", auto:true}]},
+    {mode:"PSK31", prog:"fldigi", freqs:[{band:"40 m", mhz:7.070, side:"USB", auto:false},{band:"20 m", mhz:14.070, side:"USB", auto:false}]},
+  ]},
+  {key:"uvk6", name:"UV-K6", cat:false, modes:[
+    {mode:"APRS", prog:"Direwolf", freqs:[{band:"2 m", mhz:144.390, side:"", auto:true}]},
+    {mode:"Packet", prog:"Direwolf", freqs:[{band:"2 m", mhz:145.010, side:"", auto:true}]},
+  ]},
+];
+const NOW = {ft991a:{mode:"JS8", band:"40 m", mhz:7.078, side:"USB"}, uvk6:{mode:"APRS", band:"2 m", mhz:144.390, side:"FM"}};
+const $ = s => document.querySelector(s);
+let sel = "ft991a";
+const R = () => RADIOS.find(r => r.key === sel);
+const SIDE = s => s ? `${s} (DATA-${s[0]})` : "FM";
+
+function glance(){
+  $("#glance").innerHTML = RADIOS.map(r => { const n = NOW[r.key];
+    return `<div class="gl${r.key===sel?" sel":""}" data-k="${r.key}"><div class="t"><b>${r.name}</b><span class="small muted">${r.cat?"CAT":"no CAT"}</span></div>
+      <div class="big">${n.mode} · ${n.mhz.toFixed(3)} ${n.side}</div><div class="small muted">${r.modes.find(m=>m.mode===n.mode).prog} listening</div></div>`; }).join("");
+  document.querySelectorAll(".gl").forEach(g => g.onclick = () => { sel = g.dataset.k; fill(); });
+}
+function fill(keepMode){
+  const r = R();
+  $("#radio").innerHTML = RADIOS.map(x => `<option value="${x.key}"${x.key===sel?" selected":""}>${x.name}</option>`).join("");
+  const want = keepMode || NOW[sel].mode;
+  $("#mode").innerHTML = r.modes.map(m => `<option${m.mode===want?" selected":""}>${m.mode}</option>`).join("");
+  bands(keepMode ? null : NOW[sel].band);
+  glance(); $("#result").textContent = "";
+}
+function cur(){ const m = R().modes.find(x => x.mode === $("#mode").value); return {m, f: m.freqs.find(x => x.band === $("#band").value) || m.freqs[0]}; }
+function bands(want){
+  const {m} = cur();
+  $("#band").innerHTML = m.freqs.map(f => `<option${f.band===want?" selected":""}>${f.band}</option>`).join("");
+  $("#band").disabled = m.freqs.length < 2;
+  spot();
+}
+function spot(){
+  const r = R(), {m, f} = cur();
+  $("#fqbox").innerHTML = r.cat
+    ? `<label class="f">Frequency (MHz)<span class="in"><input id="mhz" value="${f.mhz.toFixed(3)}"><button class="btn" data-d="-1">−1k</button><button class="btn" data-d="1">+1k</button></span></label>`
+    : `<label class="f">Frequency<span class="mono" style="font:700 19px var(--mono);padding:6px 0">${f.mhz.toFixed(3)} FM</span></label>`;
+  document.querySelectorAll("#fqbox [data-d]").forEach(b => b.onclick = () => { const i = $("#mhz"); i.value = (parseFloat(i.value) + b.dataset.d/1000).toFixed(3); });
+  $("#go").textContent = `Go: ${m.mode} on ${f.band}`;
+  $("#why").innerHTML = `<span>${SIDE(f.side)} · ${m.prog}</span><span>·</span>`
+    + (f.auto ? `<span class="tag auto" title="Inside an automatic-control segment (§97.221(b))">✓ can answer on its own</span><span>HAMLET may reply and beacon here while you're away.</span>`
+              : `<span class="tag attd" title="Outside the automatic-control segments">◐ only while you're here</span><span>HAMLET sends here only while you're at the console; replies wait otherwise.</span>`)
+    + (r.cat ? "" : `<span>· Set the frequency on the radio itself.</span>`);
+}
+$("#radio").onchange = e => { sel = e.target.value; fill(); };
+$("#mode").onchange = () => bands(NOW[sel].band);
+$("#band").onchange = spot;
+$("#go").onclick = () => {
+  const r = R(), {m, f} = cur(), mhz = r.cat ? parseFloat($("#mhz").value) : f.mhz;
+  NOW[sel] = {mode:m.mode, band:f.band, mhz, side:f.side || "FM"};
+  const others = [...new Set(r.modes.filter(x => x.prog !== m.prog).map(x => x.prog))];
+  $("#result").textContent = `✓ ${r.name}: ${m.mode} on ${mhz.toFixed(3)} ${f.side||"FM"}. ${m.prog} is listening${others.length ? "; " + others.join(", ") + " stopped on this radio" : ""}. (Then the announcement pop-up, as built.)`;
+  if (r.cat) { $("#dial").textContent = mhz.toFixed(3) + ".000"; $("#rigon").textContent = `FT-991A · ${m.mode}`; }
+  glance(); wfTitles();
+};
+
+/* --- waterfalls (simulated) --- */
+const WF = [
+  {key:"ft991a", c:null, sigs:t => { const s=[]; for (let i=0;i<6;i++){ const f=600+i*310, on=((t/900+i*1.7)%4)<2.2; if(on) s.push([f,22,.85]); } return s; }, lo:0, hi:3000, marks:[[500,2500]]},
+  {key:"uvk6", c:null, sigs:t => { const on=(t%5200)<650; return on?[[1200,60,.9],[2200,60,.8]]:[]; }, lo:0, hi:4000, marks:[[1200,1200],[2200,2200]]},
+];
+function wfTitles(){
+  WF.forEach(w => { const r = RADIOS.find(x => x.key === w.key), n = NOW[w.key];
+    w.hd.innerHTML = `<b>${r.name}</b><span class="mono small">${n.mode} · ${n.mhz.toFixed(3)} ${n.side}</span><span class="spacer"></span>`
+      + `<span class="small muted">${r.cat ? "click a signal to tune" : "no CAT: look only"}</span>`; });
+}
+function wfInit(){
+  $("#wfs").innerHTML = WF.map(w => `<div class="wf" id="wf-${w.key}"><div class="hd"></div><canvas></canvas><div class="sc"><span>${w.lo} Hz</span><span>${(w.lo+w.hi)/2} Hz</span><span>${w.hi} Hz</span></div></div>`).join("");
+  WF.forEach(w => { const el = $("#wf-" + w.key); w.el = el; w.hd = el.querySelector(".hd"); w.c = el.querySelector("canvas");
+    el.onclick = () => { el.classList.toggle("big"); }; });
+  wfTitles();
+}
+function col(v){ v=Math.max(0,Math.min(1,v)); const r=Math.round(255*Math.min(1,v*2.2-0.9)), g=Math.round(255*Math.min(1,v*1.6-0.2)), b=Math.round(80+150*Math.min(1,v*2)); return `rgb(${Math.max(0,r)},${Math.max(0,g)},${Math.min(255,b)})`; }
+function tick(){
+  const t = performance.now();
+  WF.forEach(w => {
+    const c = w.c, W = c.clientWidth, H = c.clientHeight; if (!W) return;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; const x=c.getContext("2d"); x.fillStyle="#061019"; x.fillRect(0,0,W,H); }
+    const x = c.getContext("2d");
+    x.drawImage(c, 0, 0, W, H - 1, 0, 1, W, H - 1);
+    const sigs = w.sigs(t);
+    for (let px = 0; px < W; px += 2) {
+      const hz = w.lo + (w.hi - w.lo) * px / W; let v = Math.random() * 0.28;
+      for (const [f, bw, a] of sigs) v += a * Math.exp(-((hz - f) ** 2) / (2 * bw * bw));
+      x.fillStyle = col(v); x.fillRect(px, 0, 2, 1);
+    }
+    x.fillStyle = "rgba(242,169,59,.55)";
+    for (const [a, b] of w.marks) { x.fillRect((a - w.lo) / (w.hi - w.lo) * W, 0, 1, H); if (b !== a) x.fillRect((b - w.lo) / (w.hi - w.lo) * W, 0, 1, H); }
+  });
+  requestAnimationFrame(tick);
+}
+
+/* --- heard + activity (sample data) --- */
+const CALLS = ["K4QRS","KD9ABC","N4TXT","W4XRA-7","KJ4DEF-9","AB4GH","WB4IJK-2","N4LMN","KO4PQR","K4STU-15","W4VWX","AC4YZ","KN4ABE-7","N4CDF","WA4GHI"];
+const WHERE = ["APRS 144.390","JS8 7.078","Packet 145.010","VARA HF 14.105","HF packet 14.105","PSK31 7.070"];
+function sample(){
+  const rows = []; for (let i = 0; i < 64; i++) rows.push(`<tr><td class="mono">${CALLS[i%CALLS.length]}</td><td>${WHERE[(i*7)%WHERE.length]}</td><td class="muted small">${i<3?(i*20+5)+" s":Math.round(i*3.5)+" min"} ago</td></tr>`);
+  $("#heard").innerHTML = rows.join(""); $("#hcount").textContent = "64 stations · scrolls";
+  const ev = ["APRS from K4QRS: position","JS8 @ALLCALL heard from N4TXT","Packet beacon sent on 145.010","HELLO from KD9ABC (two-way)","Digipeated W4XRA-7","Guard: held a JS8 beacon (unattended)","VARA CQ heard from AB4GH"];
+  $("#act").innerHTML = Array.from({length:40}, (_, i) => `<div><span class="ts">${String(20-Math.floor(i/3)).padStart(2,"0")}:${String(59-i%60).padStart(2,"0")}Z</span>${ev[i%ev.length]}</div>`).join("");
+}
+fill(); wfInit(); sample(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>
