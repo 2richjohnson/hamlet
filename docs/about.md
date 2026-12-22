@@ -45,6 +45,10 @@ W4A is on JS8. He wants W4C but doesn't know where W4C is. He knows W4B runs a h
 
 **The rule to remember: talk to the hamlet, say who, say what.**
 
+<object data="../assets/diagrams/crossmode-msg.svg" type="image/svg+xml" style="width:100%;aspect-ratio:1200/780"></object>
+
+[Open the diagram full size](assets/diagrams/crossmode-msg.svg)
+
 | W4A wants to… | He sends, to W4B | Status |
 |---|---|---|
 | see what the hamlet can do | `?` | built: the command list, on every mode |

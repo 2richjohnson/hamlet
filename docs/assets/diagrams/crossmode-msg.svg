@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780" role="img" aria-label="W4A reaches W4C through hamlet W4B">
+<style>.flow{stroke-dasharray:10 7;animation:f 1.4s linear infinite}@keyframes f{to{stroke-dashoffset:-34}}</style><defs><marker id="ah45c4b0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#45c4b0"/></marker><marker id="ahf2a93b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f2a93b"/></marker><marker id="ah8aa0b4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8aa0b4"/></marker><marker id="ah6cb6ff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6cb6ff"/></marker></defs>
+<rect width="1200" height="780" fill="#0d1620"/>
+<text x="30" y="44" font-size="22" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">W4A wants W4C. He knows W4B runs a hamlet.</text>
+<text x="30" y="70" font-size="14" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Talk to the hamlet, say who, say what. The same six words on every mode.</text>
+<rect x="30" y="110" width="260" height="500" rx="14" fill="#132230" stroke="#23394d" stroke-width="1.5"/>
+<text x="50" y="140" font-size="20" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="ui-monospace,Menlo,Consolas,monospace">W4A</text>
+<text x="50" y="160" font-size="12" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">on any mode he has</text>
+<rect x="45" y="180" width="230" height="58" rx="10" fill="#0f1b27" stroke="#7a5a1f" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="58" y="202" font-size="13.5" fill="#f2a93b" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">CW</text>
+<text x="262" y="202" font-size="11" fill="#f2a93b" text-anchor="end" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">not built</text>
+<text x="58" y="223" font-size="11" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">W4B DE W4A MSG W4C … K</text>
+<rect x="45" y="250" width="230" height="58" rx="10" fill="#0f1b27" stroke="#2d5a80" stroke-width="1.5"/>
+<text x="58" y="272" font-size="13.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">PSK31 · RTTY · Olivia</text>
+<text x="58" y="293" font-size="11" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">W4B DE W4A MSG W4C … K</text>
+<rect x="45" y="320" width="230" height="58" rx="10" fill="#0f1b27" stroke="#2d5a80" stroke-width="1.5"/>
+<text x="58" y="342" font-size="13.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">JS8</text>
+<text x="58" y="363" font-size="11" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">to W4B: MSG W4C …</text>
+<rect x="45" y="390" width="230" height="58" rx="10" fill="#0f1b27" stroke="#2d5a80" stroke-width="1.5"/>
+<text x="58" y="412" font-size="13.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">APRS</text>
+<text x="58" y="433" font-size="11" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">msg to W4B-10: MSG W4C …</text>
+<rect x="45" y="460" width="230" height="58" rx="10" fill="#0f1b27" stroke="#2d5a80" stroke-width="1.5"/>
+<text x="58" y="482" font-size="13.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Packet (VHF / HF)</text>
+<text x="58" y="503" font-size="11" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">C W4B, then MSG W4C …</text>
+<rect x="45" y="530" width="230" height="58" rx="10" fill="#0f1b27" stroke="#2d5a80" stroke-width="1.5"/>
+<text x="58" y="552" font-size="13.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">VARA</text>
+<text x="58" y="573" font-size="11" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">connect W4B, MSG W4C …</text>
+<rect x="470" y="110" width="290" height="500" rx="14" fill="#132a3d" stroke="#2d6da3" stroke-width="1.5"/>
+<text x="490" y="140" font-size="20" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="ui-monospace,Menlo,Consolas,monospace">W4B</text>
+<text x="548" y="140" font-size="15" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· hamlet</text>
+<text x="490" y="172" font-size="12.5" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Six words, every mode</text>
+<rect x="490" y="182" width="23" height="28" rx="8" fill="#0f1b27" stroke="#2c5a3a" stroke-width="1.5"/>
+<text x="501.5" y="201" font-size="13" fill="#57c26b" text-anchor="middle" font-weight="700" font-family="ui-monospace,Menlo,Consolas,monospace">?</text>
+<rect x="520" y="182" width="59" height="28" rx="8" fill="#0f1b27" stroke="#2c5a3a" stroke-width="1.5"/>
+<text x="549.5" y="201" font-size="13" fill="#57c26b" text-anchor="middle" font-weight="700" font-family="ui-monospace,Menlo,Consolas,monospace">WHERE</text>
+<rect x="586" y="182" width="41" height="28" rx="8" fill="#0f1b27" stroke="#2c5a3a" stroke-width="1.5"/>
+<text x="606.5" y="201" font-size="13" fill="#57c26b" text-anchor="middle" font-weight="700" font-family="ui-monospace,Menlo,Consolas,monospace">MSG</text>
+<rect x="634" y="182" width="50" height="28" rx="8" fill="#0f1b27" stroke="#7a5a1f" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="659.0" y="201" font-size="13" fill="#f2a93b" text-anchor="middle" font-weight="700" font-family="ui-monospace,Menlo,Consolas,monospace">CALL</text>
+<rect x="691" y="182" width="23" height="28" rx="8" fill="#0f1b27" stroke="#2c5a3a" stroke-width="1.5"/>
+<text x="702.5" y="201" font-size="13" fill="#57c26b" text-anchor="middle" font-weight="700" font-family="ui-monospace,Menlo,Consolas,monospace">R</text>
+<rect x="721" y="182" width="32" height="28" rx="8" fill="#0f1b27" stroke="#2c5a3a" stroke-width="1.5"/>
+<text x="737.0" y="201" font-size="13" fill="#57c26b" text-anchor="middle" font-weight="700" font-family="ui-monospace,Menlo,Consolas,monospace">73</text>
+<text x="490" y="232" font-size="11" fill="#f2a93b" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">CALL: designed, not built</text>
+<rect x="488" y="262" width="254" height="50" rx="10" fill="#0f1b27" stroke="#23394d" stroke-width="1.5"/>
+<text x="502" y="283" font-size="13.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Mailbox</text>
+<text x="502" y="301" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">holds the message for W4C</text>
+<rect x="488" y="324" width="254" height="50" rx="10" fill="#0f1b27" stroke="#23394d" stroke-width="1.5"/>
+<text x="502" y="345" font-size="13.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Heard list</text>
+<text x="502" y="363" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">who, on which mode, how long ago</text>
+<rect x="488" y="386" width="254" height="50" rx="10" fill="#0f1b27" stroke="#23394d" stroke-width="1.5"/>
+<text x="502" y="407" font-size="13.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">WHERE W4C</text>
+<text x="502" y="425" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">answers from the heard list + QRV</text>
+<rect x="488" y="448" width="254" height="50" rx="10" fill="#0f1b27" stroke="#23394d" stroke-width="1.5"/>
+<text x="502" y="469" font-size="13.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Guard</text>
+<text x="502" y="487" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Part 97 gate on every send</text>
+<text x="490" y="522" font-size="12" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Built today: one hamlet's mailbox,</text>
+<text x="490" y="540" font-size="12" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">delivered across its own modes.</text>
+<text x="490" y="566" font-size="12" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">It never invents routes between hamlets:</text>
+<text x="490" y="584" font-size="12" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Winlink is the long-haul network.</text>
+<line x1="292" y1="300" x2="466" y2="300" stroke="#45c4b0" stroke-width="2.2" marker-end="url(#ah45c4b0)" class="flow"/>
+<text x="379" y="280" font-size="11.5" fill="#45c4b0" text-anchor="middle" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">① MSG W4C QRV 40M 2100Z</text>
+<line x1="466" y1="360" x2="294" y2="360" stroke="#8aa0b4" stroke-width="2.2" marker-end="url(#ah8aa0b4)"/>
+<text x="379" y="384" font-size="11.5" fill="#8aa0b4" text-anchor="middle" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">② Stored for W4C at W4B</text>
+<rect x="920" y="110" width="250" height="190" rx="14" fill="#132230" stroke="#23394d" stroke-width="1.5"/>
+<text x="940" y="140" font-size="20" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="ui-monospace,Menlo,Consolas,monospace">W4C</text>
+<text x="940" y="160" font-size="12" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">somewhere, any mode</text>
+<text x="940" y="196" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">When W4B hears him on any</text>
+<text x="940" y="213" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">mode, it tells him over APRS</text>
+<text x="940" y="230" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">(or right away if he's</text>
+<text x="940" y="247" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">connected by packet).</text>
+<text x="940" y="280" font-size="12.5" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">He reads it with R.</text>
+<line x1="762" y1="170" x2="916" y2="170" stroke="#45c4b0" stroke-width="2.2" marker-end="url(#ah45c4b0)" class="flow"/>
+<text x="840" y="150" font-size="11.5" fill="#45c4b0" text-anchor="middle" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">③ APRS notice</text>
+<text x="840" y="193" font-size="11" fill="#9fb3c6" text-anchor="middle" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">1 msg for you at W4B</text>
+<line x1="916" y1="260" x2="764" y2="260" stroke="#8aa0b4" stroke-width="2.2" marker-end="url(#ah8aa0b4)"/>
+<text x="840" y="250" font-size="11.5" fill="#8aa0b4" text-anchor="middle" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">④ R (any mode)</text>
+<rect x="920" y="360" width="250" height="120" rx="14" fill="#132230" stroke="#7a5a1f" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="940" y="390" font-size="18" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="ui-monospace,Menlo,Consolas,monospace">W4D</text>
+<text x="990" y="390" font-size="13" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· another hamlet</text>
+<text x="940" y="414" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">hears W4B's HELLO, then hears</text>
+<text x="940" y="431" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">W4C: "a message for you</text>
+<text x="940" y="448" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">at W4B". The mail stays at W4B.</text>
+<text x="940" y="470" font-size="11" fill="#f2a93b" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">planned: step 1</text>
+<line x1="762" y1="420" x2="916" y2="420" stroke="#f2a93b" stroke-width="2.2" marker-end="url(#ahf2a93b)" stroke-dasharray="7 6"/>
+<text x="840" y="410" font-size="11" fill="#f2a93b" text-anchor="middle" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">HELLO … MAIL W4C</text>
+<line x1="1045" y1="358" x2="1045" y2="304" stroke="#f2a93b" stroke-width="2.2" marker-end="url(#ahf2a93b)" stroke-dasharray="7 6"/>
+<text x="1052" y="336" font-size="11" fill="#f2a93b" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">tells him</text>
+<rect x="920" y="520" width="250" height="90" rx="14" fill="#132230" stroke="#7a5a1f" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="940" y="548" font-size="15" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Winlink (CMS)</text>
+<text x="940" y="570" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">if W4C uses Winlink:</text>
+<text x="940" y="588" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">W4C@winlink.org</text>
+<text x="1158" y="548" font-size="11" fill="#f2a93b" text-anchor="end" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">step 3</text>
+<line x1="762" y1="560" x2="916" y2="560" stroke="#f2a93b" stroke-width="2.2" marker-end="url(#ahf2a93b)" stroke-dasharray="7 6"/>
+<text x="840" y="550" font-size="11" fill="#f2a93b" text-anchor="middle" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">hand it on</text>
+<rect x="30" y="640" width="1140" height="118" rx="12" fill="#111d29" stroke="#23394d" stroke-width="1.5"/>
+<line x1="50" y1="668" x2="96" y2="668" stroke="#45c4b0" stroke-width="2.2"/>
+<text x="104" y="672" font-size="12.5" fill="#e6edf3" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">built today</text>
+<line x1="210" y1="668" x2="256" y2="668" stroke="#f2a93b" stroke-width="2.2" stroke-dasharray="7 6"/>
+<text x="264" y="672" font-size="12.5" fill="#e6edf3" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">planned (dashed boxes and lines too)</text>
+<text x="50" y="700" font-size="12.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Step 2, WHERE across hamlets: hamlets share a short "heard lately" list in their HELLOs, so W4B can answer</text>
+<text x="50" y="718" font-size="12.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">"W4C heard 40 min ago at W4D on APRS" with no extra transmissions.</text>
+<text x="50" y="742" font-size="12.5" fill="#f2a93b" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">CW: HAMLET can decode it, but it may answer in CW only while the sysop is at the console (§97.221 covers data, not CW).</text>
+</svg>
