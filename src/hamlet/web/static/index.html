@@ -1460,19 +1460,21 @@ function wfStep1() {
   it.push(S.listen_only ? ["a", "Transmit is off", "listen-only: HAMLET won't transmit until you turn it on in Radios"] : ["g", "Transmit enabled", "every transmission still passes the Part 97 guard"]);
   if (S.rig) it.push(RIG && RIG.up ? ["g", `${RIG.name || "HF radio"}: radio control`, `CAT answering · ${(RIG.freq / 1e6).toFixed(3)} ${RIG.mode || ""}`] : ["r", `${(RIG && RIG.name) || "HF radio"}: not answering`, "rigctld or the CAT cable: check Radios"]);
   else if (wfHF().length === 0) it.push(["a", "No HF radio yet", "add one in Radios: rig, sound card and PTT"]);
+  const ss0 = S.status || {};
   chans.forEach(c => {
     const tx = !c.receive_only && (c.ptt || c.kind === "js8");
     const ptt = /^RIG\b/i.test(c.ptt || "") ? "by CAT" : c.ptt ? c.ptt.replace(/\/dev\/serial\/by-id\/usb-([^_]+)_([^_]+).*?(?= |$)/, "$1 $2").replace(/_/g, " ") : "via the radio";
     const snd = c.audio ? " · sound " + c.audio.replace(/^plughw:CARD=/, "").replace(/,DEV=\d+$/, "") : "";
-    it.push([c.receive_only ? "m" : tx ? "g" : "a", c.name, `${c.freq || ""}${snd} · ${c.receive_only ? "receive only" : tx ? "PTT " + ptt : "no PTT: can't transmit"}`]);
+    const off = (ss0.off || {})[c.key];
+    it.push([c.receive_only || off ? "m" : tx ? "g" : "a", oaTitle(c), `${c.freq || ""}${snd} · ${c.receive_only ? "receive only" : tx ? "PTT " + ptt : "no PTT: can't transmit"}${off ? " · off now (" + off + ")" : ""}`]);
   });
-  const ss = S.status || {}, bad = [];
+  const ss = S.status || {}, bad = [], isOff = k => !!(ss.off || {})[k];
   if (chans.some(c => c.kind === "aprs" || c.kind === "packet") && !(ss.kiss && ss.agw)) bad.push(["r", "Direwolf not connected", "APRS and packet are off the air"]);
-  if (chans.some(c => c.kind === "js8") && !ss.js8) bad.push(["a", "JS8 program not connected", "JF8Call or JS8Call isn't answering"]);
-  Object.entries(ss.keyboard || {}).forEach(([k, v]) => { if (!v.up) bad.push(["a", "fldigi not connected", v.error || wfChName(k)]); });
-  Object.entries(ss.vara || {}).forEach(([k, v]) => { if (!v.up) bad.push(["a", "VARA modem not connected", v.why || wfChName(k)]); });
+  if (chans.some(c => c.kind === "js8" && !isOff(c.key)) && !ss.js8) bad.push(["a", "JS8 program not connected", "JF8Call or JS8Call isn't answering"]);
+  Object.entries(ss.keyboard || {}).forEach(([k, v]) => { if (!v.up && !isOff(k)) bad.push(["a", "fldigi not connected", v.error || wfChName(k)]); });
+  Object.entries(ss.vara || {}).forEach(([k, v]) => { if (!v.up && !isOff(k)) bad.push(["a", "VARA modem not connected", v.why || wfChName(k)]); });
   (typeof CF !== "undefined" ? CF.list : []).forEach(c => bad.push(["a", `Your own ${c.program} is running`, "see the banner on the Dashboard"]));
-  it.push(...(bad.length ? bad : [["g", "Helper programs", "Direwolf, radio control and modems all connected"]]));
+  it.push(...(bad.length ? bad : [["g", "Helper programs", "Direwolf, radio control and the modems in use all connected"]]));
   const todo = it.filter(i => i[0] === "a" || i[0] === "r").length;
   return {ok: !todo, html: `<section class="step ${todo ? "s-todo" : "s-ok"}"><div class="shead"><div class="num">1</div><div><h3>Set up your radios</h3><div class="st">${todo ? todo + " to look at" : "done · " + chans.length + " mode" + (chans.length === 1 ? "" : "s")}</div></div></div>`
     + it.map(wfItem).join("") + `<div class="sfoot"><button class="btn ${todo ? "pri" : ""} go" onclick="wfTab('radios')">${todo ? "Fix in Radios" : "Radios"}</button></div></section>`};
@@ -1500,10 +1502,10 @@ function wfStep2() {
   const lcd = RIG && RIG.up ? `${(RIG.freq / 1e6).toFixed(3)} ${RIG.mode || ""}` : "radio not answering";
   const helloBtn = live && S.hello && S.hello[live.key] ? `<button class="btn pri" onclick="helloSend('${live.key}')">Send HELLO</button>` : live && live.kind === "vara" ? `<button class="btn pri" onclick="helloVaraCq('${live.key}')">Send VARA CQ</button>` : "";
   const opBtn = live && (live.kind === "js8" || live.kind === "keyboard") ? `<button class="btn go" onclick="wfTab('op')">Operate</button>` : live ? `<button class="btn go" onclick="wfTab('term')">Terminal</button>` : "";
-  return `<section class="step ${live ? "s-ok" : "s-todo"}"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">${live ? "on the air: " + esc(live.name) : "pick a mode"}</div></div></div>`
+  return `<section class="step ${live ? "s-ok" : "s-todo"}"><div class="shead"><div class="num">2</div><div><h3>Pick your long-haul mode</h3><div class="st">${live ? "on the air: " + esc(oaTitle(live)) : "pick a mode"}</div></div></div>`
     + `<div class="radio"><div class="rh"><b>${esc((RIG && RIG.name) || "HF radio")}</b><span class="lcd">${esc(lcd)}</span></div><div class="modes">${cards}</div>`
     + `<div class="small muted" style="margin-top:8px"><span class="dot ${up ? "" : "off"}"></span>${esc(state)}</div></div>`
-    + `<div class="small muted">Click a mode to tune there. Click the one that's on to change band.</div>`
+    + `<div class="small muted">Click a mode to switch the radio to it (the same as Go on the Dashboard). Click the one that's on to change band.</div>`
     + `<div class="sfoot">${helloBtn}${opBtn}<button class="btn go" onclick="wfTab('dash')">Radio</button></div></section>`;
 }
 function wfStep3(on) {
@@ -1550,20 +1552,24 @@ function wfRender() {
   sel.value = (S.console && S.console.start_tab) || "flow";
   if (Date.now() - WFX.talkT > 30000) { WFX.talkT = Date.now(); api("/api/map?hours=1").then(m => { WFX.talking = (m.talks || []).filter(t => t.live && !t.ours).length; }).catch(() => {}); }
 }
-function wfPick(key) {
+function wfPick(key) {  // same as the Dashboard's Go: tune, run only this mode on the radio, offer the announcement
   const c = (S.channels || []).find(x => x.key === key); if (!c) return;
-  const live = wfLive(), fs = chFreqs(c); if (!fs.length) { toast("This mode has no frequency set (Radios)"); return; }
+  const r = OA && OA.radios.find(x => x.modes.some(m => m.channel === key)); if (!r) return;
+  const m = r.modes.find(x => x.channel === key);
+  if (!m.freqs.length) { toast("This mode has no frequency set (Radios)"); return; }
+  const live = wfLive(), here = RIG && RIG.up ? RIG.freq / 1e6 : 0;
   let f;
   if (live && live.key === key) {
-    if (fs.length < 2) { toast("This mode has one frequency. Add another in Radios, e.g. 7.078 USB, 14.078 USB"); return; }
-    const here = chOnRadio(c, RIG), i = fs.findIndex(x => here && x.mhz === here.mhz); f = fs[(i + 1) % fs.length];
+    if (m.freqs.length < 2) { toast("This mode has one frequency. Add another in Radios, e.g. 7.078 USB, 14.078 USB"); return; }
+    const i = m.freqs.findIndex(x => Math.abs(x.mhz - here) < 0.003); f = m.freqs[(i + 1) % m.freqs.length];
   } else {
-    if (live && !confirm(`Switch ${(RIG && RIG.name) || "the radio"} from ${live.name} to ${c.name}?\nVisitors on ${live.name} won't reach you until you switch back.`)) return;
-    const here = RIG && RIG.up ? RIG.freq / 1e6 : 0;
-    f = fs.find(x => wfBand(x.mhz) === wfBand(here)) || fs[0];
+    if (live && !confirm(`Switch ${r.name} from ${oaTitle(live)} to ${m.mode}?\nVisitors on ${oaTitle(live).split(" · ").pop()} won't reach you until you switch back.`)) return;
+    f = m.freqs.find(x => x.band === (BANDS_OF(here))) || m.freqs[0];
   }
-  Promise.resolve(rigSet({hz: Math.round(f.mhz * 1e6), mode: f.side === "LSB" ? "PKTLSB" : "PKTUSB"})).then(() => setTimeout(refresh, 1500));
+  OAsel = r.key; OApick = {channel: key, band: f.band}; OAres = ""; oaRender();
+  oaGo().then(() => setTimeout(refresh, 1500));
 }
+const BANDS_OF = mhz => { const b = [["160 m",1.8,2],["80 m",3.5,4],["60 m",5.3,5.41],["40 m",7,7.3],["30 m",10.1,10.15],["20 m",14,14.35],["17 m",18.068,18.168],["15 m",21,21.45],["12 m",24.89,24.99],["10 m",28,29.7],["6 m",50,54],["2 m",144,148]].find(x => mhz >= x[1] && mhz <= x[2]); return b ? b[0] : ""; };
 $("#flowstart").onchange = async () => {
   try { await api("/api/console", {method: "PUT", json: {start_tab: $("#flowstart").value}}); S.console = {start_tab: $("#flowstart").value};
         $("#flowsaved").textContent = "saved: every browser opens here"; setTimeout(() => $("#flowsaved").textContent = "", 3000); }
