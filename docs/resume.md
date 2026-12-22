@@ -241,6 +241,11 @@ cache can lag a new release.
     Notes: [Cross-Mode Reach](reach.md#6-vara-frequencies-and-varac-etiquette).
 33. **Direction (draft):** JS8 is the starting backbone, pull-style (every unattended send is a reply). Single-mode hamlets
     keep the microsite and message store; cross-mode hamlets bridge. Notes: [Cross-Mode Reach](reach.md).
+    Decided 2026-12-22: `CALL W4C` (no bare-call shortcut); no APRS-IS yet; day/night schedule set by the user.
+34. **Rule (Rich): automatic band/mode changes only with the operator at the keyboard, with a warning on every change**
+    (check the radio is tuned, SWR sane, not stuck transmitting). **Existing code to fix:** after a restart,
+    `OnAir.restore()` retunes the CAT radio back to the sysop's saved spot by itself. It should only do that while attended,
+    with the warning; otherwise show "radio is on X, your mode wants Y: switch?". Automatic picks at start already never retune.
     - Why: on the Pi, HF packet is only on 20 m, so the band-first picker hid it on 40 m ("4 modes, 3 options").
     - Picker in one row: Radio ▾ → **Mode ▾ → Band ▾** (bands of that mode only) → frequency ± 1 kHz → Go.
     - The guard tag becomes a quiet explained line ("can answer on its own" / "only while you're here").

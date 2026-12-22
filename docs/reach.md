@@ -29,7 +29,8 @@ SDR), *super hamlet* (several HF transceivers).
 ### Visit and return (Hamlet tier)
 
 The radio stays on its home mode and leaves only for a specific job, such as delivering a message on PSK31: same band,
-a return timer, and attended or inside the automatic-control segments where the rules require. An errand, not a schedule.
+a return timer, and **only with the operator at the keyboard** (the rule in section 4), with the change-of-radio warning
+both ways. An errand, not a schedule.
 
 ### Hamlet + SDR
 
@@ -116,11 +117,15 @@ current models and prices before publishing anything:
 
 ### Mode and band switching on one transceiver
 
-- **Day/night band schedule** for the JS8 ear (20 m by day, 40 m at night), like VarAC's frequency schedule. Predictable,
-  so callers know where to find you. Small to build.
+- **Day/night band schedule** for the JS8 ear, like VarAC's frequency schedule. **The user picks the times and bands**
+  (e.g. 20 m by day, 40 m at night). Predictable, so callers know where to find you. Small to build.
 - **Visit and return** for errands (section 1).
-- **Tuning safety:** HAMLET never sends a tune carrier unattended. It relies on a resonant antenna or the radio's tuner
-  memory, and on the first transmission after a switch it reads SWR over CAT. If SWR is high, it stops, goes back, and alerts the sysop.
+- **Rule (Rich, 2026-12-22): automatic band or mode changes only with the operator at the keyboard, and a warning on
+  every change.** The warning asks the operator to check the radio is safe: tuned, SWR sane, not stuck transmitting.
+  If a scheduled change comes due while nobody is attending, HAMLET doesn't switch; it shows the change as waiting and
+  asks when the operator is back.
+- **Tuning safety on top:** HAMLET never sends a tune carrier on its own, and on the first transmission after a switch it
+  reads SWR over CAT. If SWR is high, it stops, goes back, and alerts the operator.
 
 ## 5. Calls first, message second (draft)
 
@@ -145,6 +150,12 @@ segments it can run unattended. On HF elsewhere it shows on that hamlet's consol
 the hamlet waits until W4C talks to it, and then the offer is a reply.
 
 **Build order:** (1) notice only: E tells W4C where his mail is; (2) fetch on request; (3) read receipt to A through `R`.
+
+### APRS messaging may finally get answered
+
+Rich: "I love APRS messaging but I've never heard anyone answer me." Most hams turn APRS on and look at a map app, and
+that's it. A hamlet gives APRS messaging something that always answers: `?`, `WHERE`, `MSG`, `R`, the microsite. That
+could be what gets people using it. Website idea: "From your HT, send `?` as an APRS message to W4ERJ-10."
 
 ## 6. VARA frequencies and VarAC etiquette
 
@@ -175,10 +186,10 @@ There's no official VARA frequency. The common ones are **VarAC's** calling freq
 
 ## Open questions
 
-- [ ] Should `W4C` alone (no `CALL`) work as a shortcut?
+- [x] Should `W4C` alone work as a shortcut? **No: `CALL W4C` for now** (Rich, 2026-12-22).
 - [ ] No answer: go straight to "type your message", or ask "Leave a message? Y/N" first? (Rich's flow asks first.)
-- [ ] APRS-IS (internet) to find and notify W4C when available, or radio only?
+- [x] APRS-IS (internet)? **Not yet: radio only** (Rich, 2026-12-22).
 - [ ] HF hamlet-to-hamlet legs: attended or inside the segments only, VHF fully automatic?
 - [x] Which HF backbone to start with? **JS8** (Rich, 2026-12-22), pull-style so unattended hamlets only reply.
-- [ ] Day/night band schedule for the JS8 ear: which hours, or by sunrise/sunset at the station's grid?
+- [x] Day/night schedule: **chosen by the user** (their own times and bands), not fixed (Rich, 2026-12-22).
 - [ ] `@HAMLET CALL W4C` (any hamlet that heard him) as well as asking one named hamlet?
