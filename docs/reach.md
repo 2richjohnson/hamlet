@@ -15,6 +15,10 @@ Cross-mode only works if we get around that, and if hamlets still help each othe
 | **Hamlet + SDR** | + an SDR receiver (Rich has an SDRplay) | The SDR hears every mode at once; the transceiver moves only to transmit | High: the next big project |
 | **Super hamlet** | 2+ HF transceivers (club, EOC) | Everything at once | Medium software, costly hardware |
 
+**Naming (Rich, draft):** a station like W4ERJ's (one HF radio + one VHF radio) is a **cross-mode hamlet (HF/VHF)**, not a
+super hamlet. Working names: *hamlet* (one mode), *cross-mode hamlet* (several modes, HF and/or VHF, extra radios or an
+SDR), *super hamlet* (several HF transceivers).
+
 ### Timed mode switching (WSJT-X style): no, not as the default
 
 - **It misses calls.** While the radio is on PSK31, a JS8 caller gets nothing back, and callers won't track a schedule.
@@ -69,7 +73,56 @@ Everything else is a bonus. **The choice of backbone decides what can run unatte
 - Inside the §97.221(b) segments (Net 105 packet or VARA on 14.105): hamlets can relay to each other with nobody at the console.
 - JS8 on 7.078 / 14.078 is outside them: hamlet-to-hamlet traffic only while a sysop is attending (replies are fine).
 
-## 3. Calls first, message second (draft)
+## 3. Direction for now: JS8 as the backbone (Rich, 2026-12-22, draft)
+
+"Simplify this and see how it develops."
+
+- **JS8 is the backbone** to start with: it's popular, works on weak signals, and is the easiest way to get interest.
+  Cross-mode hamlets keep **one ear on JS8**, likely 20 m by day and 40 m at night, and listen on other modes too
+  (CW, PSK31, Olivia…).
+- **A single-mode hamlet,** on whatever mode, still has the microsite and the message store. A leaves a message for C; B
+  listens for C during the TTL and tells him when he turns up.
+- **Where a hamlet has more than one mode,** it does everything above: forwards calls and messages across modes.
+
+### Why JS8, not packet, for the backbone
+
+Rich's experience: packet needs more power and suffers more in bad conditions. That matches the numbers as we understand
+them: JS8 decodes far below the noise (its normal speed down to about −24 dB SNR in 2.5 kHz), while 300-baud AFSK packet
+needs a signal well above the noise. VARA sits in between. (Figures from memory; check before quoting them on the website.)
+Packet's advantage is legal, not technical: Net 105 is inside the automatic-control segment.
+
+### The catch with JS8, and the fix: make every unattended transmission a reply
+
+JS8's usual frequencies (7.078, 14.078) are outside the §97.221(b) segments. An unattended hamlet may only *reply* there
+(≤500 Hz, and JS8 is about 50 Hz). So design the JS8 backbone as **pull**, where every step is an answer to someone who asked:
+
+1. A asks B (`CALL W4C`): B's answers are replies. ✓
+2. C later talks to E, for any reason: E's "there's a message for you at W4B" is a reply. ✓
+3. C asks B for it (`R`, or JS8Call's own inbox query: check the exact form): B's answer is a reply. ✓
+
+Only *pushing* (B telling E unprompted, or E calling C out of the blue) needs a sysop at the console. So step 1 of the build
+order, **notice only**, works unattended on JS8 from day one.
+
+## 4. Making more modes cheap (website ideas, draft)
+
+The most effective push toward real cross-mode is showing hams **low-cost ways to add a mode**. Product ideas only; check
+current models and prices before publishing anything:
+
+| Add | Example | Gives |
+|---|---|---|
+| A VHF door | a cheap HT + an AIOC or Digirig cable | APRS and VHF packet for local hams |
+| A second HF ear (receive only) | an RTL-SDR (newer ones cover HF) or an SDRplay | listen on a second band or mode; the transceiver answers |
+| A dedicated JS8 radio | a small QRP digital transceiver with CAT and USB audio in one cable (e.g. QRP Labs QMX) | one ear always on JS8 while the main radio does other modes |
+
+### Mode and band switching on one transceiver
+
+- **Day/night band schedule** for the JS8 ear (20 m by day, 40 m at night), like VarAC's frequency schedule. Predictable,
+  so callers know where to find you. Small to build.
+- **Visit and return** for errands (section 1).
+- **Tuning safety:** HAMLET never sends a tune carrier unattended. It relies on a resonant antenna or the radio's tuner
+  memory, and on the first transmission after a switch it reads SWR over CAT. If SWR is high, it stops, goes back, and alerts the sysop.
+
+## 5. Calls first, message second (draft)
 
 The headline is an **operator-assisted call**, not mail: "get me W4C". A message is what happens when the call doesn't go through.
 
@@ -93,11 +146,39 @@ the hamlet waits until W4C talks to it, and then the offer is a reply.
 
 **Build order:** (1) notice only: E tells W4C where his mail is; (2) fetch on request; (3) read receipt to A through `R`.
 
+## 6. VARA frequencies and VarAC etiquette
+
+There's no official VARA frequency. The common ones are **VarAC's** calling frequencies (USB dial), from
+[varac-hamradio.com](https://www.varac-hamradio.com/):
+
+| Band | VarAC calling |
+|---|---|
+| 80 m | 3.595 |
+| **40 m** | **7.105** (main at night) |
+| 30 m | 10.133 |
+| **20 m** | **14.105** (main by day) |
+| 17 m | 18.107 |
+| 15 m | 21.105 |
+| 12 m | 24.927 |
+| 10 m | 28.105 (Technicians too) |
+| 6 m | 50.330 |
+| 2 m FM | 144.950 |
+| 70 cm FM | 439.600 |
+
+- **Winlink VARA gateways** each publish their own frequency; there's no common one.
+- **14.105 is shared:** Net 105 packet on LSB, VarAC calling on USB.
+- **Etiquette:** VarAC calls CQ on the calling frequency with a *slot*, and the conversation moves to that slot; VarAC
+  won't forward messages or send files on a calling frequency. **HAMLET doesn't do this yet:** its VARA mode answers and
+  holds sessions on 14.105 itself. Fix (after 0.6.0): announce on the calling frequency, listen and hold sessions on a
+  nearby slot. Near 14.105 that stays inside the 20 m automatic-control segment. On 40 m, 7.105 USB is just above the
+  segment's top edge, so it's attended there.
+
 ## Open questions
 
 - [ ] Should `W4C` alone (no `CALL`) work as a shortcut?
 - [ ] No answer: go straight to "type your message", or ask "Leave a message? Y/N" first? (Rich's flow asks first.)
 - [ ] APRS-IS (internet) to find and notify W4C when available, or radio only?
 - [ ] HF hamlet-to-hamlet legs: attended or inside the segments only, VHF fully automatic?
-- [ ] Which HF backbone do hamlets agree on: Net 105 packet, VARA 14.105, or JS8?
+- [x] Which HF backbone to start with? **JS8** (Rich, 2026-12-22), pull-style so unattended hamlets only reply.
+- [ ] Day/night band schedule for the JS8 ear: which hours, or by sunrise/sunset at the station's grid?
 - [ ] `@HAMLET CALL W4C` (any hamlet that heard him) as well as asking one named hamlet?
