@@ -149,6 +149,20 @@ cache can lag a new release.
       Linux only (aplay); Windows refuses clearly, and CW ID has the same Windows gap.
     - Pitfalls found: a leading `;` makes an FT-991A answer `?;`, and rigctld ignores SIGTERM for the whole 90 s
       systemd timeout.
+26. **JS8 in "Add a radio": BUILT on main, not released.** Greg (FTDX10, fresh Pi OS Lite) is the first user.
+    - **Programs:** JF8Call run by HAMLET (Linux service stations), or the ham's own JS8Call through its TCP API
+      on 2442 (the console shows the JS8Call settings to tick).
+    - **Install:** `hamlet install jf8call` or the console's Install button (a transient unit
+      `hamlet-install-jf8call`). It builds `jf8install.PINS` (gfsk8 bd6457e + jf8call 9f47f04, v0.6.6-ALPHA) with
+      the **Qt 6.8 fix** `#include <QJsonDocument>` in mainwindow.cpp (upstream bug: worth reporting to N0GQ), into
+      `~/.local/bin/jf8call`. **Measured on the Pi 4: 349 s.**
+    - **System packages:** need sudo. The console shows `sudo apt install -y git cmake ninja-build g++ qt6-base-dev
+      qt6-websockets-dev libhamlib-dev portaudio19-dev`.
+    - **Apply** (only for JS8 channels that have `audio`, i.e. made by Add a radio): writes `~/.jf8call/settings.json`
+      (callsign, grid4, hamlet_<key> audio, NET rigctl 127.0.0.1:4532, heartbeats off, txEnabled), stopping
+      jf8call first so it can't save over the file. Also writes `jf8call.service`. JS8 channels now join the shared
+      card in .asoundrc.
+    - W4ERJ's hand-made JS8 channel (no audio field) is never touched.
 24. **Network map: BUILT on main, not released (0.6.0 waits for Rich's OK).** Mockup `mockup/network-map/`.
     - **HAMLET side:** `netmap.py` + `[map]` (`enabled`, `grid6`, `url`). The Network map tile and panel show exactly
       what's sent; the API is `/api/netmap` (`/api/map` is the Heard map). It reports every 10 min and on change, and
