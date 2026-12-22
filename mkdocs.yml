@@ -37,6 +37,7 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - About HAMLET (evolving): about.md
   - Pick Up Here: resume.md
   - Website Mockup: website.md
   - Visual Overview: visual.md
