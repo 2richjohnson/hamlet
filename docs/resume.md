@@ -221,6 +221,18 @@ cache can lag a new release.
     as the internal per-mode record and `[[channel]]` in hamlet.toml (call/SSID, frequencies, port, sound card, PTT,
     beacon), but no tab shows the word any more (checked every tab on the Pi). The Dashboard's per-mode cards became one
     "Modes running" card: one line per mode, Beacon/Announcement/CQ editors folded, switched-off modes in one line.
+30. **One mode per radio from the start: BUILT (`b3d661e`, `da08a31`, `a331d93`), on the Pi 2026-12-22.** Before, a radio
+    nobody had pressed Go for ran every mode, which is wrong for a no-CAT radio: the UV-K6 can only be on one frequency,
+    and the guard can't see its knob (a 145.010 beacon could go out on 144.390).
+    - At start (`OnAir.restore` → `pick_default`): CAT radio = the mode it's tuned to (none if on no mode's frequency);
+      no-CAT radio = its first mode. Marked `"auto"`: they follow the radio on every restart until the sysop presses Go.
+      Never retunes on its own. Dashboard shows a one-time note of what it picked (OK hides it, localStorage).
+    - No-CAT radio: picking another mode says "Turn the UV-K6 to 145.010 first, then press Go".
+    - Pi now: FT-991A → JS8 (auto, where it was tuned), UV-K6 → APRS (auto). xara-vara and fldigi-fldigi stopped.
+    - XARA exits 130 on SIGTERM, so a stopped xara-vara showed "failed": units now have `SuccessExitStatus=130 143`
+      (generator + Pi units patched, `.bak` kept).
+    - Workflow tab: off modes aren't "to look at"; step 2 mode cards now switch through Go, not just retune.
+    - Backup before this: `hamlet.toml.pre-onemode` (config unchanged; state is `onair.json`).
     - Why: on the Pi, HF packet is only on 20 m, so the band-first picker hid it on 40 m ("4 modes, 3 options").
     - Picker in one row: Radio ▾ → **Mode ▾ → Band ▾** (bands of that mode only) → frequency ± 1 kHz → Go.
     - The guard tag becomes a quiet explained line ("can answer on its own" / "only while you're here").
