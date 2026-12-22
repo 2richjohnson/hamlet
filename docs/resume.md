@@ -282,6 +282,12 @@ cache can lag a new release.
     speech hook; voice with Piper (espeak-ng fallback), or CW. **Part 97:** voice/CW replies aren't data (§97.221), so on
     simplex attended only (guard); unattended only on a repeater with its owner. Optional PIN for reading your own mail.
     Fiddly bit: playing speech into Direwolf's sound card. Effort about a week; mockup the key card first.
+40. **TO DO: Local Info object on APRS** (WB4APR's Local Info Initiative, Rich 2026-12-22). The hamlet sends itself as an
+    APRS object, e.g. `;W4ERJ-HL*` with a frequency in the comment ("hamlet JS8 7.078 msg ? to W4ERJ-10"), so APRS radio
+    screens list it and Kenwood/Yaesu can tune from it (check the frequency-object format, aprs.org/localinfo.html).
+    Keep it local: our own path only (no WIDE2-2), slow (30 min), and only when the channel is clear (Direwolf does
+    that). Fits protocol.md's "local info" record. Credit + quote of his Universal Text Messaging goal: done on
+    w4erj.com (What is HAMLET, About).
 
 ## Radio setup notes (FT-991A, digital)
 
