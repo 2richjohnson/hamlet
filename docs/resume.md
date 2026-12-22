@@ -149,23 +149,26 @@ cache can lag a new release.
       Linux only (aplay); Windows refuses clearly, and CW ID has the same Windows gap.
     - Pitfalls found: a leading `;` makes an FT-991A answer `?;`, and rigctld ignores SIGTERM for the whole 90 s
       systemd timeout.
-27. **Radio-first redesign: MOCKUP `mockup/radio-first/`, waiting for Rich's OK** (asked 2026-12-21).
-    - **Radios tab** = hardware cards (CAT, sound card, PTT, power; Detect / Test CAT / Tune) plus a "modes this
-      radio may run" tick box per mode.
-    - **Dashboard** = Radio ▾ → band chips → mode list (guard tag per mode) → frequency (± 1 kHz where practical)
-      → Go. Radios without CAT show their fixed frequency.
-    - **Rich's rule: one mode per radio.** Go starts only that mode's modem on the radio and stops the others.
-      Multi-mode listening (several modes on one frequency) is HELD.
-    - **Later:** a "shared spot" option (Net 105: packet LSB + VarAC USB, eventually Mercury / Modem73), and an
-      **SDR receiver** watching several frequencies at once that can move a transmit radio to answer. Rich has an
-      SDRplay.
-    - Channels stay as the hidden internal unit; existing configs are converted by sound card, with a backup.
-    - **Announcement pop-up after Go (Rich's idea; in the mockup):** HF modes only (JS8 @ALLCALL that doubles as the
-      HELLO; PSK31 CQ with "To visit, send: W4ERJ DE YOURCALL MENU K"; HF packet UI beacon + HELLO; VARA CQ frame +
-      CW ID). Attended, through the guard, listen first. Asks once per mode+band per 30 min, with a "don't ask for
-      this mode" option. The text is editable except VARA's. It reuses the existing HELLO, ALLCALL and VARA CQ code.
-    - **Risks:** dashboard picker LOW; hiding channel names LOW; radio cards + Apply MEDIUM; `[[radio]]` config
-      migration MEDIUM-HIGH; CW mode HIGH (later).
+27. **Radio first: BUILT on main (`525fdd8`, `03069e6`, `dc8d089`), not released; on the Pi since 2026-12-22.**
+    Mockup `mockup/radio-first/`. Code `onair.py`, `guard.inactive`, `/api/onair*`, Dashboard and Radios tab.
+    - **No config change.** Radios are derived from the existing `[[channel]]` entries, one per sound card. The CAT
+      radio is the `[rig]` card; JS8 without a card belongs to it. Names come from optional `[radios.<card>] name`
+      (Rename button), else the rig name, else "(UV-K6)" from a channel name. A `[[radio]]` migration is NOT needed.
+    - **Dashboard:** radio cards (live mode and frequency) → Radio ▾ → band chips → modes with the guard's
+      tag → frequency ± 1 kHz (CAT) or fixed (no CAT) → **Go**. The picker starts on the mode the radio is tuned to.
+    - **Go** = tune (CAT), start that mode's program, stop the radio's other mode programs, close sessions on those
+      channels, and the guard refuses sending on them ("off" on the channel cards). Saved in `<data>/onair.json` and
+      restored on restart. **Until the first Go, nothing changes:** every mode listens, as before.
+    - **Announcement pop-up after Go:** CAT radios only, through the guard (attended). JS8 @ALLCALL HELLO, packet
+      UI HELLO, PSK31 text, VARA CQ (fixed text). Once per mode+band per 30 min; "don't ask for this mode" goes in
+      `[console] announce_never`. The old HELLO banner stays quiet for that channel.
+    - **Radios tab:** one card per radio (sound card, PTT, modes with Details/Remove, "+ Add a mode"), with the CAT
+      and Tune sections inside the CAT radio's card. Per-mode settings are folded under "Mode details".
+    - **NOT tried on air yet:** pressing Go on the Pi (it restarts services), and the pop-up's Send.
+    - **Rich to decide:** the Pi has a second APRS channel `aprs2` ("APRS", W4ERJ-10, port 12, same AIOC) that shows
+      up as a duplicate APRS on the UV-K6. It looks like a leftover; remove it?
+    - **Later:** a "shared spot" option (Net 105: packet LSB + VarAC USB, eventually Mercury / Modem73), an
+      **SDR receiver** watching several frequencies, CW as a mode (HIGH risk).
 26. **JS8 in "Add a radio": BUILT on main, not released.** Greg (FTDX10, fresh Pi OS Lite) is the first user.
     - **Programs:** JF8Call run by HAMLET (Linux service stations), or the ham's own JS8Call through its TCP API
       on 2442 (the console shows the JS8Call settings to tick).
