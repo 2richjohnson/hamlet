@@ -677,7 +677,11 @@ function oaRadio() { return OA && (OA.radios.find(r => r.key === OAsel) || OA.ra
 function oaNow(r) {
   const st = OA.state[r.key];
   const m = st && r.modes.find(x => x.channel === st.channel);
-  if (!m) return {label: "every mode listening", sub: "pick one below", m: null};
+  if (!m) {
+    const live = r.cat && typeof RIG !== "undefined" && RIG && RIG.up ? oaMatch(r) : null;
+    return live ? {label: `${live.m.mode} · ${(RIG.freq / 1e6).toFixed(3)} ${RIG.mode || ""}`, sub: "every mode listening (press Go to run just this one)", m: null}
+                : {label: "every mode listening", sub: "pick one below", m: null};
+  }
   const live = r.cat && typeof RIG !== "undefined" && RIG && RIG.up ? RIG.freq / 1e6 : st.mhz;
   return {label: `${m.mode}${live ? " · " + (+live).toFixed(3) : ""}${st.side ? " " + st.side : ""}`, sub: `${m.program} listening`, m};
 }
@@ -714,11 +718,24 @@ function oaGlanceHtml() {
     return `<div class="gl${x.key === OAsel ? " sel" : ""}" onclick="OAsel='${x.key}';oaDefaults();oaRender()"><div class="t"><b>${esc(x.name)}</b><span class="small muted">${x.cat ? "CAT" : "no CAT"}</span></div>
       <div class="big">${esc(n.label)}</div><div class="small muted">${esc(n.sub)}</div></div>`; }).join("");
 }
-function oaGlance() { const g = $("#onair .glance"); if (g && OA) g.innerHTML = oaGlanceHtml(); }
+let OAfollowed = false;  // once, when the radio's frequency first arrives: start the picker where the radio is
+function oaGlance() {
+  if (OA && !OAfollowed && typeof RIG !== "undefined" && RIG && RIG.up) { OAfollowed = true; const r = oaRadio(); if (r && r.cat) { oaDefaults(); oaRender(); return; } }
+  const g = $("#onair .glance"); if (g && OA) g.innerHTML = oaGlanceHtml();
+}
+function oaMatch(r) {  // the mode and frequency the CAT radio is on right now (by frequency and sideband)
+  if (!(typeof RIG !== "undefined" && RIG && RIG.up)) return null;
+  const now = RIG.freq / 1e6, side = /LSB/.test(RIG.mode || "") ? "LSB" : /USB/.test(RIG.mode || "") ? "USB" : "";
+  for (const m of r.modes) for (const f of m.freqs)
+    if (Math.abs(f.mhz - now) <= 0.003 && (!f.side || !side || f.side === side)) return {m, f};
+  return null;
+}
 function oaDefaults() {
   const r = oaRadio(); if (!r) return;
-  const st = OA.state[r.key], m = st && r.modes.find(x => x.channel === st.channel);
-  const f = m && (m.freqs.find(x => Math.abs(x.mhz - (st.mhz || 0)) < 0.01) || m.freqs[0]);
+  const st = OA.state[r.key];
+  let m = st && r.modes.find(x => x.channel === st.channel);
+  let f = m && (m.freqs.find(x => Math.abs(x.mhz - (st.mhz || 0)) < 0.01) || m.freqs[0]);
+  if (!m && r.cat) { const hit = oaMatch(r); if (hit) { m = hit.m; f = hit.f; } }
   const first = r.modes.find(x => !x.receive_only && x.freqs.length);
   OApick = m && f ? {band: f.band, channel: m.channel} : {band: first ? first.freqs[0].band : "", channel: first ? first.channel : ""};
 }
@@ -1369,11 +1386,11 @@ function helloOffer() {
 function helloCard(c) {
   const where = RIG && RIG.up ? `${(RIG.freq / 1e6).toFixed(3)} ${esc(RIG.mode || "")}` : esc(c.freq);
   if (c.kind === "vara") return `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text);margin-bottom:12px"><div style="width:100%">
-    <b>Now on ${esc(c.name)}</b> · <span class="mono">${where}</span><div style="margin-top:4px">VARA can't carry a HELLO (it only sends CQ frames), but a CQ lets VarAC users see you.</div>
+    <b>Now on ${esc(oaTitle(c))}</b> · <span class="mono">${where}</span><div style="margin-top:4px">VARA can't carry a HELLO (it only sends CQ frames), but a CQ lets VarAC users see you.</div>
     <div class="row" style="margin-top:8px"><button class="btn pri" onclick="helloVaraCq('${c.key}')">Send a VARA CQ</button><button class="btn" onclick="helloLater('${c.key}')">Not now</button></div></div></div>`;
   const text = (S.hello || {})[c.key] || "";
   return `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text);margin-bottom:12px"><div style="width:100%">
-    <b>Now on ${esc(c.name)}</b> · <span class="mono">${where}</span><div style="margin-top:4px">Announce this hamlet? Other HAMLET nodes that hear it answer within a minute or so, and show up under <i>Other hamlets</i>.</div>
+    <b>Now on ${esc(oaTitle(c))}</b> · <span class="mono">${where}</span><div style="margin-top:4px">Announce this hamlet? Other HAMLET nodes that hear it answer within a minute or so, and show up under <i>Other hamlets</i>.</div>
     <div class="mono small" style="margin:6px 0;padding:6px 8px;background:#0b1520;border-radius:6px">${esc(text)}</div>
     <div class="row"><button class="btn pri" onclick="helloSend('${c.key}')">Send HELLO</button><button class="btn" onclick="helloLater('${c.key}')">Not now</button>
     <span class="small muted">Sent as you, from the console.</span></div></div></div>`;
@@ -1930,8 +1947,8 @@ function rigWhere(r) {
   const live = mine.filter(near);
   if (live.length) {
     const rest = mine.filter(c => !near(c));
-    return `<div class="small" style="margin-top:8px"><span class="ok">●</span> On <b>${live.map(c => esc(c.name)).join(", ")}</b>`
-      + (rest.length ? `<span class="muted">. ${rest.map(c => esc(c.name)).join(", ")} ${rest.length > 1 ? "wait" : "waits"} until you tune there.</span>` : "") + `</div>`;
+    return `<div class="small" style="margin-top:8px"><span class="ok">●</span> On <b>${live.map(c => esc(oaTitle(c))).join(", ")}</b>`
+      + (rest.length ? `<span class="muted">. ${rest.map(c => esc(oaTitle(c))).join(", ")} ${rest.length > 1 ? "wait" : "waits"} until you tune there.</span>` : "") + `</div>`;
   }
   const spot = (r.net && !/MHz$/.test(r.net)) ? ` (${esc(r.net.split(" · ")[0])})` : "";
   return `<div class="alert" style="margin-top:8px"><b>No channel is set up for ${mhz.toFixed(3)} ${esc(r.mode || "")}${spot}.</b>
