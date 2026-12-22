@@ -6,8 +6,12 @@ from [radios.<key>] name = "..." when set, else the rig's name, else the channel
 
 The Dashboard's Go puts a radio on one mode: it tunes the rig (when it has CAT), starts that mode's program, stops the
 radio's other mode programs, and tells the guard the other modes are off (they can't send, not even replies). Direwolf
-keeps running for the other radios. The choice is saved in <data>/onair.json and put back after a restart. With no
-choice saved, a radio runs every mode, as before.
+keeps running for the other radios. The choice is saved in <data>/onair.json and put back after a restart.
+
+A radio always has one mode, even before the first Go (pick_default): a CAT radio gets the mode it's tuned to (none if
+it's on no mode's frequency: then the guard's real-frequency check holds unattended sends, as before); a radio without
+CAT gets its first mode, because HAMLET can't see its knob and must not, say, send a 145.010 packet beacon on 144.390.
+Those picks are marked "auto" until the sysop presses Go, so the Dashboard can say what it chose.
 """
 from __future__ import annotations
 
@@ -154,6 +158,26 @@ def inactive(cfg, st: dict) -> dict[str, str]:
     return off
 
 
+def pick_default(r: Radio, rig_mhz: float | None = None, rig_mode: str = "") -> dict | None:
+    """The mode a radio is on when nobody has pressed Go yet (see the module docstring)."""
+    modes = [c for c in r.channels if c.freqs] or list(r.channels)
+    if not modes:
+        return None
+    if r.cat:
+        if not rig_mhz:
+            return None
+        side = "LSB" if "LSB" in (rig_mode or "").upper() else "USB" if "USB" in (rig_mode or "").upper() else ""
+        for c in modes:
+            for f, s in c.freqs:
+                if abs(f - rig_mhz) <= 0.003 and (not s or not side or s == side):
+                    return {"channel": c.key, "mhz": round(rig_mhz, 4), "side": s, "auto": True}
+        return None
+    sendable = [c for c in modes if not c.receive_only] or modes
+    c = sendable[0]
+    f, s = (c.freqs[0] if c.freqs else (None, ""))
+    return {"channel": c.key, "mhz": f, "side": s, "auto": True}
+
+
 # ------------------------------------------------------------------ programs
 class Programs:
     """Start/stop a mode's program: user services (Pi) or HAMLET's own supervisor (Windows). Else nothing."""
@@ -191,6 +215,7 @@ class OnAir:
         self.h, self.now = h, now
         self.programs = programs or Programs(h.cfg, getattr(h, "supervisor", None))
         self.state = load_state(h.data_dir)
+        self.sleep = asyncio.sleep  # tests make the rigctld wait instant
 
     def view(self) -> dict:
         rs = radios(self.h.cfg)
@@ -266,26 +291,57 @@ class OnAir:
             await self.programs.set(keep, True)
         return sorted(set(stopped))
 
+    async def _rig_now(self) -> tuple[float | None, str]:
+        """The CAT radio's frequency (MHz) and mode, waiting a little for rigctld after a restart."""
+        if self.h.rig is None:
+            return None, ""
+        for i in range(6):
+            try:
+                st = await self.h.rig.refresh()
+                if st.get("freq"):
+                    return st["freq"] / 1e6, st.get("mode", "") or ""
+            except Exception:  # noqa: BLE001
+                pass
+            if i < 5:
+                await self.sleep(10)
+        return None, ""
+
     async def restore(self) -> None:
-        """After a restart: the gate and programs as saved, and the CAT radio back on its spot."""
-        if not self.state:
-            return
+        """After a restart: the gate and programs as saved, and the CAT radio back on its spot.
+        Radios nobody has chosen a mode for yet get one (pick_default), so none runs every mode at once."""
+        changed = False
+        for r in radios(self.h.cfg):
+            s = self.state.get(r.key)
+            if s and s.get("channel") in [c.key for c in r.channels] and not s.get("auto"):
+                continue  # the sysop's own choice
+            mhz, mode = await self._rig_now() if r.cat else (None, "")
+            pick = pick_default(r, mhz, mode)
+            if pick and (not s or s.get("channel") != pick["channel"]):
+                self.h.store.log(pick["channel"], "onair", f"{r.name}: started on "
+                                 f"{mode_label(next(c for c in r.channels if c.key == pick['channel']))}"
+                                 + (" (where it's tuned)" if r.cat else " (its first mode; it has no CAT)"))
+            if pick:
+                self.state[r.key] = {**pick, "ts": self.now()}
+                changed = True
+            elif s:
+                del self.state[r.key]  # an old automatic pick, and the radio is now on no mode's frequency
+                changed = True
+        if changed:
+            save_state(self.h.data_dir, self.state)
+            self.h.bus.publish("onair", radio="", channel="", text="modes picked at start")
         self.h.station.guard.inactive = inactive(self.h.cfg, self.state)
         for r in radios(self.h.cfg):
-            if r.key in self.state:
-                with contextlib.suppress(Exception):
-                    await self._apply(r)
-                s = self.state[r.key]
-                if r.cat and self.h.rig is not None and s.get("mhz"):
-                    for _ in range(6):  # rigctld may still be starting
-                        try:
-                            st = await self.h.rig.refresh()
-                            if abs(st.get("freq", 0) / 1e6 - s["mhz"]) > 0.0005:
-                                await self.h.rig.tune(int(round(s["mhz"] * 1e6)),
-                                                      RIG_MODE.get(s.get("side", "")) or ("PKTFM" if s["mhz"] >= 30 else None))
-                            break
-                        except Exception:  # noqa: BLE001
-                            await asyncio.sleep(10)
+            s = self.state.get(r.key)
+            if not s:
+                continue
+            with contextlib.suppress(Exception):
+                await self._apply(r)
+            if r.cat and not s.get("auto") and self.h.rig is not None and s.get("mhz"):  # back on the sysop's spot
+                mhz, _ = await self._rig_now()
+                if mhz and abs(mhz - s["mhz"]) > 0.0005:
+                    with contextlib.suppress(Exception):
+                        await self.h.rig.tune(int(round(s["mhz"] * 1e6)),
+                                              RIG_MODE.get(s.get("side", "")) or ("PKTFM" if s["mhz"] >= 30 else None))
 
     # ------------------------------------------------------------------ announce
     def announcement(self, channel: str) -> dict:

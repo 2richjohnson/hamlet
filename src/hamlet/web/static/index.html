@@ -696,12 +696,13 @@ function oaNow(r) {
   const st = OA.state[r.key];
   const m = st && r.modes.find(x => x.channel === st.channel);
   if (!m) {
-    const live = r.cat && typeof RIG !== "undefined" && RIG && RIG.up ? oaMatch(r) : null;
-    return live ? {label: `${live.m.mode} · ${(RIG.freq / 1e6).toFixed(3)} ${RIG.mode || ""}`, sub: "every mode listening (press Go to run just this one)", m: null}
-                : {label: "every mode listening", sub: "pick one below", m: null};
+    const up = r.cat && typeof RIG !== "undefined" && RIG && RIG.up;
+    return up ? {label: `no mode · ${(RIG.freq / 1e6).toFixed(3)} ${RIG.mode || ""}`, sub: "no mode uses this frequency: pick one below", m: null}
+              : {label: "no mode yet", sub: r.cat ? "waiting for the radio to answer over CAT" : "pick one below", m: null};
   }
   const live = r.cat && typeof RIG !== "undefined" && RIG && RIG.up ? RIG.freq / 1e6 : st.mhz;
-  return {label: `${m.mode}${live ? " · " + (+live).toFixed(3) : ""}${st.side ? " " + st.side : ""}`, sub: `${m.program} listening`, m};
+  const how = st.auto ? (r.cat ? " · picked where it's tuned" : " · its first mode (no CAT)") : "";
+  return {label: `${m.mode}${live ? " · " + (+live).toFixed(3) : ""}${st.side ? " " + st.side : r.cat ? "" : " FM"}`, sub: `${m.program} listening${how}`, m};
 }
 function oaRender() {
   const el = $("#onair"); if (!el) return;
@@ -715,7 +716,14 @@ function oaRender() {
   const f = sel.freqs.find(x => x.band === OApick.band) || sel.freqs[0];
   OApick.band = f.band;
   const tg = OAtags[sel.channel + "|" + f.mhz];
-  el.innerHTML = `<div class="glance">${glance}</div><div class="card" style="margin-bottom:14px">
+  const autos = OA.radios.filter(x => OA.state[x.key] && OA.state[x.key].auto);
+  const note = autos.length && !localStorage.getItem("oaNoteSeen")
+    ? `<div class="alert" style="margin-bottom:10px"><div style="width:100%"><b>HAMLET now runs one mode per radio.</b> It picked:
+        ${autos.map(x => { const mm = x.modes.find(y => y.channel === OA.state[x.key].channel);
+          return `<b>${esc(x.name)}</b> → ${esc(mm.mode)} <span class="muted">(${x.cat ? "where it's tuned" : "its first mode; it has no CAT"})</span>`; }).join(" · ")}.
+        The radio's other modes are off until you pick them here.</div><button class="btn" onclick="localStorage.setItem('oaNoteSeen','1');oaRender()">OK</button></div>` : "";
+  const st0 = OA.state[r.key], knob = !r.cat && (!st0 || st0.channel !== sel.channel || Math.abs((st0.mhz || 0) - f.mhz) > 0.0005);
+  el.innerHTML = `${note}<div class="glance">${glance}</div><div class="card" style="margin-bottom:14px">
     <div class="pick">
       <label class="small">Radio<select id="oa-r">${OA.radios.map(x => `<option value="${x.key}"${x.key === OAsel ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
       <label class="small">Mode<select id="oa-m">${modes.map(m => `<option value="${m.channel}"${m.channel === sel.channel ? " selected" : ""}>${esc(m.mode)}</option>`).join("")}</select></label>
@@ -728,7 +736,7 @@ function oaRender() {
     <div class="why"><span class="mono">${OA_SIDE(f.side)} · ${esc(sel.program)}</span><span>·</span>${tg === true
         ? `<span class="otag auto" title="Inside an automatic-control segment (§97.221(b))">✓ can answer on its own</span><span>HAMLET may reply and beacon here while you're away.</span>`
         : tg === false ? `<span class="otag attd" title="Outside the automatic-control segments (§97.221(b))">◐ only while you're here</span><span>HAMLET sends here only while you're at the console; replies wait otherwise.</span>`
-        : `<span>checking the rules …</span>`}${r.cat ? "" : `<span>· Set the frequency on the radio itself.</span>`}</div>
+        : `<span>checking the rules …</span>`}${r.cat ? "" : knob ? `<span class="warnc">· Turn the ${esc(r.name)} to ${f.mhz.toFixed(3)} first, then press Go: HAMLET can't see its knob.</span>` : `<span>· HAMLET can't see this radio's knob: keep it on ${f.mhz.toFixed(3)}.</span>`}</div>
     <div id="oa-res" class="small" style="margin-top:8px">${OAres}</div></div>`;
   $("#oa-r").onchange = e => { OAsel = e.target.value; OAres = ""; oaDefaults(); oaRender(); };
   $("#oa-m").onchange = e => { const keep = OApick.band; OApick.channel = e.target.value; OApick.band = keep; OAres = ""; oaRender(); };

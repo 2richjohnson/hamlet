@@ -198,9 +198,56 @@ def test_restore_after_restart(tmp_path):
     h2, oa2, cmds2, *_ = env(tmp_path)
     h2.rig.state["freq"] = 7_104_000                                                 # the radio came up elsewhere
     asyncio.run(oa2.restore())
-    assert set(h2.station.guard.inactive) == {"net105", "vara", "fldigi"}
+    assert set(h2.station.guard.inactive) == {"net105", "vara", "fldigi", "vhf"}     # (the UV-K6 got its first mode)
     assert cmds2 == ["stop xara-vara", "stop fldigi-fldigi", "start jf8call"] and h2.rig.tunes == [(14_078_000, "PKTUSB")]
-    assert inactive(h2.cfg, {}) == {}                                               # nothing chosen: every mode runs
+    assert inactive(h2.cfg, {}) == {}
+
+
+def test_first_start_gives_every_radio_one_mode(tmp_path):
+    h, oa, cmds, ended, logs, events = env(tmp_path, attended=False)
+    h.rig.state.update(freq=7_078_000, mode="PKTUSB")
+    asyncio.run(oa.restore())
+    st = json.loads((tmp_path / "onair.json").read_text())
+    assert (st["CODEC"]["channel"], st["CODEC"]["auto"]) == ("js8", True)         # CAT: where it's tuned
+    assert (st["AllInOneCable"]["channel"], st["AllInOneCable"]["mhz"]) == ("aprs", 144.39)   # no CAT: its first mode
+    assert set(h.station.guard.inactive) == {"net105", "vara", "fldigi", "vhf"}
+    assert "UV-K6 is on APRS 144.390" in h.station.guard.inactive["vhf"]           # no 145.010 beacon on 144.390
+    assert h.rig.tunes == []                                                       # never retunes on its own
+    assert cmds == ["stop xara-vara", "stop fldigi-fldigi", "start jf8call"]
+    assert any("(where it's tuned)" in l[2] for l in logs) and any("has no CAT" in l[2] for l in logs)
+    assert events[-1][0] == "onair"
+
+
+def test_automatic_pick_follows_the_radio_until_go(tmp_path):
+    h, oa, *_ = env(tmp_path, attended=False)
+    h.rig.state.update(freq=14_200_000, mode="USB")                                # on no mode's frequency
+    asyncio.run(oa.restore())
+    assert "CODEC" not in oa.state and set(h.station.guard.inactive) == {"vhf"}
+    h2, oa2, *_ = env(tmp_path, attended=False)
+    h2.rig.state.update(freq=14_105_000, mode="PKTLSB")                            # restarted, now on Net 105
+    asyncio.run(oa2.restore())
+    assert oa2.state["CODEC"]["channel"] == "net105" and oa2.state["CODEC"]["auto"]
+    h2.station.guard.activity()
+    asyncio.run(oa2.go("CODEC", "vara", 14.105, "USB"))                            # the sysop's choice sticks
+    assert "auto" not in oa2.state["CODEC"]
+    h3, oa3, *_ = env(tmp_path, attended=False)
+    h3.rig.state.update(freq=7_078_000, mode="PKTUSB")
+    asyncio.run(oa3.restore())
+    assert oa3.state["CODEC"]["channel"] == "vara" and h3.rig.tunes == [(14_105_000, "PKTUSB")]
+
+
+def test_cat_radio_not_answering_gets_no_automatic_mode(tmp_path):
+    h, oa, *_ = env(tmp_path, attended=False)
+    slept = []
+
+    async def nap(s):
+        slept.append(s)
+
+    async def dead():
+        raise OSError("rigctld not running")
+    oa.sleep, h.rig.refresh = nap, dead
+    asyncio.run(oa.restore())
+    assert "CODEC" not in oa.state and oa.state["AllInOneCable"]["channel"] == "aprs" and len(slept) == 5
 
 
 def test_announcement_offers(tmp_path):
@@ -222,7 +269,7 @@ def test_api_routes(tmp_path):
     h = build(load_config(tmp_path / "hamlet.toml"), tmp_path)
     c = TestClient(create_app(h))
     v = c.get("/api/onair").json()
-    assert [r["key"] for r in v["radios"]] == ["AllInOneCable", "CODEC"] and v["off"] == {}
+    assert [r["key"] for r in v["radios"]] == ["AllInOneCable", "CODEC"]
     c.post("/api/attend", json={"here": True})
     r = c.post("/api/onair", json={"radio": "AllInOneCable", "channel": "aprs"})
     assert r.status_code == 200 and r.json()["off"] == {"vhf": "UV-K6 is on APRS 144.390"}
