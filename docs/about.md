@@ -58,6 +58,32 @@ On JS8 that means picking W4B as the destination in JS8Call and typing the words
 `W4A: W4B MSG W4C MEET 40M 2100Z`. JS8Call's own store-and-forward form, `W4B MSG TO:W4C …`, works too (built), so
 JS8 regulars don't have to learn anything new.
 
+### The same request on every mode
+
+The words never change; only how you address the hamlet does, and each mode keeps its own habit.
+
+| Mode | W4A sends | Status |
+|---|---|---|
+| **CW** | `W4B DE W4A MSG W4C QRV 40M 2100Z K` | **not built** (see below) |
+| **PSK31, RTTY, Olivia, MFSK, THOR** (fldigi) | `W4B DE W4A MSG W4C QRV 40M 2100Z K` | built |
+| **JS8** | pick W4B in JS8Call, type `MSG W4C QRV 40M 2100Z` | built |
+| **APRS** | an APRS message *to* W4B's APRS call (e.g. W4B-10): `MSG W4C QRV 40M 2100Z` | built (67 characters per message) |
+| **VHF / HF packet** | connect to W4B (`C W4B-?`), type `MSG W4C QRV 40M 2100Z`, then `B` | built |
+| **VARA** | connect to W4B from VarAC or similar, type the same words | built (attended where the guard requires it) |
+
+`W4B DE W4A … K` is how keyboard-mode operators already frame an over; HAMLET only adds the six words.
+
+### CW
+
+- **Receiving is the easy part.** fldigi has a CW decoder, and HAMLET already runs fldigi. Clean, machine-keyed CW
+  decodes well; hand-sent CW with uneven spacing will sometimes decode wrong.
+- **Sending is the rule that matters.** Automatic control (§97.221) covers RTTY and data, not CW. HAMLET may *answer* in
+  CW only while the sysop is at the console. Unattended it could decode and store a CW message, but not send "Stored".
+- **Short words for CW:** `?` is one character (··−−··); `MSG`, `R` and `73` already suit CW. `WHERE` could get a short
+  form such as `QTH?` (idea).
+- **Risk: HIGH** (decoder tuning, keying, attended-only). Suggested order: `CALL` and the three small steps first, then CW as
+  decode-only plus attended replies. That fits CW well: a CW operator is usually happy to wait for a human answer.
+
 ### Why so few words
 
 Packet's problem is that hardly anyone remembers the commands, so people end up searching the web to use it. HAMLET's
@@ -69,12 +95,15 @@ answer:
 - **Each mode's own habits are accepted too** (JS8Call's `MSG TO:`). A possible next one is JS8's relay form
   `W4B>W4C`, read as `MSG W4C` (idea, not built).
 
-## Practical next steps (in order, all small)
+## Practical next steps (in order; 1–3 are small)
 
-1. **"Mail for" in HELLO:** each hamlet's HELLO names the calls it holds mail for, so any hamlet that hears W4C can tell
-   him. The message stays where it was left (already on the list, item 13).
-2. **`WHERE` across hamlets:** answer from what peer hamlets report, not only from this one ([Cross-Mode Calls](crossmode.md#asking-other-hamlets-where-is-w2abc)).
+1. **"Mail for" in HELLO:** each hamlet's HELLO names the calls it holds mail for (`… MAIL W4C`). If W4D hears that and
+   later hears W4C on any mode, it tells him "a message for you at W4B". The message stays where it was left (already
+   on the list, item 13).
+2. **`WHERE` across hamlets:** hamlets share a short "heard lately" list in their HELLO exchanges, so W4B can answer
+   "W4C heard 40 min ago at W4D on APRS" with no extra transmissions ([Cross-Mode Calls](crossmode.md#asking-other-hamlets-where-is-w2abc)).
 3. **Winlink for anyone** as the long-haul route, for hams known to use Winlink.
 4. **`CALL`:** introduce first; relay live only when attended or legal.
-5. **Later idea:** Winlink peer-to-peer through Pat for hamlet-to-hamlet mail with no internet, using a protocol that
+5. **CW:** decode-only plus attended replies (above).
+6. **Later idea:** Winlink peer-to-peer through Pat for hamlet-to-hamlet mail with no internet, using a protocol that
    already exists.
