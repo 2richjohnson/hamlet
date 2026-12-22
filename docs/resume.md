@@ -270,6 +270,12 @@ cache can lag a new release.
     cluster of equal hamlets (store sync, who answers, one guard across boxes, failover: too fragile). First step: check
     which channel kinds already honour `host` (JS8 API, rigctld, Direwolf KISS/AGW) and what Direwolf needs to accept LAN
     clients; then a "this radio is on another Pi" option in Add a radio. Test bed: Rich's second node at .220 (AIOC).
+38. **TO DO: external KISS TNC (USB, serial or Bluetooth)** (Rich, 2026-12-22: TH-D74 / Bluetooth TNC). A mode whose
+    modem is outside HAMLET: KISS over a serial port (`/dev/rfcomm0`, `/dev/ttyACM0`, Windows COM) or TCP, instead of
+    Direwolf + a sound card. Covers TH-D74/D75 and Mobilinkd TNC3 (classic Bluetooth SPP), NinoTNC, TNC-Pi, Kantronics.
+    Quiet auto-reconnect and "TNC offline" on the radio card; no waterfall, no CAT (frequency is declared, like the UV-K6).
+    Pairing stays in the OS (bluetoothctl / Windows Settings), HAMLET only explains it. BLE-only TNCs (TNC4?) later.
+    Packet/APRS only. Effort: a day or two plus the Add a radio card.
 
 ## Radio setup notes (FT-991A, digital)
 
