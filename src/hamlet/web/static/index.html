@@ -2037,9 +2037,10 @@ function lsToggle(tile) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { toast("This browser can't play audio"); return; }
     LS.ctx = new AC(); LS.gain = LS.ctx.createGain(); LS.gain.gain.value = 0.9; LS.gain.connect(LS.ctx.destination);
   }
-  LS.ctx.resume(); LS.tile = tile; LS.next = 0; lsBtns();
+  LS.ctx.resume();
   const streaming = tile === "main" ? !!WF.ws : !!(MWF[tile] && MWF[tile].ws);
-  if (!streaming) { if (!WF.ws) $("#wfgo").click(); else mwfStart(); }
+  if (!streaming) { if (!WF.ws) $("#wfgo").click(); else mwfStart(); }  // start the waterfalls first (starting resets them)
+  LS.tile = tile; LS.next = 0; lsBtns();
   toast("🔊 Listening (about half a second behind the radio)");
 }
 function lsFeed(f) {
