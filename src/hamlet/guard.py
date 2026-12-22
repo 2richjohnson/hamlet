@@ -77,6 +77,7 @@ class Guard:
         self.audit: collections.deque = collections.deque(maxlen=500)
         self.on_audit = None  # optional callback(dict)
         self.actual_mhz = lambda ch: None  # radio's real frequency (rigctld), when known
+        self.inactive: dict[str, str] = {}  # channel key -> why it's off: its radio is on another mode (onair.py)
 
     # --- control state
     def activity(self) -> None:
@@ -142,6 +143,8 @@ class Guard:
             return False, "listen-only station ([station] listen_only = true)"
         if getattr(ch, "receive_only", False):
             return False, f"receive-only channel ({ch.key}: receive_only = true)"
+        if kind != "test" and getattr(ch, "key", None) in self.inactive:  # Tune is about the radio, not a mode
+            return False, f"{self.inactive[ch.key]} (Dashboard): this mode is off"
         if payload is not None and not plain_text(payload):
             return False, "not plain text (§97.113(a)(4))"
         return self._rule(ch, kind, state)

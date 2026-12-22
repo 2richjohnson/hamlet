@@ -171,7 +171,7 @@ class Station:
                 "terms": list(self.terms), "pages": list(self.pages), "vara": self.vara_state,
                 "keyboard": {k: {"up": l.up, "modem": l.modem, "error": l.error, "tx": l.transmitting}
                              for k, l in self.keyboards.items()},
-                "outbox": sum(len(q) for q in self.outbox.values())}
+                "outbox": sum(len(q) for q in self.outbox.values()), "off": dict(self.guard.inactive)}
 
     # ---------------------------------------------------------------- KISS side
     async def _kiss_loop(self) -> None:
@@ -837,6 +837,10 @@ class Station:
                 self._attempts.pop((f.port, remote), None)
                 self.terms[remote] = TermSession(f.port, own)
                 self.bus.publish("term", call=remote, text=f"*** CONNECTED to {remote}", state="up")
+            elif ch is not None and ch.key in self.guard.inactive:  # its radio is on another mode: hang up
+                self._agw(AgwFrame("d", f.port, own, remote))
+                self.bus.publish("guard", channel=ch.key, kind="connect", text=f"{remote} connected on {ch.name}, "
+                                 f"but {self.guard.inactive[ch.key]}: disconnected", state=self.guard.state())
             else:
                 key = ch.key if ch else str(f.port)
                 self.sessions[remote] = PktSession(f.port, own, key)
@@ -911,6 +915,18 @@ class Station:
                 break
             await asyncio.sleep(1)
         self._agw(AgwFrame("d", port, own, remote))
+
+    def sessions_on_channels(self, keys: set) -> list[str]:
+        return [c for c, s in self.sessions.items() if s.channel in keys]
+
+    async def end_session(self, call: str, why: str = "") -> None:
+        """Close a connected packet visitor (the radio is leaving for another mode)."""
+        s = self.sessions.get(call)
+        if s is None:
+            return
+        with contextlib.suppress(Exception):
+            self._say(s.port, s.own, call, f"*** {self.cfg.call}: {why or 'closing'}. 73")
+        self._agw(AgwFrame("d", s.port, s.own, call))
 
     # --- sysop chat & terminal (driven from the console)
     async def chat_accept(self, call: str) -> None:

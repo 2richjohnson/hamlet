@@ -72,6 +72,28 @@
 #flow .tile .v{font-size:17px;font-weight:700} #flow .tile .s{font-size:12.5px;color:var(--muted)}
 #flow .tile.warn .v{color:var(--amber)} #flow .tile.good .v{color:var(--green)} #flow .tile.bad .v{color:var(--red)}
 #flow .coming{font:10.5px var(--mono);border:1px dashed var(--amber);color:var(--amber);border-radius:4px;padding:0 5px;margin-left:6px}
+/* Radio first: Dashboard picker (onair.py) */
+#onair .glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px}
+#onair .gl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+#onair .gl.sel{border-color:var(--amber)} #onair .gl .t{display:flex;justify-content:space-between;gap:8px}
+#onair .gl .big{font:700 17px var(--mono);margin-top:4px}
+#onair .op{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
+@media (max-width:900px){#onair .op{grid-template-columns:1fr}}
+#onair .op>*{min-width:0}
+#onair .bchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#onair .bchip{border:1px solid var(--line);background:#0f1b27;color:var(--text);border-radius:999px;padding:5px 12px;cursor:pointer;font:600 14px var(--mono)}
+#onair .bchip.on{background:var(--amber);color:#111;border-color:var(--amber)}
+#onair .omode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;border:1px solid var(--line);background:#0f1b27;color:var(--text);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;width:100%;margin-top:6px}
+#onair .omode.on{border-color:var(--amber);background:#2a2213} #onair .omode .fq{font-family:var(--mono);color:var(--muted);font-size:13px}
+#onair .otag{font-size:11.5px;border-radius:999px;padding:1px 8px;white-space:nowrap;font-family:var(--mono)}
+#onair .otag.auto{background:#12301f;color:var(--green);border:1px solid #2c5a3a} #onair .otag.attd{background:#2a2213;color:var(--amber);border:1px solid #7a5a1f}
+#onair .ofreq{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:12px}
+#onair .ofreq input{width:150px;font:700 20px var(--mono)}
+.chan.off{opacity:.5}
+#annveil{position:fixed;inset:0;background:rgba(5,10,16,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#annveil.on{display:flex}
+#annveil .pop{background:var(--panel);border:1px solid #2d6da3;border-radius:14px;max-width:620px;width:100%;padding:18px 20px}
+#annveil textarea{width:100%;min-height:74px;margin-top:6px;font:14px/1.45 var(--mono)}
 /* Tune (radiotools.Tuner): red while transmitting, like WSJT-X */
 .btn.tune{min-width:130px;justify-content:center;font-weight:700;letter-spacing:.04em}
 .btn.tune.on{background:#c62828;border-color:#ff6b6b;color:#fff;box-shadow:0 0 0 3px rgba(229,83,75,.35);animation:tunepulse 1s infinite}
@@ -264,6 +286,14 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <span class="pill sim" id="psim" style="display:none">SIMULATOR</span>
   <button class="pill" id="pctl" title="Control state (Part 97). Click to toggle." style="cursor:pointer;background:none">UNATTENDED</button>
 </header>
+<div id="annveil"><div class="pop">
+  <h3 id="an-t" style="margin:0 0 4px"></h3><div class="small muted" id="an-s"></div>
+  <textarea id="an-text" spellcheck="false"></textarea>
+  <div class="small muted" id="an-why" style="margin-top:8px"></div>
+  <div class="small" id="an-msg" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:12px" id="an-btns"><button class="btn pri" onclick="annSend()">Send</button><button class="btn" onclick="annClose()">Not now</button>
+    <span class="spacer"></span><label class="small muted"><input type="checkbox" id="an-never"> Don't ask for this mode</label></div>
+</div></div>
 <nav id="nav">
   <button data-t="flow">Workflow</button>
   <button data-t="dash" class="on">Dashboard</button>
@@ -291,6 +321,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     👋 <b>Welcome to HAMLET.</b> Finish setting up your station: callsign, then add your radio(s).
     <span class="spacer"></span><button class="btn pri" onclick="document.querySelector('nav button[data-t=radios]').click()">Set up my station</button></div>
   <div id="pagealerts"></div>
+  <div id="onair"></div>
   <div class="card" id="rigcard" style="display:none;margin-bottom:14px">
     <div class="row"><h3 style="margin:0" id="rigname">Radio</h3><span class="spacer"></span><span class="small muted" id="rigseen"></span></div>
     <div id="rigwarn"></div>
@@ -625,6 +656,127 @@ function ctlPill(state, lapse) {
 function pill(sel, up) { const p = $(sel); p.classList.toggle("up", up); p.classList.toggle("down", !up); }
 let refreshT; function soon() { clearTimeout(refreshT); refreshT = setTimeout(refresh, 250); }
 
+// --- Radio first (onair.py): pick a radio, a band, a mode; Go puts the radio there and runs only that mode
+let OA = null, OAsel = null, OApick = {band: "", channel: ""}, OAtags = {}, OAres = "";
+const OA_SIDE = s => s === "USB" || s === "LSB" ? `${s} (DATA-${s[0]})` : "FM";
+async function oaLoad() { try { OA = await api("/api/onair"); } catch (e) { return; } oaRender(); if (S) renderChans(); }
+function oaRadio() { return OA && (OA.radios.find(r => r.key === OAsel) || OA.radios[0]); }
+function oaNow(r) {
+  const st = OA.state[r.key];
+  const m = st && r.modes.find(x => x.channel === st.channel);
+  if (!m) return {label: "every mode listening", sub: "pick one below", m: null};
+  const live = r.cat && typeof RIG !== "undefined" && RIG && RIG.up ? RIG.freq / 1e6 : st.mhz;
+  return {label: `${m.mode}${live ? " · " + (+live).toFixed(3) : ""}${st.side ? " " + st.side : ""}`, sub: `${m.program} listening`, m};
+}
+function oaRender() {
+  const el = $("#onair"); if (!el) return;
+  if (!OA || !OA.radios.length) { el.innerHTML = ""; return; }
+  if (!OAsel || !OA.radios.some(r => r.key === OAsel)) { const c = OA.radios.find(r => r.cat); OAsel = (c || OA.radios[0]).key; oaDefaults(); }
+  const r = oaRadio(), glance = oaGlanceHtml();
+  const bands = [...new Set(r.modes.filter(m => !m.receive_only).flatMap(m => m.freqs.map(f => f.band)))];
+  const modes = r.modes.filter(m => !m.receive_only && m.freqs.some(f => f.band === OApick.band));
+  const sel = modes.find(m => m.channel === OApick.channel) || modes[0];
+  if (sel) OApick.channel = sel.channel;
+  const f = sel && sel.freqs.find(x => x.band === OApick.band);
+  el.innerHTML = `<div class="glance">${glance}</div><div class="card" style="margin-bottom:14px"><div class="op">
+    <div><label class="small">Radio<select id="oa-r" style="display:block;width:100%;margin-top:3px">${OA.radios.map(x => `<option value="${x.key}"${x.key === OAsel ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+      <div class="small muted" style="margin-top:6px">${r.cat ? "CAT ✓: HAMLET tunes it" : "<span class='warnc'>No CAT</span>: set the frequency on the radio itself"}</div>
+      <div class="small" style="margin-top:12px">Band</div>
+      <div class="bchips">${bands.map(b => `<button class="bchip${b === OApick.band ? " on" : ""}" onclick="OApick.band='${b}';OApick.channel='';oaRender()">${b.replace(" m", "")}</button>`).join("") || '<span class="small muted">No frequencies set for this radio yet (Radios tab).</span>'}</div></div>
+    <div><div class="small">Mode <span class="muted">on ${esc(OApick.band)}</span></div>
+      ${modes.map(m => { const fq = m.freqs.find(x => x.band === OApick.band), tg = OAtags[m.channel + "|" + fq.mhz];
+        return `<button class="omode${sel && m.channel === sel.channel ? " on" : ""}" onclick="OApick.channel='${m.channel}';oaRender()"><b>${esc(m.mode)}</b>${tg === undefined || tg === null ? "<span></span>" : `<span class="otag ${tg ? "auto" : "attd"}">${tg ? "unattended OK" : "attended"}</span>`}
+          <span class="fq">${fq.mhz.toFixed(3)} ${OA_SIDE(fq.side)} · ${esc(m.program)}</span><span></span></button>`; }).join("")}
+      ${sel && f ? (r.cat ? `<div class="ofreq"><label class="small">Frequency (MHz)<input id="oa-f" value="${f.mhz.toFixed(3)}" class="mono" style="display:block"></label>
+          <div class="row" style="padding-bottom:2px"><button class="btn" onclick="oaNudge(-1)">− 1 kHz</button><button class="btn" onclick="oaNudge(1)">+ 1 kHz</button><span class="small muted">${OA_SIDE(f.side)}</span></div>
+          <span class="spacer"></span><button class="btn pri" id="oa-go" onclick="oaGo()">Go: ${esc(sel.mode)} on ${esc(OApick.band)}</button></div>`
+        : `<div class="ofreq"><div><div class="small muted">Frequency</div><div class="mono" style="font:700 20px var(--mono)">${f.mhz.toFixed(3)} FM</div><div class="small muted">Set on the radio itself.</div></div>
+          <span class="spacer"></span><button class="btn pri" id="oa-go" onclick="oaGo()">Go: ${esc(sel.mode)}</button></div>`) : ""}
+      <div id="oa-res" class="small" style="margin-top:8px">${OAres}</div></div></div></div>`;
+  $("#oa-r").onchange = e => { OAsel = e.target.value; OAres = ""; oaDefaults(); oaRender(); };
+  oaTags(r, modes);
+}
+function oaGlanceHtml() {
+  return OA.radios.map(x => { const n = oaNow(x);
+    return `<div class="gl${x.key === OAsel ? " sel" : ""}" onclick="OAsel='${x.key}';oaDefaults();oaRender()"><div class="t"><b>${esc(x.name)}</b><span class="small muted">${x.cat ? "CAT" : "no CAT"}</span></div>
+      <div class="big">${esc(n.label)}</div><div class="small muted">${esc(n.sub)}</div></div>`; }).join("");
+}
+function oaGlance() { const g = $("#onair .glance"); if (g && OA) g.innerHTML = oaGlanceHtml(); }
+function oaDefaults() {
+  const r = oaRadio(); if (!r) return;
+  const st = OA.state[r.key], m = st && r.modes.find(x => x.channel === st.channel);
+  const f = m && (m.freqs.find(x => Math.abs(x.mhz - (st.mhz || 0)) < 0.01) || m.freqs[0]);
+  const first = r.modes.find(x => !x.receive_only && x.freqs.length);
+  OApick = m && f ? {band: f.band, channel: m.channel} : {band: first ? first.freqs[0].band : "", channel: first ? first.channel : ""};
+}
+async function oaTags(r, modes) {
+  const todo = modes.filter(m => OAtags[m.channel + "|" + m.freqs.find(x => x.band === OApick.band).mhz] === undefined);
+  for (const m of todo) {
+    const fq = m.freqs.find(x => x.band === OApick.band);
+    const add = {aprs: "aprs", js8: "js8", vara: "vara", keyboard: "fldigi", packet: fq.mhz < 30 ? "hf" : "vhf"}[m.kind];
+    try { const res = await api("/api/radios/rules", {json: {kind: add, freqs: [fq.mhz.toFixed(4) + (fq.side ? " " + fq.side : "")]}});
+          OAtags[m.channel + "|" + fq.mhz] = res.rules[0].auto; } catch (e) { OAtags[m.channel + "|" + fq.mhz] = null; }
+  }
+  if (todo.length) oaRender();
+}
+function oaNudge(d) { const el = $("#oa-f"); el.value = (parseFloat(el.value) + d / 1000).toFixed(3); }
+async function oaGo(force = false) {
+  const r = oaRadio(), m = r.modes.find(x => x.channel === OApick.channel), f = m.freqs.find(x => x.band === OApick.band);
+  const mhz = r.cat && $("#oa-f") ? parseFloat($("#oa-f").value) : f.mhz;
+  $("#oa-go").disabled = true; OAres = r.cat ? "Tuning …" : "Switching …"; $("#oa-res").textContent = OAres;
+  try {
+    const res = await api("/api/onair", {json: {radio: r.key, channel: m.channel, mhz, side: f.side, force}});
+    const prog = m.program, off = r.modes.filter(x => x.channel !== m.channel && x.service && x.service !== m.service).map(x => x.program);
+    OAres = `<span class="ok">✓ ${esc(res.done)}.</span> ${esc(prog)} is listening${off.length ? "; " + esc([...new Set(off)].join(", ")) + " stopped on this radio." : "."}`;
+    OA = res; oaRender(); renderChans(); toast("✓ " + res.done);
+    setTimeout(() => annOffer(r, m, OApick.band, mhz, f.side), 800);
+  } catch (e) {
+    if (/connected on/.test(e.message) && !force) { if (confirm(e.message)) return oaGo(true); }
+    OAres = `<span class="warnc">⛔ ${esc(e.message)}</span>`; $("#oa-res").innerHTML = OAres;
+  }
+  if ($("#oa-go")) $("#oa-go").disabled = false;
+}
+// The announcement offered after Go (HF modes on CAT radios; once per mode+band every 30 min)
+let ANN = null;
+async function annOffer(r, m, band, mhz, side) {
+  const hd = JSON.parse(localStorage.getItem("hellodone") || "{}"); hd[m.channel] = Date.now();  // one offer, not two:
+  localStorage.setItem("hellodone", JSON.stringify(hd)); if (typeof HP !== "undefined") { HP.last = null; helloOffer(); }  // quiet the banner
+  if (!r.cat) return;
+  const never = (S.console && S.console.announce_never) || [];
+  if (never.includes(m.kind)) return;
+  const k = `ann:${m.channel}:${band}`, last = +(localStorage.getItem(k) || 0);
+  if (Date.now() - last < 30 * 60e3) return;
+  let a; try { a = await api("/api/onair/announce/" + m.channel); } catch (e) { return; }
+  if (!a.offer) return;
+  localStorage.setItem(k, String(Date.now()));
+  ANN = {channel: m.channel, kind: m.kind, fixed: a.fixed, text: a.text};
+  $("#an-t").textContent = m.kind === "vara" ? "Send a VARA CQ?" : `Announce your hamlet on ${m.mode}?`;
+  $("#an-s").textContent = `${r.name} · ${m.mode} · ${mhz.toFixed(3)} ${side} · you're at the console, so the guard allows it`;
+  $("#an-text").value = a.text; $("#an-text").readOnly = !!a.fixed;
+  $("#an-why").textContent = a.why + (m.kind === "keyboard" ? " fldigi sends straight away: listen first." : " The modem waits for a clear channel.");
+  $("#an-msg").textContent = ""; $("#an-btns").style.display = ""; $("#an-never").checked = false;
+  $("#annveil").classList.add("on");
+}
+async function annSend() {
+  $("#an-btns").style.display = "none"; $("#an-msg").textContent = "Sending …";
+  try {
+    const t = $("#an-text").value.trim();
+    const r = await api("/api/onair/announce", {json: {channel: ANN.channel, text: ANN.fixed || t === ANN.text ? "" : t}});
+    $("#an-msg").innerHTML = `<span class="ok">✓ ${esc(r.detail)}</span>`; setTimeout(annClose, 1800);
+  } catch (e) { $("#an-msg").innerHTML = `<span class="warnc">⛔ ${esc(e.message)}</span>`; $("#an-btns").style.display = ""; }
+}
+async function annClose() {
+  $("#annveil").classList.remove("on");
+  if ($("#an-never").checked && ANN) {
+    const n = [...new Set([...((S.console && S.console.announce_never) || []), ANN.kind])];
+    try { await api("/api/console", {method: "PUT", json: {announce_never: n}}); S.console.announce_never = n; toast("Won't ask again for this mode"); } catch (e) { toast(e.message); }
+  }
+}
+function oaTitle(c) {  // "FT-991A · JS8" instead of the channel's name
+  const r = OA && OA.radios.find(x => x.modes.some(m => m.channel === c.key));
+  const m = r && r.modes.find(x => x.channel === c.key);
+  return r ? `${r.name} · ${m.mode}` : c.name;
+}
 function renderChans() {
   if ($("#chans").querySelector("details[open]")) return;  // don't wipe a beacon being edited
   $("#chans").innerHTML = S.channels.map(c => {
@@ -637,9 +789,11 @@ function renderChans() {
              : c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
     const btext = c.kind === "aprs" ? c.status : c.beacon;
-    return `<div class="card chan ${c.kind}">
-      <div class="row"><span class="name">${esc(c.name)}</span><span class="spacer"></span><span class="chip">${c.kind}</span><span class="chip">ch${c.port}</span></div>
-      ${c.net ? `<div class="small" style="margin-top:4px">Now on <b class="mono">${esc(c.net)}</b>${c.freq && !chFreqs(c).some(f => c.net.indexOf(f.mhz.toFixed(3)) >= 0) ? ` <span class="warnc">(configured for ${esc(c.freq)})</span>` : ""}</div>` : ""}
+    const off = (S.status.off || {})[c.key];
+    return `<div class="card chan ${c.kind}${off ? " off" : ""}">
+      <div class="row"><span class="name">${esc(oaTitle(c))}</span><span class="spacer"></span>${off ? `<span class="chip">off</span>` : ""}</div>
+      ${off ? `<div class="small muted" style="margin-top:4px">Off: ${esc(off)}. Pick it above to use it.</div>` : ""}
+      ${c.net && !off ? `<div class="small" style="margin-top:4px">Now on <b class="mono">${esc(c.net)}</b>${c.freq && !chFreqs(c).some(f => c.net.indexOf(f.mhz.toFixed(3)) >= 0) ? ` <span class="warnc">(configured for ${esc(c.freq)})</span>` : ""}</div>` : ""}
       <div class="mono" style="margin:6px 0">${esc(c.call)}${c.path.length? " <span class='muted small'>via "+esc(c.path.join(","))+"</span>":""}</div>
       <div class="small muted">${bk}</div>
       ${btext? `<div class="small mono" style="margin-top:4px">"${esc(btext)}"</div>`:""}
@@ -1193,7 +1347,8 @@ function helloOffer() {
     HP.last = key;
     const hf = live && (live.kind === "js8" || live.kind === "keyboard" || live.kind === "vara" || (live.kind === "packet" && parseFloat(live.freq) < 30));
     const quiet = JSON.parse(localStorage.getItem("hellodone") || "{}");
-    HP.shown = hf && !(quiet[key] && Date.now() - quiet[key] < 30 * 60000) ? live : null;
+    const never = (S.console && S.console.announce_never) || [];
+    HP.shown = hf && !never.includes(live.kind) && !(quiet[key] && Date.now() - quiet[key] < 30 * 60000) ? live : null;
   }
   const c = HP.shown, box = c ? helloCard(c) : "";
   $("#helloprompt").innerHTML = box; $("#helloprompt-op").innerHTML = box;
@@ -2226,6 +2381,7 @@ function onEvent(e) {
     case "attend_warn": toast("Still there? Click anywhere to stay attended."); heartbeat(); return;
     case "attend": ctlPill(e.state, e.state === "attended" ? 600 : 0); toast(e.state === "attended" ? "Station attended" : "Station now unattended (automatic control rules)"); break;
     case "guard": toast("⛔ Not sent: " + e.text); break;
+    case "onair": oaLoad(); break;
   }
   addActivity(e); soon();
 }
@@ -2241,6 +2397,8 @@ refresh().then(() => {
   if (b && start !== "dash") b.click();   // the tab chosen under Workflow: "Open HAMLET on"
 });
 connectWS();
+oaLoad();
+setInterval(oaGlance, 5000);  // live frequency in the radio cards (the picker below is left alone)
 if (window.Notification && Notification.permission === "default") document.body.addEventListener("click", () => Notification.requestPermission(), {once:true});
 setInterval(soon, 30000);
 </script>

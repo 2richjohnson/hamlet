@@ -48,6 +48,19 @@ class TuneReq(BaseModel):
     watts: float | None = None
 
 
+class GoReq(BaseModel):
+    radio: str
+    channel: str
+    mhz: float | None = None
+    side: str = ""
+    force: bool = False
+
+
+class AnnounceReq(BaseModel):
+    channel: str
+    text: str = ""
+
+
 class MapReq(BaseModel):
     enabled: bool | None = None
     grid6: bool | None = None
@@ -59,6 +72,7 @@ class UpgradeReq(BaseModel):
 
 class ConsoleReq(BaseModel):
     start_tab: str | None = None
+    announce_never: list[str] | None = None  # modes the after-Go announcement shouldn't offer (js8, keyboard, packet, vara)
     update_check: bool | None = None
     update_skip: str | None = None
 
@@ -163,6 +177,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             h.supervisor.start()
         if start_station:
             await h.station.start()
+            asyncio.get_running_loop().create_task(onair.restore())
             if h.rig is not None:
                 h.rig.start()
             if h.winlink is not None:
@@ -245,7 +260,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "version": __version__,
             "station": {"call": c.call, "grid": c.grid, "sysop": c.sysop},
             "listen_only": c.listen_only,
-            "console": {"start_tab": c.console.get("start_tab", "flow")},
+            "console": {"start_tab": c.console.get("start_tab", "flow"), "announce_never": c.console.get("announce_never", [])},
             "winlink": h.winlink.status() if h.winlink is not None else None,
             "update": h.updates.status() if h.updates is not None else None,
             "netmap": h.netmap.status() if h.netmap is not None else None,
@@ -538,6 +553,10 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             f["start_tab"] = req.start_tab
         if req.update_check is not None:
             f["update_check"] = req.update_check
+        if req.announce_never is not None:
+            if not set(req.announce_never) <= {"js8", "keyboard", "packet", "vara"}:
+                raise HTTPException(400, "announce_never: js8, keyboard, packet or vara")
+            f["announce_never"] = sorted(set(req.announce_never))
         if req.update_skip is not None:
             if req.update_skip and not __import__("re").match(r"^\d+(\.\d+)*\w*$", req.update_skip):
                 raise HTTPException(400, "bad version")
@@ -639,6 +658,38 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         g.activity()
         if g.state() != "attended":
             raise HTTPException(409, "This needs you at the console (attended).")
+
+    # ------------------------------------------------------------- radio first: one mode per radio (onair.py)
+    from ..onair import OnAir, OnAirError
+    onair = OnAir(h)
+    app.state.onair = onair
+
+    @app.get("/api/onair", dependencies=A)
+    def onair_get():
+        return onair.view()
+
+    @app.post("/api/onair", dependencies=A)
+    async def onair_go(req: GoReq):
+        try:
+            return await onair.go(req.radio, req.channel, req.mhz, req.side, req.force)
+        except OnAirError as e:
+            raise HTTPException(e.code, str(e))
+
+    @app.get("/api/onair/announce/{channel}", dependencies=A)
+    def onair_announcement(channel: str):
+        try:
+            return onair.announcement(channel)
+        except KeyError:
+            raise HTTPException(404, f"no channel {channel}")
+
+    @app.post("/api/onair/announce", dependencies=A)
+    async def onair_announce(req: AnnounceReq):
+        try:
+            return {"ok": True, "detail": await onair.announce(req.channel, req.text)}
+        except KeyError:
+            raise HTTPException(404, f"no channel {req.channel}")
+        except OnAirError as e:
+            raise HTTPException(e.code, str(e))
 
     @app.get("/api/radios/bandplan", dependencies=A)
     def radios_bandplan():
