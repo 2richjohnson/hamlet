@@ -297,6 +297,12 @@ cache can lag a new release.
     hardware only. Same `[[channel]]` underneath (no config migration); needs per-mode "used" history and the radio's
     coverage stored. Why: on .220 Rich's packet add was never applied (Apply step) and APRS ended up "on" 145.010.
     Listen button (🔊 per waterfall) BUILT `1f46c4f`/`3e28925`, on the Pi, not released.
+42. **TO DO: one Direwolf per sound card** (Rich, 2026-12-22). Today one Direwolf runs every packet/APRS mode, so when one
+    radio's cable vanishes (the .219 AIOC failed USB enumeration, error -110) Direwolf can't start (297 restarts) and the
+    FT-991A's HF packet goes down too. Separate instances (own KISS/AGW ports) so one cable can't take the other radio off.
+43. **TO DO: say what's really wrong on the radio card** (Rich, 2026-12-22). Instead of "Direwolf not connected": "TidRadio:
+    the Pi can't see its cable (All-In-One-Cable)" when the configured sound card / serial port is missing; also hint
+    "radio may be stuck transmitting" when receive audio flatlines or the cable resets right after a transmission.
 
 ## Radio setup notes (FT-991A, digital)
 
