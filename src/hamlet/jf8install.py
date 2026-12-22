@@ -157,7 +157,7 @@ def install(data: Path, dest: Path | None = None, run=subprocess.run, log=print,
         sh(nice + ["cmake", "-S", str(g), "-B", str(g / "build"), "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"], step="configuring gfsk8")
         sh(nice + ["cmake", "--build", str(g / "build"), "-j", str(jobs)], step="building gfsk8")
         j = src / "jf8call"
-        mark("running", "building JF8Call (several minutes on a Pi 4)")
+        mark("running", "building JF8Call (about 4 minutes on a Pi 4)")
         none = str(src / "none")
         sh(nice + ["cmake", "-S", str(j), "-B", str(j / "build"), "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
                    f"-DGFSK8MODEM_DIR={g}", f"-DOLIVIA_MODEM_DIR={none}", f"-DPSK_MODEM_DIR={none}"], step="configuring JF8Call")

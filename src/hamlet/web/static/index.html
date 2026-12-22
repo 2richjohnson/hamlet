@@ -2044,7 +2044,7 @@ async function js8Status() {
     + `JF8Call (JS8, no screen needed) isn't installed yet. ` + (JS8.missing.length
       ? `<div style="margin-top:4px">First, over SSH, run this once (needs your password):<div class="mono" style="background:#0f1b27;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:4px;user-select:all">${esc(JS8.sudo)}</div>
          <button class="btn" style="margin-top:6px" onclick="js8Status()">I've done that: check again</button></div>`
-      : `<div style="margin-top:6px"><button class="btn pri" onclick="js8Install()">Install JF8Call ${esc(JS8.version)} (about 10 minutes on a Pi 4)</button></div>`);
+      : `<div style="margin-top:6px"><button class="btn pri" onclick="js8Install()">Install JF8Call ${esc(JS8.version)} (about 6 minutes on a Pi 4)</button></div>`);
 }
 async function js8Install() {
   try { await api("/api/radios/js8/install", {method: "POST"}); toast("Building JF8Call…"); } catch (e) { toast(e.message); }
