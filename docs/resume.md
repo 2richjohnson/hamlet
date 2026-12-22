@@ -264,6 +264,12 @@ cache can lag a new release.
     - **One small waterfall per radio**, side by side (stacked on a phone), click to enlarge. Click-to-tune only with
       CAT; the UV-K6 shows its FM audio, look only. One audio stream per sound card, only while watched.
     - **Recently heard** scrolls in a 360 px box like Activity, sticky column titles, keeps 100.
+37. **TO DO: radio heads over the LAN** (Rich, 2026-12-22: "a whole bunch of transceivers… a cluster"). One brain, several
+    radio heads: a second Pi runs only the modem programs for its radios (Direwolf, JF8Call, rigctld, all TCP already),
+    and the main HAMLET uses them over the LAN, keeping the only message store, guard, identity and console. **Not** a
+    cluster of equal hamlets (store sync, who answers, one guard across boxes, failover: too fragile). First step: check
+    which channel kinds already honour `host` (JS8 API, rigctld, Direwolf KISS/AGW) and what Direwolf needs to accept LAN
+    clients; then a "this radio is on another Pi" option in Add a radio. Test bed: Rich's second node at .220 (AIOC).
 
 ## Radio setup notes (FT-991A, digital)
 
