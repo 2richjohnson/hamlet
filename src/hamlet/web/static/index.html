@@ -92,7 +92,8 @@
 .wfgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:8px}
 .wfgrid>*{min-width:0}
 .wft.big{grid-column:1/-1}
-.wfgrid:has(.big)>*{grid-column:1/-1}  /* one enlarged: stack them all full width */
+.wfgrid:has(.big)>*{grid-column:1/-1}
+.lsb.on{background:#3a2a0e;border-color:#f2a93b;color:#f2a93b}  /* one enlarged: stack them all full width */
 .wft .wfh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:4px}
 .wft .wfz{padding:2px 8px}
 .mwfwrap{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#000}
@@ -381,13 +382,14 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     </div>
     <div class="wfgrid" id="wfgrid">
       <div class="wft" id="wft-main"><div class="wfh"><b id="wfname"></b><span id="wfwhat" class="small muted"></span><span class="spacer"></span>
+        <button class="btn wfz lsb" id="ls-main" title="Listen to this radio" onclick="lsToggle('main')">🔊</button>
         <button class="btn wfz" title="Bigger / smaller" onclick="wfZoom(this)">⤢</button></div>
         <div id="wfwrap"><canvas id="wf"></canvas><canvas id="wfscale"></canvas><div id="wftip"></div></div>
         <div class="small muted" id="wflevel" style="margin-top:3px"></div></div>
     </div>
     <div class="small muted" style="margin-top:6px" id="wfhelp">Receive audio from each radio, live. The CAT radio's waterfall follows whatever it's tuned to; radios without CAT are look-only. Dashed lines mark where that mode listens
       (packet's two tones, the fldigi mode's spot, VARA's or JS8's passband).
-      On the HF rig, <b class="mouseonly">click a signal</b><b class="touchonly">tap a signal twice</b> to tune it onto those lines (packet and fldigi modes). Streams only while open (about 16 kB/s).</div>
+      On the HF rig, <b class="mouseonly">click a signal</b><b class="touchonly">tap a signal twice</b> to tune it onto those lines (packet and fldigi modes). Streams only while open (about 16 kB/s). 🔊 plays that radio's audio here (one radio at a time, about half a second behind; listening only).</div>
   </div>
   <div class="card" id="hamletscard" style="display:none;margin-bottom:14px"><h3>Other hamlets</h3>
     <div class="tablewrap"><table><thead><tr><th>Call</th><th>Grid</th><th>Modes</th><th>Heard on</th><th>Link</th><th>Last</th></tr></thead><tbody id="hamlets"></tbody></table></div>
@@ -1898,7 +1900,7 @@ function wfStart() {
     if (typeof ev.data === "string") { const m = JSON.parse(ev.data); if (m.error) { toast(m.error); $("#wflevel").textContent = m.error; wfStop(); } return; }
     const s = new Int16Array(ev.data), f = new Float32Array(s.length);
     for (let i = 0; i < s.length; i++) { f[i] = s[i] / 32768; WF.sumsq += f[i] * f[i]; WF.peak = Math.max(WF.peak, Math.abs(f[i])); }
-    WF.n += s.length;
+    WF.n += s.length; if (LS.tile === "main") lsFeed(f);
     const nb = new Float32Array(WF.buf.length + f.length); nb.set(WF.buf); nb.set(f, WF.buf.length); WF.buf = nb;
     while (WF.buf.length >= WF.N) { wfRow(WF.buf.subarray(0, WF.N)); WF.buf = WF.buf.slice(WF.N / 2); }
     if (WF.n >= WFRATE) { wfLevel(); }
@@ -1906,7 +1908,7 @@ function wfStart() {
   WF.ws.onclose = () => { if (WF.ws) { $("#wfgo").textContent = "▶ Start"; WF.ws = null; } };
   $("#wfgo").textContent = "■ Stop";
 }
-function wfStop() { if (WF.ws) { const w = WF.ws; WF.ws = null; w.close(); } $("#wfgo").textContent = "▶ Start"; }
+function wfStop() { if (WF.ws) { const w = WF.ws; WF.ws = null; w.close(); } $("#wfgo").textContent = "▶ Start"; if (LS.tile === "main") lsOff(); }
 function wfLevel() {
   const rms = Math.sqrt(WF.sumsq / WF.n), db = 20 * Math.log10(rms + 1e-9), pk = WF.peak;
   const verdict = pk > 0.98 ? '<b class="bad">clipping: turn the radio audio down</b>' : db < -45 ? '<span class="warnc">quiet: more audio would help</span>' : '<span class="ok">good level</span>';
@@ -1976,11 +1978,12 @@ function mwfTiles(mainKey) {
     MWF[r.key] = {r, ch, ws: null, buf: new Float32Array(0), floor: -90, sumsq: 0, n: 0, peak: 0};
     const d = document.createElement("div"); d.className = "wft mini"; d.id = "mwf-" + r.key;
     d.innerHTML = `<div class="wfh"><b>${esc(r.name)}</b><span class="small muted mwhat"></span><span class="spacer"></span>
-      <span class="small muted">${r.cat ? "" : "no CAT: look only"}</span><button class="btn wfz" title="Bigger / smaller" onclick="wfZoom(this)">⤢</button></div>
+      <span class="small muted">${r.cat ? "" : "no CAT: look only"}</span><button class="btn wfz lsb" id="ls-${r.key}" title="Listen to this radio" onclick="lsToggle('${r.key}')">🔊</button><button class="btn wfz" title="Bigger / smaller" onclick="wfZoom(this)">⤢</button></div>
       <div class="mwfwrap"><canvas></canvas></div><div class="small muted mlevel" style="margin-top:3px"></div>`;
     $("#wfgrid").appendChild(d); mwfHead(r.key);
   });
   if (running) mwfStart();
+  lsBtns();
 }
 function mwfTones(ch) {
   const c = (S.channels || []).find(x => x.key === ch.channel); if (!c) return [];
@@ -2011,7 +2014,7 @@ function mwfStart() {
       if (typeof ev.data === "string") { const e = JSON.parse(ev.data); if (e.error) { $("#mwf-" + k + " .mlevel").textContent = e.error; ws.close(); } return; }
       const s = new Int16Array(ev.data), f = new Float32Array(s.length);
       for (let i = 0; i < s.length; i++) { f[i] = s[i] / 32768; m.sumsq += f[i] * f[i]; m.peak = Math.max(m.peak, Math.abs(f[i])); }
-      m.n += s.length;
+      m.n += s.length; if (LS.tile === k) lsFeed(f);
       const nb = new Float32Array(m.buf.length + f.length); nb.set(m.buf); nb.set(f, m.buf.length); m.buf = nb;
       while (m.buf.length >= WF.N) { mwfRow(k, m.buf.subarray(0, WF.N)); m.buf = m.buf.slice(WF.N / 2); }
       if (m.n >= WFRATE) {
@@ -2023,7 +2026,29 @@ function mwfStart() {
     ws.onclose = () => { if (m.ws === ws) m.ws = null; };
   });
 }
-function mwfStop() { Object.values(MWF).forEach(m => { if (m.ws) { const w = m.ws; m.ws = null; w.close(); } }); }
+function mwfStop() { Object.values(MWF).forEach(m => { if (m.ws) { const w = m.ws; m.ws = null; w.close(); } }); if (LS.tile && LS.tile !== "main") lsOff(); }
+// --- listen: play one radio's receive audio (the same 8 kHz stream the waterfall draws). Receive only: nothing goes back.
+const LS = {tile: null, ctx: null, gain: null, next: 0};
+function lsBtns() { document.querySelectorAll(".lsb").forEach(b => { const on = b.id === "ls-" + LS.tile; b.classList.toggle("on", on); b.textContent = on ? "🔇" : "🔊"; b.title = on ? "Stop listening" : "Listen to this radio"; }); }
+function lsOff() { LS.tile = null; LS.next = 0; lsBtns(); }
+function lsToggle(tile) {
+  if (LS.tile === tile) { lsOff(); return; }
+  if (!LS.ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { toast("This browser can't play audio"); return; }
+    LS.ctx = new AC(); LS.gain = LS.ctx.createGain(); LS.gain.gain.value = 0.9; LS.gain.connect(LS.ctx.destination);
+  }
+  LS.ctx.resume(); LS.tile = tile; LS.next = 0; lsBtns();
+  const streaming = tile === "main" ? !!WF.ws : !!(MWF[tile] && MWF[tile].ws);
+  if (!streaming) { if (!WF.ws) $("#wfgo").click(); else mwfStart(); }
+  toast("🔊 Listening (about half a second behind the radio)");
+}
+function lsFeed(f) {
+  const c = LS.ctx; if (!c || !f.length) return;
+  const now = c.currentTime;
+  if (LS.next < now + 0.05 || LS.next > now + 1.5) LS.next = now + 0.35;  // start, or catch up after a gap: a small cushion against jitter
+  const b = c.createBuffer(1, f.length, WFRATE); b.copyToChannel ? b.copyToChannel(f, 0) : b.getChannelData(0).set(f);
+  const src = c.createBufferSource(); src.buffer = b; src.connect(LS.gain); src.start(LS.next); LS.next += b.duration;
+}
 function mwfRow(k, x) {
   const m = MWF[k], cv = $("#mwf-" + k + " canvas"), ctx = cv && cv.getContext && cv.getContext("2d"); if (!ctx) return;
   const w = hann(WF.N), y = new Float32Array(WF.N); for (let i = 0; i < WF.N; i++) y[i] = x[i] * w[i];
