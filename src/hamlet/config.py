@@ -152,6 +152,43 @@ class Config:
     def by_port(self, port: int) -> Channel | None:
         return next((c for c in self.channels if c.port == port), None)
 
+    # ------------------------------------------------------------ Direwolf channels: one per radio (sound card)
+    # A radio's packet/APRS modes share ONE Direwolf channel (they use the same sound card, and the radio runs one
+    # mode at a time). Inside HAMLET every mode keeps its own `port`; the station translates at the KISS/AGW wire:
+    # HAMLET port -> dw_port(ch) going out, Direwolf channel -> the radio's mode that's on the air coming in.
+    def dw_groups(self) -> list[list[Channel]]:
+        """Direwolf modes grouped by radio (sound card), ordered by their lowest port."""
+        from .audio_share import card_of
+        groups: dict[object, list[Channel]] = {}
+        for c in sorted((c for c in self.channels if c.uses_direwolf), key=lambda c: c.port):
+            k = card_of(c.audio) or (c.audio.strip().lower() if c.audio.strip() else "key:" + c.key)
+            groups.setdefault(k, []).append(c)
+        return list(groups.values())
+
+    def dw_channels(self) -> list[tuple[int, list[Channel]]]:
+        """(Direwolf channel number, the modes on it). The number is the group's lowest port, so a station with one
+        mode per sound card keeps the numbers it always had; compacted to 0, 2, 4 when that doesn't fit Direwolf
+        (1.7 has 3 sound cards: channels 0-5)."""
+        gs = self.dw_groups()
+        nums = [g[0].port for g in gs]
+        if any(n > 5 for n in nums):  # Direwolf 1.7: channels 0-5
+            nums = [2 * i for i in range(len(gs))]
+        return list(zip(nums, gs))
+
+    def dw_port(self, ch: Channel) -> int:
+        for n, g in self.dw_channels():
+            if ch in g:
+                return n
+        return ch.port
+
+    def from_dw(self, n: int, active=None) -> Channel | None:
+        """The mode a frame on Direwolf channel n belongs to: the one its radio is on (active(ch) is True), else the
+        first. None if Direwolf has no such channel."""
+        for m, g in self.dw_channels():
+            if m == n:
+                return next((c for c in g if active and active(c)), g[0])
+        return None
+
 
 _CALL = re.compile(r"^[A-Z0-9]{3,6}(-([0-9]|1[0-5]))?$")
 

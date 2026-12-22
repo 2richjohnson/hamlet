@@ -189,7 +189,8 @@ class Station:
                 dec = KissDecoder()
                 while data := await r.read(4096):
                     for port, payload in dec.feed(data):
-                        self._on_kiss(port, payload)
+                        ch = self.cfg.from_dw(port, self._on_air)  # Direwolf channel -> the radio's mode on the air
+                        self._on_kiss(ch.port if ch else -1 - port, payload)
             except OSError:
                 pass
             finally:
@@ -216,7 +217,7 @@ class Station:
         if not self._kw:
             self.bus.publish("error", text=f"TNC (KISS) not connected; dropped frame on {ch.key}")
             return "down"
-        self._kw.write(kiss_wrap(encode(f), ch.port))
+        self._kw.write(kiss_wrap(encode(f), self.cfg.dw_port(ch)))
         self._monitor("tx", ch, f)
         return "sent"
 
@@ -224,9 +225,19 @@ class Station:
         self.bus.publish("monitor", dir=d, channel=ch.key if ch else "?", net=self.net_of(ch.key) if ch else "", src=f.src, dst=f.dst,
                          path=f.path, info=_txt(f.info))
 
+    def _on_air(self, ch: Channel) -> bool:
+        """Is this mode the one its radio is on? (Modes of one radio share a Direwolf channel.)"""
+        return ch.key not in self.guard.inactive
+
     def _mine_on(self, call: str, port: int) -> bool:
+        """Is this one of the calls this radio transmits with (any of its packet/APRS modes)?"""
         call = call.rstrip("*").upper()
-        return any(call == c.call for c in self.cfg.channels if c.port == port and c.kind in ("aprs", "packet"))
+        ch = self.cfg.by_port(port)
+        if ch is None:
+            return False
+        dw = self.cfg.dw_port(ch) if ch.uses_direwolf else None
+        return any(call == c.call for c in self.cfg.channels if c.kind in ("aprs", "packet")
+                   and (c.port == port or (dw is not None and c.uses_direwolf and self.cfg.dw_port(c) == dw)))
 
     def _mine(self, call: str) -> bool:
         return any(call.rstrip("*").upper() == c.call for c in self.cfg.channels)
@@ -886,6 +897,9 @@ class Station:
                 dec = AgwDecoder()
                 while data := await r.read(4096):
                     for f in dec.feed(data):
+                        ch = self.cfg.from_dw(f.port, self._on_air)  # Direwolf channel -> the radio's mode on the air
+                        if ch is not None:
+                            f.port = ch.port
                         self._on_agw(f)
             except OSError:
                 pass
@@ -899,6 +913,9 @@ class Station:
 
     def _agw(self, f: AgwFrame) -> None:
         if self._aw:
+            ch = self.cfg.by_port(f.port)
+            if ch is not None and ch.uses_direwolf:  # HAMLET's port for the mode -> its radio's Direwolf channel
+                f = AgwFrame(f.kind, self.cfg.dw_port(ch), f.call_from, f.call_to, f.data, f.pid)
             self._aw.write(pack(f))
 
     def _agw_data(self, port: int, own: str, remote: str, text: str, kind: str = "reply") -> bool:

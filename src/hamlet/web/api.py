@@ -904,14 +904,18 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         if not aprs_ch:
             raise HTTPException(400, "no APRS mode set up")
         sim_aprs.n = getattr(sim_aprs, "n", 0) + 1
-        await dw.rx_aprs(aprs_ch.port, req.frm.upper(), aprs_ch.call, req.text, msgid=str(sim_aprs.n))
+        await dw.rx_aprs(h.cfg.dw_port(aprs_ch), req.frm.upper(), aprs_ch.call, req.text, msgid=str(sim_aprs.n))
         return {"ok": True}
 
     @app.post("/api/sim/beacon", dependencies=A)
     async def sim_beacon(req: SimAprs):
         _need_sim()
-        await dw.rx_raw(req.port, req.frm.upper(), "APRS", req.text.encode())
+        await dw.rx_raw(_dw(req.port), req.frm.upper(), "APRS", req.text.encode())
         return {"ok": True}
+
+    def _dw(port: int) -> int:  # a mode's HAMLET port -> its radio's Direwolf channel (what the fake Direwolf speaks)
+        ch = h.cfg.by_port(port)
+        return h.cfg.dw_port(ch) if ch is not None and ch.uses_direwolf else port
 
     def _pkt_target(port: int) -> str:
         ch = h.cfg.by_port(port)
@@ -922,13 +926,13 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     @app.post("/api/sim/connect", dependencies=A)
     async def sim_connect(req: SimPkt):
         _need_sim()
-        ok = await dw.connect(req.port, req.frm, _pkt_target(req.port))
+        ok = await dw.connect(_dw(req.port), req.frm, _pkt_target(req.port))
         return {"ok": ok}
 
     @app.post("/api/sim/send", dependencies=A)
     async def sim_send(req: SimPkt):
         _need_sim()
-        await dw.send(req.port, req.frm, _pkt_target(req.port), req.text + "\r")
+        await dw.send(_dw(req.port), req.frm, _pkt_target(req.port), req.text + "\r")
         return {"ok": True}
 
     @app.post("/api/sim/disconnect", dependencies=A)
