@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-label="Three hamlet tiers"><style>.flow{stroke-dasharray:10 7;animation:f 1.4s linear infinite}@keyframes f{to{stroke-dashoffset:-34}}</style><defs><marker id="ah45c4b0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#45c4b0"/></marker><marker id="ahf2a93b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f2a93b"/></marker><marker id="ah8aa0b4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8aa0b4"/></marker><marker id="ah6cb6ff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6cb6ff"/></marker><marker id="ahc08bd8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c08bd8"/></marker></defs>
+<rect width="1200" height="620" fill="#0d1620"/>
+<text x="30" y="44" font-size="22" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Three ways to run a hamlet: same software, more radios</text>
+<text x="30" y="70" font-size="14" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">The HF radio is the bottleneck: it can only be on one frequency. Each tier answers that differently.</text>
+<rect x="30" y="100" width="360" height="490" rx="12" fill="#132230" stroke="#23394d" stroke-width="1.5"/>
+<text x="50" y="134" font-size="20" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Hamlet</text>
+<text x="50" y="156" font-size="12.5" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">1 HF radio (+ optional VHF)</text>
+<rect x="50" y="172" width="320" height="56" rx="12" fill="#0f1b27" stroke="#2c5a3a" stroke-width="1.5"/>
+<text x="66" y="197" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">HAMLET (Pi)</text>
+<text x="66" y="215" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">guard · modes · mailbox · console</text>
+<rect x="50" y="258" width="320" height="56" rx="12" fill="#0f1b27" stroke="#2d6da3" stroke-width="1.5"/>
+<text x="66" y="281" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">HF transceiver</text>
+<text x="66" y="300" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">one home mode, e.g. JS8 7.078</text>
+<line x1="210" y1="228" x2="210" y2="258" stroke="#8aa0b4" stroke-width="1.5"/>
+<text x="50" y="420" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· Hears only its home mode</text>
+<text x="50" y="444" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· Visit and return: leaves for one</text>
+<text x="50" y="468" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· errand (deliver a message),</text>
+<text x="50" y="492" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· same band, then comes back</text>
+<text x="50" y="568" font-size="13" fill="#57c26b" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Small · build first</text>
+<rect x="420" y="100" width="360" height="490" rx="12" fill="#132230" stroke="#23394d" stroke-width="1.5"/>
+<text x="440" y="134" font-size="20" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Hamlet + SDR</text>
+<text x="440" y="156" font-size="12.5" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">+ an SDR receiver (e.g. SDRplay)</text>
+<rect x="440" y="172" width="320" height="56" rx="12" fill="#0f1b27" stroke="#2c5a3a" stroke-width="1.5"/>
+<text x="456" y="197" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">HAMLET (Pi)</text>
+<text x="456" y="215" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">guard · modes · mailbox · console</text>
+<rect x="440" y="258" width="320" height="56" rx="12" fill="#0f1b27" stroke="#6cb6ff" stroke-width="1.5"/>
+<text x="456" y="281" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">SDR receiver</text>
+<text x="456" y="300" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">hears JS8, PSK31, packet… at once</text>
+<line x1="600" y1="228" x2="600" y2="258" stroke="#8aa0b4" stroke-width="1.5"/>
+<rect x="440" y="330" width="320" height="56" rx="12" fill="#0f1b27" stroke="#2d6da3" stroke-width="1.5"/>
+<text x="456" y="353" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">HF transceiver</text>
+<text x="456" y="372" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">moves only to transmit</text>
+<line x1="600" y1="314" x2="600" y2="330" stroke="#8aa0b4" stroke-width="1.5"/>
+<text x="440" y="420" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· Nothing missed, no schedule</text>
+<text x="440" y="444" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· Knows where to go and why</text>
+<text x="440" y="468" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· DSP load: 2–3 channels on a Pi 4</text>
+<text x="440" y="492" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· VARA best kept as a home mode</text>
+<text x="440" y="568" font-size="13" fill="#f2a93b" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">High · the next big project</text>
+<rect x="810" y="100" width="360" height="490" rx="12" fill="#132230" stroke="#23394d" stroke-width="1.5"/>
+<text x="830" y="134" font-size="20" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Super hamlet</text>
+<text x="830" y="156" font-size="12.5" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">2+ HF transceivers (club, EOC)</text>
+<rect x="830" y="172" width="320" height="56" rx="12" fill="#0f1b27" stroke="#2c5a3a" stroke-width="1.5"/>
+<text x="846" y="197" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">HAMLET (Pi)</text>
+<text x="846" y="215" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">guard · modes · mailbox · console</text>
+<rect x="830" y="258" width="320" height="56" rx="12" fill="#0f1b27" stroke="#2d6da3" stroke-width="1.5"/>
+<text x="846" y="281" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">HF transceiver 1</text>
+<text x="846" y="300" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">e.g. JS8</text>
+<line x1="990" y1="228" x2="990" y2="258" stroke="#8aa0b4" stroke-width="1.5"/>
+<rect x="830" y="330" width="320" height="56" rx="12" fill="#0f1b27" stroke="#2d6da3" stroke-width="1.5"/>
+<text x="846" y="353" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">HF transceiver 2</text>
+<text x="846" y="372" font-size="11.5" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="ui-monospace,Menlo,Consolas,monospace">e.g. VARA / Net 105</text>
+<line x1="990" y1="314" x2="990" y2="330" stroke="#8aa0b4" stroke-width="1.5"/>
+<text x="830" y="420" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· Everything at once</text>
+<text x="830" y="444" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· Filters + antenna spacing;</text>
+<text x="830" y="468" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· no two TX on one band</text>
+<text x="830" y="492" font-size="12.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">· HAMLET needs several CAT radios</text>
+<text x="830" y="568" font-size="13" fill="#8aa0b4" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Medium (software) · costly hardware</text>
+</svg>

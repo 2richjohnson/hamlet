@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-label="Local doors and a shared HF backbone"><style>.flow{stroke-dasharray:10 7;animation:f 1.4s linear infinite}@keyframes f{to{stroke-dashoffset:-34}}</style><defs><marker id="ah45c4b0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#45c4b0"/></marker><marker id="ahf2a93b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f2a93b"/></marker><marker id="ah8aa0b4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8aa0b4"/></marker><marker id="ah6cb6ff" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6cb6ff"/></marker></defs>
+<rect width="1200" height="600" fill="#0d1620"/>
+<text x="30" y="44" font-size="22" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Why hamlets on the same HF mode still help each other</text>
+<text x="30" y="70" font-size="14" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Each hamlet = a local door (what local hams have) + a shared HF backbone (what hamlets share).</text>
+<rect x="30" y="92" width="1140" height="64" rx="12" fill="#111d29" stroke="#7a5a1f" stroke-width="1.5"/>
+<text x="600" y="118" font-size="14" fill="#f2a93b" text-anchor="middle" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">HF backbone: one shared mode and frequency</text>
+<text x="600" y="140" font-size="12" fill="#c9d6e2" text-anchor="middle" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">inside the §97.221(b) segments (Net 105 packet or VARA on 14.105) = hamlets relay unattended · JS8 on 7.078 = only while attended</text>
+<line x1="220" y1="156" x2="220" y2="196" stroke="#f2a93b" stroke-width="2.5"/>
+<rect x="70" y="196" width="300" height="110" rx="12" fill="#132a3d" stroke="#2d6da3" stroke-width="1.5"/>
+<text x="88" y="226" font-size="18" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="ui-monospace,Menlo,Consolas,monospace">W4B · hamlet</text>
+<text x="88" y="252" font-size="12" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">local door: APRS 144.390, VHF packet</text>
+<text x="88" y="274" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">for: locals with HTs, Techs</text>
+<line x1="220" y1="368" x2="220" y2="310" stroke="#45c4b0" stroke-width="2.2" class="flow" marker-end="url(#ah45c4b0)"/>
+<rect x="70" y="370" width="300" height="92" rx="12" fill="#0f1b27" stroke="#23394d" stroke-width="1.5"/>
+<text x="88" y="398" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Local hams</text>
+<text x="88" y="420" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">reach the door with what they own:</text>
+<text x="88" y="440" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">an HT on APRS, a packet TNC, a PC</text>
+<line x1="600" y1="156" x2="600" y2="196" stroke="#f2a93b" stroke-width="2.5"/>
+<rect x="450" y="196" width="300" height="110" rx="12" fill="#132a3d" stroke="#2d6da3" stroke-width="1.5"/>
+<text x="468" y="226" font-size="18" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="ui-monospace,Menlo,Consolas,monospace">W4E · hamlet</text>
+<text x="468" y="252" font-size="12" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">local door: APRS, PSK31 (attended)</text>
+<text x="468" y="274" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">for: locals with HTs + HF ops</text>
+<line x1="600" y1="368" x2="600" y2="310" stroke="#45c4b0" stroke-width="2.2" class="flow" marker-end="url(#ah45c4b0)"/>
+<rect x="450" y="370" width="300" height="92" rx="12" fill="#0f1b27" stroke="#23394d" stroke-width="1.5"/>
+<text x="468" y="398" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Local hams</text>
+<text x="468" y="420" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">reach the door with what they own:</text>
+<text x="468" y="440" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">an HT on APRS, a packet TNC, a PC</text>
+<line x1="980" y1="156" x2="980" y2="196" stroke="#f2a93b" stroke-width="2.5"/>
+<rect x="830" y="196" width="300" height="110" rx="12" fill="#132a3d" stroke="#2d6da3" stroke-width="1.5"/>
+<text x="848" y="226" font-size="18" fill="#e6edf3" text-anchor="start" font-weight="800" font-family="ui-monospace,Menlo,Consolas,monospace">W4F · hamlet</text>
+<text x="848" y="252" font-size="12" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">local door: VHF packet</text>
+<text x="848" y="274" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">for: club members</text>
+<line x1="980" y1="368" x2="980" y2="310" stroke="#45c4b0" stroke-width="2.2" class="flow" marker-end="url(#ah45c4b0)"/>
+<rect x="830" y="370" width="300" height="92" rx="12" fill="#0f1b27" stroke="#23394d" stroke-width="1.5"/>
+<text x="848" y="398" font-size="14" fill="#e6edf3" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Local hams</text>
+<text x="848" y="420" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">reach the door with what they own:</text>
+<text x="848" y="440" font-size="12" fill="#9fb3c6" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">an HT on APRS, a packet TNC, a PC</text>
+<rect x="30" y="480" width="1140" height="100" rx="12" fill="#111d29" stroke="#23394d" stroke-width="1.5"/>
+<text x="50" y="512" font-size="14" fill="#57c26b" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Reach</text>
+<text x="50" y="534" font-size="11.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">E hears what B can't (paths,</text>
+<text x="50" y="551" font-size="11.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">distance)</text>
+<text x="332" y="512" font-size="14" fill="#57c26b" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Time</text>
+<text x="332" y="534" font-size="11.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">the message waits where C turns up</text>
+<text x="614" y="512" font-size="14" fill="#57c26b" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">The edges</text>
+<text x="614" y="534" font-size="11.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">an HT user in one town reaches</text>
+<text x="614" y="551" font-size="11.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">someone in another</text>
+<text x="896" y="512" font-size="14" fill="#57c26b" text-anchor="start" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">Presence</text>
+<text x="896" y="534" font-size="11.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">"where is W4C?" answered by the</text>
+<text x="896" y="551" font-size="11.5" fill="#c9d6e2" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">group</text>
+<text x="50" y="572" font-size="12" fill="#8aa0b4" text-anchor="start" font-weight="400" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">JS8 alone already relays (W4E&gt;W4C), so same-mode transport adds little; the value is at the edges, over time, and in presence.</text>
+</svg>

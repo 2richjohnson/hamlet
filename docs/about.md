@@ -99,6 +99,8 @@ answer:
 - **Each mode's own habits are accepted too** (JS8Call's `MSG TO:`). A possible next one is JS8's relay form
   `W4B>W4C`, read as `MSG W4C` (idea, not built).
 
+More on calls first, the single-HF-radio problem and the HF backbone: [Cross-Mode Reach](reach.md).
+
 ## Practical next steps (in order; 1–3 are small)
 
 1. **"Mail for" in HELLO:** each hamlet's HELLO names the calls it holds mail for (`… MAIL W4C`). If W4D hears that and
