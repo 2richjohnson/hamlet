@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from hamlet.app import build
 from hamlet.config import load_config, parse_config
-from hamlet.netmap import MapReporter, build_report
+from hamlet.netmap import MapReporter, build_report, mode_name
 
 CFG = """
 [station]
@@ -90,9 +90,9 @@ def test_report_holds_only_what_the_map_shows():
     r = build_report(cfg, Rig(14.0781, "PKTUSB"))
     assert r["call"] == "W4ERJ" and r["grid"] == "EM93" and r["listen_only"] is False
     assert r["channels"] == [
-        {"mode": "APRS", "mhz": [144.39], "visit": "APRS message to W4ERJ-10: ?"},
-        {"mode": "JS8", "mhz": [7.078, 14.078], "visit": "W4ERJ MENU"},
-        {"mode": "HF packet", "mhz": [14.105, 7.104], "visit": "connect W4ERJ-7"}]   # receive-only left out
+        {"mode": "APRS", "mhz": [144.39], "visit": "APRS message to W4ERJ-10: ?", "on": True},
+        {"mode": "JS8", "mhz": [7.078, 14.078], "visit": "W4ERJ MENU", "on": True},
+        {"mode": "HF packet", "mhz": [14.105, 7.104], "visit": "connect W4ERJ-7", "on": True}]   # receive-only left out
     assert r["live"] == {"mode": "JS8", "mhz": 14.0781}
     assert build_report(cfg, grid6=True)["grid"] == "EM93cs" and build_report(cfg)["live"] is None
     assert build_report(cfg, Rig(14.105, "PKTLSB"))["live"]["mode"] == "HF packet"
@@ -198,3 +198,13 @@ def test_console_api(tmp_path, monkeypatch):
 def create_app_(h):
     from hamlet.web.api import create_app
     return create_app(h)
+
+
+def test_modes_switched_off_are_reported_off():
+    """One mode per radio: the map's mode filter must only show hamlets that are on that mode now."""
+    cfg = parse_config(CFG)
+    keys = {c.key: mode_name(c) for c in cfg.channels if not c.receive_only}
+    js8 = next(k for k, m in keys.items() if m == "JS8")
+    r = build_report(cfg, off={js8: "radio is on HF packet 14.105"})
+    on = {c["mode"]: c["on"] for c in r["channels"]}
+    assert on["JS8"] is False and on["HF packet"] is True and on["APRS"] is True

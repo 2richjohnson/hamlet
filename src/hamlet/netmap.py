@@ -59,8 +59,11 @@ def visit_text(ch) -> str:
             "vara": f"VARA connect {c}"}.get(ch.kind, f"{c} DE YOURCALL MENU K")
 
 
-def build_report(cfg, rig=None, grid6: bool = False) -> dict:
-    """The report, without ts: exactly what the console's preview shows."""
+def build_report(cfg, rig=None, grid6: bool = False, off: dict | None = None) -> dict:
+    """The report, without ts: exactly what the console's preview shows.
+    `off`: modes switched off right now (one mode per radio: onair/guard.inactive), reported as "on": false,
+    so the map's mode filter shows only hamlets actually on that mode."""
+    off = off or {}
     chans, live = [], None
     real = rig.actual_mhz() if rig is not None and getattr(rig, "actual_mhz", None) else None
     side = ""
@@ -73,8 +76,11 @@ def build_report(cfg, rig=None, grid6: bool = False) -> dict:
             continue
         fs = ch.freqs
         entry = {"mode": mode_name(ch), "mhz": [round(f, 4) for f, _ in fs], "visit": "" if cfg.listen_only else visit_text(ch)}
-        if entry not in chans:  # two channels doing the same job (e.g. a second APRS) are one line on the map
-            chans.append(entry)
+        same = next((c for c in chans if {k: c[k] for k in entry} == entry), None)
+        if same is None:  # two channels doing the same job (e.g. a second APRS) are one line on the map
+            chans.append({**entry, "on": ch.key not in off})
+        elif ch.key not in off:
+            same["on"] = True
         on = getattr(rig, "on_rig", None)
         if real is not None and live is None and (on is None or on(ch)):
             for f, sb in fs:
@@ -102,6 +108,7 @@ class MapReporter:
         self.blocked = False  # the collector says this call belongs to another station: wait for a config change
         self._task = None
         self._lock = asyncio.Lock()
+        self.off = dict  # set by the web app: lambda: station.guard.inactive (modes switched off right now)
 
     # ---------------------------------------------------------------- config
     @property
@@ -117,7 +124,7 @@ class MapReporter:
         return str(self.m.get("url") or DEFAULT_URL)
 
     def report(self) -> dict:
-        return build_report(self.cfg, self.rig, grid6=bool(self.m.get("grid6", False)))
+        return build_report(self.cfg, self.rig, grid6=bool(self.m.get("grid6", False)), off=self.off())
 
     # ---------------------------------------------------------------- key
     def key(self) -> str:

@@ -216,12 +216,13 @@ class OnAir:
         self.programs = programs or Programs(h.cfg, getattr(h, "supervisor", None))
         self.state = load_state(h.data_dir)
         self.sleep = asyncio.sleep  # tests make the rigctld wait instant
+        self.pending: dict[str, dict] = {}  # radio key -> the radio isn't where its saved mode wants it (after a restart)
 
     def view(self) -> dict:
         rs = radios(self.h.cfg)
         off = inactive(self.h.cfg, self.state)
         return {"radios": [r.view((self.state.get(r.key) or {}).get("channel")) for r in rs],
-                "state": self.state, "off": off}
+                "state": self.state, "off": off, "pending": self.pending}
 
     def radio(self, key: str) -> Radio:
         for r in radios(self.h.cfg):
@@ -264,6 +265,7 @@ class OnAir:
             except Exception as e:  # noqa: BLE001
                 raise OnAirError(f"The radio isn't answering over CAT: {e}", 503)
         self.state[r.key] = {"channel": ch.key, "mhz": mhz, "side": side, "ts": self.now()}
+        self.pending.pop(r.key, None)
         save_state(h.data_dir, self.state)
         stopped = await self._apply(r)
         why = f"{r.name}: {mode_label(ch)}" + (f" on {mhz:.3f}{' ' + side if side else ''}" if mhz else "")
@@ -336,12 +338,17 @@ class OnAir:
                 continue
             with contextlib.suppress(Exception):
                 await self._apply(r)
-            if r.cat and not s.get("auto") and self.h.rig is not None and s.get("mhz"):  # back on the sysop's spot
-                mhz, _ = await self._rig_now()
+            if r.cat and not s.get("auto") and self.h.rig is not None and s.get("mhz"):
+                # Rich's rule: HAMLET never changes band or frequency by itself. After a restart the radio may be
+                # elsewhere: ask the operator (Dashboard banner, "Switch" = Go) instead of retuning. Until then the
+                # guard's real-frequency check holds unattended sends on that mode, as before.
+                mhz, mode = await self._rig_now()
                 if mhz and abs(mhz - s["mhz"]) > 0.0005:
-                    with contextlib.suppress(Exception):
-                        await self.h.rig.tune(int(round(s["mhz"] * 1e6)),
-                                              RIG_MODE.get(s.get("side", "")) or ("PKTFM" if s["mhz"] >= 30 else None))
+                    self.pending[r.key] = {"now_mhz": round(mhz, 4), "now_mode": mode, "want_mhz": s["mhz"],
+                                           "want_side": s.get("side", ""), "channel": s["channel"]}
+                    self.h.store.log(s["channel"], "onair", f"{r.name} is on {mhz:.4f}, not {s['mhz']:.4f}: "
+                                     "waiting for the operator (HAMLET doesn't retune by itself)")
+                    self.h.bus.publish("onair", radio=r.key, channel=s["channel"], text="radio moved")
 
     # ------------------------------------------------------------------ announce
     def announcement(self, channel: str) -> dict:

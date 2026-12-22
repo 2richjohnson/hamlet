@@ -667,6 +667,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     # ------------------------------------------------------------- radio first: one mode per radio (onair.py)
     from ..onair import OnAir, OnAirError
     onair = OnAir(h)
+    if h.netmap is not None:
+        h.netmap.off = lambda: dict(h.station.guard.inactive)
     app.state.onair = onair
 
     @app.get("/api/onair", dependencies=A)

@@ -199,7 +199,13 @@ def test_restore_after_restart(tmp_path):
     h2.rig.state["freq"] = 7_104_000                                                 # the radio came up elsewhere
     asyncio.run(oa2.restore())
     assert set(h2.station.guard.inactive) == {"net105", "vara", "fldigi", "vhf"}     # (the UV-K6 got its first mode)
-    assert cmds2 == ["stop xara-vara", "stop fldigi-fldigi", "start jf8call"] and h2.rig.tunes == [(14_078_000, "PKTUSB")]
+    assert cmds2 == ["stop xara-vara", "stop fldigi-fldigi", "start jf8call"]
+    assert h2.rig.tunes == []                                                       # never retunes by itself (Rich's rule)
+    assert oa2.view()["pending"]["CODEC"] == {"now_mhz": 7.104, "now_mode": h2.rig.state.get("mode", ""), "want_mhz": 14.078,
+                                               "want_side": "USB", "channel": "js8"}
+    h2.station.guard.activity()
+    asyncio.run(oa2.go("CODEC", "js8", 14.078, "USB"))                              # the operator's "Switch"
+    assert h2.rig.tunes == [(14_078_000, "PKTUSB")] and oa2.view()["pending"] == {}
     assert inactive(h2.cfg, {}) == {}
 
 
@@ -233,7 +239,7 @@ def test_automatic_pick_follows_the_radio_until_go(tmp_path):
     h3, oa3, *_ = env(tmp_path, attended=False)
     h3.rig.state.update(freq=7_078_000, mode="PKTUSB")
     asyncio.run(oa3.restore())
-    assert oa3.state["CODEC"]["channel"] == "vara" and h3.rig.tunes == [(14_105_000, "PKTUSB")]
+    assert oa3.state["CODEC"]["channel"] == "vara" and h3.rig.tunes == [] and "CODEC" in oa3.pending
 
 
 def test_cat_radio_not_answering_gets_no_automatic_mode(tmp_path):

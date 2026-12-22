@@ -723,7 +723,13 @@ function oaRender() {
           return `<b>${esc(x.name)}</b> → ${esc(mm.mode)} <span class="muted">(${x.cat ? "where it's tuned" : "its first mode; it has no CAT"})</span>`; }).join(" · ")}.
         The radio's other modes are off until you pick them here.</div><button class="btn" onclick="localStorage.setItem('oaNoteSeen','1');oaRender()">OK</button></div>` : "";
   const st0 = OA.state[r.key], knob = !r.cat && (!st0 || st0.channel !== sel.channel || Math.abs((st0.mhz || 0) - f.mhz) > 0.0005);
-  el.innerHTML = `${note}<div class="glance">${glance}</div><div class="card" style="margin-bottom:14px">
+  const pend = Object.entries(OA.pending || {}).map(([k, p]) => {
+    const pr = OA.radios.find(x => x.key === k), pm = pr && pr.modes.find(x => x.channel === p.channel); if (!pr || !pm) return "";
+    return `<div class="alert" style="margin-bottom:10px"><div style="width:100%"><b>${esc(pr.name)} is on ${(+p.now_mhz).toFixed(3)} ${esc(p.now_mode || "")}</b>,
+      not where ${esc(pm.mode)} wants it (${(+p.want_mhz).toFixed(3)} ${esc(p.want_side)}). HAMLET doesn't retune a radio by itself, and holds
+      unattended sends there until you decide.</div>
+      <button class="btn pri" onclick="oaSwitchBack('${k}')">Switch to ${esc(pm.mode)} ${(+p.want_mhz).toFixed(3)}</button></div>`; }).join("");
+  el.innerHTML = `${pend}${note}<div class="glance">${glance}</div><div class="card" style="margin-bottom:14px">
     <div class="pick">
       <label class="small">Radio<select id="oa-r">${OA.radios.map(x => `<option value="${x.key}"${x.key === OAsel ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
       <label class="small">Mode<select id="oa-m">${modes.map(m => `<option value="${m.channel}"${m.channel === sel.channel ? " selected" : ""}>${esc(m.mode)}</option>`).join("")}</select></label>
@@ -777,15 +783,22 @@ async function oaTag(m, fq) {  // the guard's verdict for this spot (same rules 
         OAtags[k] = !!res.rules[0].auto; } catch (e) { OAtags[k] = undefined; return; }
   oaRender();
 }
+function oaSwitchBack(k) {  // the operator's choice after a restart moved the radio: same as Go on the saved spot
+  const p = OA.pending[k], r = OA.radios.find(x => x.key === k), m = r.modes.find(x => x.channel === p.channel);
+  const f = m.freqs.find(x => Math.abs(x.mhz - p.want_mhz) < 0.0005) || m.freqs[0];
+  OAsel = k; OApick = {channel: p.channel, band: f.band}; OAres = ""; oaRender(); oaGo();
+}
 function oaNudge(d) { const el = $("#oa-f"); el.value = (parseFloat(el.value) + d / 1000).toFixed(3); }
 async function oaGo(force = false) {
   const r = oaRadio(), m = r.modes.find(x => x.channel === OApick.channel), f = m.freqs.find(x => x.band === OApick.band);
   const mhz = r.cat && $("#oa-f") ? parseFloat($("#oa-f").value) : f.mhz;
+  const was = r.cat && typeof RIG !== "undefined" && RIG && RIG.up ? BANDS_OF(RIG.freq / 1e6) : "";
   $("#oa-go").disabled = true; OAres = r.cat ? "Tuning …" : "Switching …"; $("#oa-res").textContent = OAres;
   try {
     const res = await api("/api/onair", {json: {radio: r.key, channel: m.channel, mhz, side: f.side, force}});
     const prog = m.program, off = r.modes.filter(x => x.channel !== m.channel && x.service && x.service !== m.service).map(x => x.program);
-    OAres = `<span class="ok">✓ ${esc(res.done)}.</span> ${esc(prog)} is listening${off.length ? "; " + esc([...new Set(off)].join(", ")) + " stopped on this radio." : "."}`;
+    OAres = `<span class="ok">✓ ${esc(res.done)}.</span> ${esc(prog)} is listening${off.length ? "; " + esc([...new Set(off)].join(", ")) + " stopped on this radio." : "."}`
+      + (r.cat && was && was !== f.band ? `<div class="warnc" style="margin-top:4px">⚠ New band (${esc(was)} → ${esc(f.band)}): check the radio is tuned for it, SWR is normal, and it isn't stuck transmitting.</div>` : "");
     OA = res; oaRender(); renderChans(); toast("✓ " + res.done);
     setTimeout(() => annOffer(r, m, OApick.band, mhz, f.side), 800);
   } catch (e) {
