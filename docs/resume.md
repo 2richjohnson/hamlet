@@ -290,6 +290,9 @@ cache can lag a new release.
 
 - **AI/MCP integration:** "hold on the ai".
 - **Per-band beacon text:** "we'll come back to that".
+- **DMR text messaging** (Rich, 2026-12-22: "deferred is fine"). Internet-network based (BrandMeister/TGIF), no sound-card
+  decode (needs a hotspot/MMDVM), SMS formats differ by maker (ETSI/Motorola/Hytera). Least-bad route later: talk to a
+  local hotspot's MMDVM. Revisit if a DMR user asks or an internet gateway lands.
 
 ## Decisions to remember
 
