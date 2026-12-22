@@ -69,6 +69,9 @@ class Lookup:
 
     def get(self, call: str) -> dict | None:
         b = base_call(call).split("/")[0]
+        from .engine import is_call
+        if not is_call(b):  # a garbled decode ("VC1 DE"): nothing to look up, and don't keep trying every 30 s
+            return None
         hit, val = self.cached(b)
         if hit:
             return val

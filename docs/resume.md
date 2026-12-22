@@ -309,6 +309,10 @@ cache can lag a new release.
 43. **TO DO: say what's really wrong on the radio card** (Rich, 2026-12-22). Instead of "Direwolf not connected": "TidRadio:
     the Pi can't see its cable (All-In-One-Cable)" when the configured sound card / serial port is missing; also hint
     "radio may be stuck transmitting" when receive audio flatlines or the cable resets right after a transmission.
+44. **REVIEW LATER: forwarding between modes** (Rich, 2026-12-22: "save all this for a later review and deep dive").
+    Notes page `forwarding.md`: what's built (one store; MSG in on 5 modes; R pull on all; push only over APRS; CALL
+    introduces) and not (store-and-tell on every mode, connect greeting "1 message for you", live relay, hamlet-to-
+    hamlet forwarding, TTL), with open questions.
 
 ## Radio setup notes (FT-991A, digital)
 

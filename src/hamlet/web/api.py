@@ -176,6 +176,17 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         if dw is not None:
             await dw.start()
             dw.listeners.append(lambda ev: h.bus.publish("sim", **ev))
+        if start_station and dw is None:  # after an upgrade, Direwolf may need the newer layout (one channel per radio)
+            from ..direwolf import refresh_conf
+            got = refresh_conf(h.cfg)
+            if got == "updated":
+                h.store.log("system", "direwolf", "direwolf.conf rewritten for this version (old one: direwolf.conf.bak)")
+                if h.cfg.system.get("manage") == "systemd-user":
+                    with contextlib.suppress(OSError):
+                        p = await asyncio.create_subprocess_exec("systemctl", "--user", "restart", "--no-block", "direwolf")
+                        await asyncio.wait_for(p.wait(), 30)
+            elif got:
+                h.bus.publish("error", text=got)
         if start_station and h.cfg.system.get("manage") == "supervisor" and dw is None:
             from ..supervisor import Supervisor, programs_for
             h.supervisor = Supervisor(programs_for(h.cfg), h.bus)

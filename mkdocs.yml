@@ -39,6 +39,7 @@ nav:
   - Home: index.md
   - About HAMLET (evolving): about.md
   - "Cross-Mode Reach: Radios, Calls, Backbone (draft)": reach.md
+  - "Forwarding Between Modes: built vs not (review)": forwarding.md
   - Pick Up Here: resume.md
   - Website Mockup: website.md
   - Visual Overview: visual.md
