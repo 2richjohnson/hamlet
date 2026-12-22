@@ -2052,7 +2052,7 @@ async function js8Install() {
 }
 // "Add a radio": the usual frequencies for the mode (radiotools.BANDPLAN), each tagged by the guard
 let AD = {kind: "", rows: []}, adT = null;
-function adSide(k) { return {hf: "LSB", vara: "USB", fldigi: "USB"}[k] || ""; }
+function adSide(k) { return {hf: "LSB", vara: "USB", fldigi: "USB", js8: "USB"}[k] || ""; }
 function adBandsReset(k) { AD.kind = k; AD.rows = ((RAD.bandplan || {})[k] || []).map(r => ({...r, mhz: r.mhz.toFixed(3)})); adBands(); }
 function adBands() {
   const hf = !!adSide(AD.kind);
