@@ -1,5 +1,8 @@
 """Radio setup helpers (radiotools.py): detect, band plan rules, Tune. No real radio, port or sound card."""
 import asyncio
+import os
+
+import pytest
 import stat
 from types import SimpleNamespace
 
@@ -166,6 +169,7 @@ def tuner_env(tmp_path, monkeypatch, attended=True, ptt="RIG 2 localhost:4532"):
     return h, rig, p, ids, logs, str(player)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Tune plays its tone with aplay: Linux only for now")
 def test_tune_keys_meters_stops_ids_and_restores_power(tmp_path, monkeypatch):
     h, rig, p, ids, logs, player = tuner_env(tmp_path, monkeypatch)
 
@@ -183,6 +187,7 @@ def test_tune_keys_meters_stops_ids_and_restores_power(tmp_path, monkeypatch):
     assert any("Tune on 14.1050" in a[2] for a in logs)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Tune plays its tone with aplay: Linux only for now")
 def test_tune_stops_itself(tmp_path, monkeypatch):
     h, rig, p, ids, logs, player = tuner_env(tmp_path, monkeypatch)
 
@@ -195,6 +200,7 @@ def test_tune_stops_itself(tmp_path, monkeypatch):
     assert not s["on"] and s["why"] == "15-second limit" and p.log == [True, False]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Tune plays its tone with aplay: Linux only for now")
 def test_tune_refusals(tmp_path, monkeypatch):
     for kw, why in [({"attended": False}, "at the console"), ({"ptt": "CM108"}, "keys through CAT")]:
         h, rig, p, ids, logs, player = tuner_env(tmp_path, monkeypatch, **kw)
@@ -215,6 +221,7 @@ def test_tune_refusals(tmp_path, monkeypatch):
         assert "already transmitting" in str(e)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Tune plays its tone with aplay: Linux only for now")
 def test_tune_unkeys_when_the_tone_fails(tmp_path, monkeypatch):
     h, rig, p, ids, logs, player = tuner_env(tmp_path, monkeypatch)
     bad = tmp_path / "badplay"
@@ -231,6 +238,14 @@ def test_tune_unkeys_when_the_tone_fails(tmp_path, monkeypatch):
         return t.status()
     s = asyncio.run(go())
     assert not s["on"] and "busy" in s["error"] and p.log == [True, False]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows behaviour")
+def test_tune_says_no_on_windows(tmp_path, monkeypatch):
+    h, rig, p, ids, logs, player = tuner_env(tmp_path, monkeypatch)
+    with pytest.raises(rt.TuneError, match="aplay"):
+        asyncio.run(rt.Tuner(h).start())
+    assert p.log == []
 
 
 def test_api(tmp_path):
