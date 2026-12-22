@@ -131,18 +131,24 @@ cache can lag a new release.
 19. **Preset editor check:** warn when a new preset's frequency and sideband aren't on any channel, and offer to add it (offered).
 20. **Update the HAMLET repo README** (it still says "not yet on the air" and mentions a 145.010 node that doesn't exist; offered).
 22. **Upgrade polish:** make `backups/` mode 0700; a real rollback drill on a throwaway venv.
-25. **Simpler radio setup: MOCKUP `mockup/radios-setup/`, waiting for Rich's OK; aimed at 0.6.0.** It covers:
-    - **Dropdowns:** real dropdowns for sound card, CAT port and PTT (hostos.py already lists them), with Rescan and
-      "Other…".
-    - **Detect:** tries the CAT ports × bauds (38400 first) with rigctld paused, and reads the Yaesu `ID;` to fill
-      the model. The FTDX10 ID (0761?) is unverified.
-    - **Test CAT:** a read-only check of frequency, mode and power.
-    - **Mode + band picker:** writes the same `[[channel]]`; the frequencies come from rig.py PRESETS, JS8_DIALS and
-      the PSK31 spots. Each row gets a guard tag (unattended OK / attended), computed from AUTO_SEGMENTS + the
-      sideband + the audio span.
-    - **Test transmit = WSJT-X-style Tune toggle** (red while on, press again to stop, Esc, 15 s auto-stop; steady tone, CW ID on stop). Attended, through the guard, with a "listened / load connected" checkbox. Was: about 4 s of CW
-      `CALL TEST` via cwid at reduced power, with output, SWR and ALC read back, then power restored.
-    - Also: an FTDX10 hint, and the rigctld error message naming the user's radio, not the FT-991A.
+25. **Simpler radio setup: BUILT on main (b336713), not released.** Mockup `mockup/radios-setup/`; code
+    `radiotools.py` + the Radios tab.
+    - **Device dropdowns:** sound card, CAT port and PTT, with "Other…" and ↻ Rescan. `/dev/ttyS*` built-in UARTs
+      are hidden.
+    - **Detect** (`/api/radios/detect`): rigctld is paused (no-block stop + SIGKILL; the unit now has
+      `TimeoutStopSec=3`). It sends exactly `ID;` on each port × baud (38400 first), RTS low then raised (raised
+      first on rigctld's own port). Yaesu IDs map to Hamlib models via `YAESU_IDS` (from Hamlib newcat.h); there's a
+      rigctl fallback for model ≥ 3000 (Icom). Ports used for PTT, and if01 of a dual-port cable, are never opened.
+      **Verified on the Pi:** it found the FT-991A (ID0670, 1035, 38400, RTS raised: CAT RTS is on) in 9 s and
+      rigctld came back.
+    - **Test CAT:** a read-only refresh of the running rigctld. Verified on the Pi: 7.078 PKTUSB, 15 W, 6 ms.
+    - **"Add a radio" band picker:** rows from `radiotools.BANDPLAN`, tags from the real guard via
+      `/api/radios/rules`.
+    - **Tune:** a WSJT-X-style toggle with a red button, 15 s limit, Esc, attended only, `guard.check(kind="test")`,
+      keyed before "on", CW ID after, power restored. **NOT yet tried on air: needs Rich attending.**
+      Linux only (aplay); Windows refuses clearly, and CW ID has the same Windows gap.
+    - Pitfalls found: a leading `;` makes an FT-991A answer `?;`, and rigctld ignores SIGTERM for the whole 90 s
+      systemd timeout.
 24. **Network map: BUILT on main, not released (0.6.0 waits for Rich's OK).** Mockup `mockup/network-map/`.
     - **HAMLET side:** `netmap.py` + `[map]` (`enabled`, `grid6`, `url`). The Network map tile and panel show exactly
       what's sent; the API is `/api/netmap` (`/api/map` is the Heard map). It reports every 10 min and on change, and
