@@ -113,7 +113,7 @@ class Guard:
         want = near[0] if near else mhz(ch.freq)
         f = real if real is not None else want
         if real is not None and want is not None and abs(real - want) > 0.002 and kind != "reply":
-            return False, (f"radio is on {real:.4f} MHz, not on this channel's {want:g} MHz: "
+            return False, (f"radio is on {real:.4f} MHz, not on this mode's {want:g} MHz: "
                            "unattended beacons/sends held until it's back (replies still allowed)")
         if f is None:
             if ch.band == "hf":
@@ -142,7 +142,7 @@ class Guard:
         if self.listen_only:
             return False, "listen-only station ([station] listen_only = true)"
         if getattr(ch, "receive_only", False):
-            return False, f"receive-only channel ({ch.key}: receive_only = true)"
+            return False, f"receive-only mode ({ch.key}: receive_only = true)"
         if kind != "test" and getattr(ch, "key", None) in self.inactive:  # Tune is about the radio, not a mode
             return False, f"{self.inactive[ch.key]} (Dashboard): this mode is off"
         if payload is not None and not plain_text(payload):

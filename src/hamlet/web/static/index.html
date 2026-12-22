@@ -98,7 +98,6 @@
 .mwfwrap{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#000}
 .mwfwrap canvas{display:block;width:100%;height:170px}
 .wft.big .mwfwrap canvas{height:260px}
-.chan.off{opacity:.5}
 #annveil{position:fixed;inset:0;background:rgba(5,10,16,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
 #annveil.on{display:flex}
 #annveil .pop{background:var(--panel);border:1px solid #2d6da3;border-radius:14px;max-width:620px;width:100%;padding:18px 20px}
@@ -209,9 +208,16 @@ section.on{display:block}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
 .card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-.chan{border-left:4px solid var(--teal)}
-.chan.aprs{border-left-color:var(--amber)}
-.chan .name{font-weight:700;font-size:16px}
+/* Modes card: one line per running mode */
+.mline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:7px 0 7px 10px;border-top:1px solid var(--line);border-left:3px solid var(--teal)}
+.mline:first-of-type{border-top:0}
+.mline.aprs{border-left-color:var(--amber)} .mline.js8{border-left-color:#e8d44d} .mline.vara{border-left-color:#6cb6ff} .mline.keyboard{border-left-color:#9be89b}
+.mline .mrow{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;min-width:0}
+.mline .mrow b{min-width:150px}
+.mline details>summary{cursor:pointer;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.mline details[open]{grid-column:1/-1;background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:4px}
+.mline details[open]>summary{color:var(--text)}
+.moff{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
 .mono{font-family:var(--mono)}
 .small{font-size:12.5px}
 table{width:100%;border-collapse:collapse}
@@ -366,7 +372,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
       <input type="number" id="rigw" min="5" step="5" style="width:80px" placeholder="watts"> W
       <button class="btn" id="rigsetw">Set power</button>
     </div>
-    <div class="small muted" style="margin-top:6px">Live from the radio over CAT (rigctld). The transmit gate uses the radio's <i>actual</i> frequency: if it's moved off the channel, unattended beacons and sends wait until it's back.</div>
+    <div class="small muted" style="margin-top:6px">Live from the radio over CAT (rigctld). The transmit gate uses the radio's <i>actual</i> frequency: if it's moved off the mode's frequency, unattended beacons and sends wait until it's back.</div>
   </div>
   <div class="card" id="wfcard" style="display:none;margin-bottom:14px">
     <div class="row"><h3 style="margin:0">Waterfalls</h3>
@@ -379,14 +385,14 @@ button.warn{border-color:var(--amber);color:var(--amber)}
         <div id="wfwrap"><canvas id="wf"></canvas><canvas id="wfscale"></canvas><div id="wftip"></div></div>
         <div class="small muted" id="wflevel" style="margin-top:3px"></div></div>
     </div>
-    <div class="small muted" style="margin-top:6px" id="wfhelp">Receive audio from each radio, live. The CAT radio's waterfall follows whatever it's tuned to; radios without CAT are look-only. Dashed lines mark where that channel listens
+    <div class="small muted" style="margin-top:6px" id="wfhelp">Receive audio from each radio, live. The CAT radio's waterfall follows whatever it's tuned to; radios without CAT are look-only. Dashed lines mark where that mode listens
       (packet's two tones, the fldigi mode's spot, VARA's or JS8's passband).
       On the HF rig, <b class="mouseonly">click a signal</b><b class="touchonly">tap a signal twice</b> to tune it onto those lines (packet and fldigi modes). Streams only while open (about 16 kB/s).</div>
   </div>
   <div class="card" id="hamletscard" style="display:none;margin-bottom:14px"><h3>Other hamlets</h3>
     <div class="tablewrap"><table><thead><tr><th>Call</th><th>Grid</th><th>Modes</th><th>Heard on</th><th>Link</th><th>Last</th></tr></thead><tbody id="hamlets"></tbody></table></div>
     <div class="small muted" style="margin-top:6px">From HAMLET HELLOs. <b>Two-way</b> means they heard us too (our call was in their answer).</div></div>
-  <div class="grid" id="chans"></div>
+  <div class="card" id="chans"></div>
   <div class="grid" style="margin-top:14px">
     <div class="card"><h3>On the air now</h3><div id="sessions" class="small muted">No one connected.</div></div>
     <div class="card"><h3>My presence (QRV)</h3>
@@ -419,12 +425,12 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <div class="small muted" style="margin-top:6px">From what this hamlet decodes: connected packet and VARA sessions, APRS messages, JS8 directed calls, fldigi overs. Moving lines = in progress (last over within 3 min, 5 min on HF, or a session still connected); faded = finished, kept 15 minutes.</div></div>
   <div class="small muted">Stations with no position on the air are looked up online (HamDB / callook.info, grid-square centre only) when internet is available. Solid line = heard <b>direct</b>. Dashed = heard <b>via</b> a digipeater. Dotted = known only from a node's routing table. Faded = not heard recently. Dashed ring = approximate position (same callsign, other SSID).</div>
   <div class="card" style="margin-top:14px"><h3>Heard but not placed</h3>
-    <div class="tablewrap"><table><thead><tr><th>Call</th><th>Type</th><th>Channel</th><th>Direct / via</th><th>Last</th><th>Set location</th></tr></thead><tbody id="munplaced"></tbody></table></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Call</th><th>Type</th><th>Mode</th><th>Direct / via</th><th>Last</th><th>Set location</th></tr></thead><tbody id="munplaced"></tbody></table></div></div>
 </section>
 
 <section id="mon">
   <div class="row" style="margin-bottom:10px">
-    <select id="monchan"><option value="">All channels</option></select>
+    <select id="monchan"><option value="">All modes</option></select>
     <select id="mondir"><option value="">Received &amp; sent</option><option value="rx">Received only</option><option value="tx">Sent only</option></select>
     <label class="small" title="Only traffic to or from this hamlet's callsigns (any SSID), including APRS messages addressed to it"><input type="checkbox" id="monmine"> this hamlet only</label>
     <label class="small"><input type="checkbox" id="monpause"> pause</label>
@@ -519,7 +525,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <span id="tspin">⏳</span> <span id="tstatustext"></span> <span class="spacer"></span>
     <button class="btn" id="tcancel">Cancel</button>
   </div>
-  <div class="row small" style="margin:-4px 0 10px"><span class="muted">Heard nodes &amp; BBSes on this channel:</span><span id="tquick"></span></div>
+  <div class="row small" style="margin:-4px 0 10px"><span class="muted">Heard nodes &amp; BBSes on this mode:</span><span id="tquick"></span></div>
   <div class="card" id="tbuttons" style="margin-bottom:10px;padding:10px">
     <div class="row small" style="margin-bottom:6px"><b>Node</b>
       <button class="btn" data-cmd="?" title="List the commands this node offers">Help</button>
@@ -797,7 +803,7 @@ async function annOffer(r, m, band, mhz, side) {
   $("#an-t").textContent = m.kind === "vara" ? "Send a VARA CQ?" : `Announce your hamlet on ${m.mode}?`;
   $("#an-s").textContent = `${r.name} · ${m.mode} · ${mhz.toFixed(3)} ${side} · you're at the console, so the guard allows it`;
   $("#an-text").value = a.text; $("#an-text").readOnly = !!a.fixed;
-  $("#an-why").textContent = a.why + (m.kind === "keyboard" ? " fldigi sends straight away: listen first." : " The modem waits for a clear channel.");
+  $("#an-why").textContent = a.why + (m.kind === "keyboard" ? " fldigi sends straight away: listen first." : " The modem waits for a clear frequency.");
   $("#an-msg").textContent = ""; $("#an-btns").style.display = ""; $("#an-never").checked = false;
   $("#annveil").classList.add("on");
 }
@@ -823,32 +829,29 @@ function oaTitle(c) {  // "FT-991A · JS8" instead of the channel's name
 }
 function renderChans() {
   if ($("#chans").querySelector("details[open]")) return;  // don't wipe a beacon being edited
-  $("#chans").innerHTML = S.channels.map(c => {
+  const offs = S.status.off || {}, on = S.channels.filter(c => !offs[c.key]), off = S.channels.filter(c => offs[c.key]);
+  const rs = OA ? [...OA.radios].sort((a, b) => b.cat - a.cat) : [];  // the CAT radio first, as on the Radios tab
+  const order = c => { const i = rs.findIndex(r => r.modes.some(m => m.channel === c.key)); return i < 0 ? 99 : i; };
+  const line = c => {
     const vs = c.kind === "vara" ? ((S.status.vara || {})[c.key] || {}) : null;
     const ks = c.kind === "keyboard" ? ((S.status.keyboard || {})[c.key] || {}) : null;
     const bk = vs ? (vs.remote ? `<b class="ok">connected with ${esc(vs.remote)}</b>${vs.ptt ? " · <b class='warnc'>TX</b>" : ""}`
-                    : vs.listening ? `<b class="ok">answering VARA calls</b>` : `<span class="warnc">not answering</span>: ${esc(vs.why || "")}`)
-             : ks ? (ks.up ? `<b class="ok">fldigi up</b> · ${esc(ks.modem)}${ks.tx ? " · <b class='warnc'>TX</b>" : ""} · answers <span class="mono">${esc(c.call)} DE &lt;call&gt; … K</span> at ${chFreqs(c).map(f => (f.mhz + (c.carrier || 1500) / 1e6).toFixed(4)).join(" / ")} MHz (dial ${esc(c.freq)}, ${c.carrier || 1500} Hz)`
+                    : vs.listening ? `<span class="ok">answering VARA calls</span>` : `<span class="warnc">not answering</span>: ${esc(vs.why || "")}`)
+             : ks ? (ks.up ? `<span class="ok">fldigi up</span> · ${esc(ks.modem)}${ks.tx ? " · <b class='warnc'>TX</b>" : ""}`
                        : `<span class="warnc">fldigi not connected</span>${ks.error ? ": " + esc(ks.error) : ""}`)
              : c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
     const btext = c.kind === "aprs" ? c.status : c.beacon;
-    const off = (S.status.off || {})[c.key];
-    return `<div class="card chan ${c.kind}${off ? " off" : ""}">
-      <div class="row"><span class="name">${esc(oaTitle(c))}</span><span class="spacer"></span>${off ? `<span class="chip">off</span>` : ""}</div>
-      ${off ? `<div class="small muted" style="margin-top:4px">Off: ${esc(off)}. Pick it above to use it.</div>` : ""}
-      ${c.net && !off ? `<div class="small" style="margin-top:4px">Now on <b class="mono">${esc(c.net)}</b>${c.freq && !chFreqs(c).some(f => c.net.indexOf(f.mhz.toFixed(3)) >= 0) ? ` <span class="warnc">(configured for ${esc(c.freq)})</span>` : ""}</div>` : ""}
-      <div class="mono" style="margin:6px 0">${esc(c.call)}${c.path.length? " <span class='muted small'>via "+esc(c.path.join(","))+"</span>":""}</div>
-      <div class="small muted">${bk}</div>
-      ${btext? `<div class="small mono" style="margin-top:4px">"${esc(btext)}"</div>`:""}
-      ${c.kind === "vara" ? `<details style="margin-top:8px"><summary class="small">CQ beacon &amp; ID</summary>
+    return `<div class="mline ${c.kind}"><div class="mrow"><b>${esc(oaTitle(c))}</b><span class="mono small">${esc(c.call)}${c.path.length ? " <span class='muted'>via " + esc(c.path.join(",")) + "</span>" : ""}</span>
+      <span class="small muted">${bk}</span></div>
+      ${c.kind === "vara" ? `<details><summary>CQ &amp; ID</summary>
         <div class="row small" style="margin-top:6px">CQ every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.beacon_every}" style="width:70px"> min (0 = off)
           <span class="spacer"></span><button class="btn pri" onclick="saveBeacon('${c.key}')">Save</button></div>
         <div class="row" style="margin-top:6px"><button class="btn" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('CQ sent on ${esc(c.name)}'))">Send CQ now</button>
           <button class="btn" onclick="api('/api/vara/${c.key}/id',{method:'POST'}).then(()=>toast('CW ID sent'))">Send CW ID</button></div>
         <div class="small muted" style="margin-top:4px">A VARA CQ carries only your callsign and bandwidth: VarAC users see you calling and anyone who connects gets your menu. A CW ID follows each CQ, and long sessions get one every 9 minutes. Unattended CQs only go out inside the §97.221(b) segments.</div>
       </details>` : ""}
-      ${c.kind === "js8" ? `<details style="margin-top:8px"><summary class="small">@ALLCALL announcement</summary>
+      ${c.kind === "js8" ? `<details><summary>Announcement</summary>
         <textarea id="bt-${c.key}" rows="2" style="margin-top:6px;text-transform:uppercase" oninput="bcount('${c.key}', 80)">${esc(btext || "")}</textarea>
         <input id="be-${c.key}" type="hidden" value="0">
         <div class="row small"><span id="bc-${c.key}" class="muted"></span></div>
@@ -856,7 +859,7 @@ function renderChans() {
           <button class="btn" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('Announcement queued on ${esc(c.name)}'))">Send now</button></div>
         <div class="small muted" style="margin-top:4px">Sent to @ALLCALL when you press Send now (the JS8 frequencies are outside the automatic-control segments, so announcements need you here). Keep it short: JS8 sends about 1 character a second. Callers send <span class="mono">${esc(c.call)} MENU</span> to get your menu.</div>
       </details>` : ""}
-      ${c.kind !== "js8" && c.kind !== "vara" && c.kind !== "keyboard" ? `<details style="margin-top:8px"><summary class="small">Edit beacon</summary>
+      ${c.kind !== "js8" && c.kind !== "vara" && c.kind !== "keyboard" ? `<details><summary>Beacon</summary>
         <textarea id="bt-${c.key}" rows="2" style="margin-top:6px" oninput="bcount('${c.key}', ${c.kind === "aprs" ? 62 : 128})">${esc(btext || "")}</textarea>
         <div class="row small"><span id="bc-${c.key}" class="muted"></span><span class="spacer"></span>
           every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.kind === "aprs" ? c.status_every : c.beacon_every}" style="width:70px"> min (0 = off)</div>
@@ -865,8 +868,15 @@ function renderChans() {
         <div class="small muted" style="margin-top:4px">${c.kind === "aprs" ? "APRS status text, max 62 chars. Say what you offer: ?=menu, MSG." : "Plain beacon (UI frame). Network 105 beacons start with <span class='mono'>Network 105: CALL-7/N GRID</span>."} Minimum interval 10 min.</div>
       </details>` : ""}
     </div>`;
-  }).join("");
-  const mc = $("#monchan"); if (mc.options.length === 1) S.channels.forEach(c => mc.add(new Option(c.name, c.key)));
+  };
+  const radioOf = c => { const r = OA && OA.radios.find(x => x.modes.some(m => m.channel === c.key)); return r ? r.name : ""; };
+  const offTxt = [...new Set(off.map(radioOf))].map(rn => {
+    const ms = off.filter(c => radioOf(c) === rn), why = offs[ms[0].key];
+    return `<b>${esc(rn || "Other")}</b>: ${ms.map(c => esc(oaTitle(c).split(" · ").slice(1).join(" · ") || c.name)).join(", ")} <span class="muted">(${esc(why)})</span>`; }).join(" · ");
+  $("#chans").innerHTML = `<div class="row"><h3 style="margin:0">Modes running</h3><span class="spacer"></span><span class="small muted">one line per mode · click Beacon to edit it</span></div>`
+    + (on.sort((a, b) => order(a) - order(b)).map(line).join("") || `<div class="small muted" style="margin-top:6px">No modes running.</div>`)
+    + (off.length ? `<div class="small moff">Off, one mode per radio: ${offTxt}. Pick one above to switch.</div>` : "");
+  const mc = $("#monchan"); if (mc.options.length === 1) S.channels.forEach(c => mc.add(new Option(oaTitle(c), c.key)));
 }
 function renderSessions() {
   const ss = S.status.sessions;
@@ -876,7 +886,7 @@ function renderSessions() {
   $("#pagealerts").innerHTML = html; $("#chatpages").innerHTML = html;
   const b = $("#bchat"); b.style.display = pages.length ? "" : "none"; b.textContent = pages.length;
 }
-const chName = k => (S.channels.find(c => c.key === k) || {}).name || k;
+const chName = k => { const c = S.channels.find(x => x.key === k); return c ? oaTitle(c) : k; };
 const heardWhere = h => h.net || chName(h.channel);
 function renderHeard() {
   const sel = $("#hfilter"), cur = sel.value;
@@ -951,7 +961,7 @@ function addMonitor(e) {
 function addActivity(e) {
   if (!ACT[e.type]) return;
   let t = e.text || "";
-  if (e.type === "session") t = `${e.call} ${e.state === "up" ? "connected" : "disconnected"} (${e.channel})`;
+  if (e.type === "session") t = `${e.call} ${e.state === "up" ? "connected" : "disconnected"} (${chName(e.channel)})`;
   else if (e.type === "link") t = `${e.link.toUpperCase()} ${e.up ? "up" : "down"}`;
   else if (e.call) t = `${e.call}: ${t}`;
   const d = document.createElement("div"); d.textContent = `${hhmm(e.ts)} ${ACT[e.type]} · ${t}`;
@@ -1134,7 +1144,7 @@ function showMap() {
 async function loadMap() {
   mData = await api("/api/map?hours=" + $("#mhours").value);
   if (!$("#mchans").children.length) {
-    $("#mchans").innerHTML = mData.channels.map(c => `<label class="small"><input type="checkbox" data-ch="${c.key}" checked> <span style="color:${BANDC[c.band]}">${esc(c.name)}</span></label>`).join("");
+    $("#mchans").innerHTML = mData.channels.map(c => `<label class="small"><input type="checkbox" data-ch="${c.key}" checked> <span style="color:${BANDC[c.band]}">${esc(oaTitle(c))}</span></label>`).join("");
     $("#mchans").querySelectorAll("input").forEach(i => i.onchange = drawMap);
   }
   const nets = [...new Set(mData.stations.flatMap(s => Object.values(s.channels).flatMap(c => Object.keys(c.nets || {}))))].sort();
@@ -1265,7 +1275,7 @@ function opCleanLines(raw) {  // fldigi prints noise as junk: keep lines that lo
 }
 function opShow() {
   const sel = $("#opch"), list = opChans();
-  if (!list.length) { $("#opconv").innerHTML = '<div class="l hrd">No JS8 or fldigi channel is set up. Add one in Radios. (VARA and packet: use the Terminal tab.)</div>'; return; }
+  if (!list.length) { $("#opconv").innerHTML = '<div class="l hrd">No JS8 or fldigi mode is set up. Add one in Radios. (VARA and packet: use the Terminal tab.)</div>'; return; }
   if (sel.options.length !== list.length) sel.innerHTML = list.map(c => `<option value="${c.key}">${esc(c.name)}</option>`).join("");
   const live = wfLive && wfLive();
   if (!OP.key || (live && list.some(c => c.key === live.key) && Date.now() - OP.picked > 60000)) OP.key = live && list.some(c => c.key === live.key) ? live.key : (OP.key || list[0].key);
@@ -1289,7 +1299,7 @@ function opWhere() {
   const c = opCh(), i = OP.info || {};
   if (!c) return "";
   if (i.ready) return `<span class="ok">● radio here</span> <span class="mono">${RIG && RIG.up ? (RIG.freq / 1e6).toFixed(3) + " " + esc(RIG.mode || "") : ""}</span>`
-    + (i.can_tx === false ? ` <span class="warnc">· receive only: HAMLET can't key the radio for this channel (Radios → PTT)</span>` : "");
+    + (i.can_tx === false ? ` <span class="warnc">· receive only: HAMLET can't key the radio for this mode (Radios → PTT)</span>` : "");
   const f = chFreqs(c), here = RIG && RIG.up ? RIG.freq / 1e6 : 0;
   const pick = f.slice().sort((a, b) => Math.abs(a.mhz - here) - Math.abs(b.mhz - here))[0];
   return `<span class="warnc">● ${esc(i.why || "not ready")}</span>` + (pick ? ` <button class="btn" onclick="opTune()">Tune to ${pick.mhz.toFixed(3)}</button>` : "");
@@ -1433,7 +1443,7 @@ const WFX = {talking: 0, talkT: 0};
 const wfTab = t => document.querySelector(`nav button[data-t=${t}]`).click();
 const wfBand = mhz => mhz < 4 ? "80 m" : mhz < 6 ? "60 m" : mhz < 8 ? "40 m" : mhz < 11 ? "30 m" : mhz < 15 ? "20 m" : mhz < 19 ? "17 m" : mhz < 22 ? "15 m" : mhz < 30 ? "10 m" : mhz < 60 ? "6 m" : "2 m";
 const WFKIND = {js8: ["JS8", "#e8d44d"], vara: ["VARA HF", "#6cb6ff"], keyboard: ["", "#9be89b"], packet: ["HF packet", "#45c4b0"]};
-const wfChName = k => { const c = (S.channels || []).find(x => x.key === k); return c ? c.name : k; };
+const wfChName = k => { const c = (S.channels || []).find(x => x.key === k); return c ? oaTitle(c) : k; };
 function wfHF() { return (S.channels || []).filter(c => c.on_rig && (c.kind === "js8" || c.kind === "vara" || c.kind === "keyboard" || (c.kind === "packet" && c.band === "hf"))); }
 function wfItem(i) { return `<div class="item"><span class="i ${i[0]}">${{g: "✓", a: "!", r: "✕", m: "·"}[i[0]]}</span><b>${esc(i[1])}</b><span class="d">${esc(i[2])}</span></div>`; }
 function wfStep1() {
@@ -1456,7 +1466,7 @@ function wfStep1() {
   (typeof CF !== "undefined" ? CF.list : []).forEach(c => bad.push(["a", `Your own ${c.program} is running`, "see the banner on the Dashboard"]));
   it.push(...(bad.length ? bad : [["g", "Helper programs", "Direwolf, radio control and modems all connected"]]));
   const todo = it.filter(i => i[0] === "a" || i[0] === "r").length;
-  return {ok: !todo, html: `<section class="step ${todo ? "s-todo" : "s-ok"}"><div class="shead"><div class="num">1</div><div><h3>Set up your radios</h3><div class="st">${todo ? todo + " to look at" : "done · " + chans.length + " channel" + (chans.length === 1 ? "" : "s")}</div></div></div>`
+  return {ok: !todo, html: `<section class="step ${todo ? "s-todo" : "s-ok"}"><div class="shead"><div class="num">1</div><div><h3>Set up your radios</h3><div class="st">${todo ? todo + " to look at" : "done · " + chans.length + " mode" + (chans.length === 1 ? "" : "s")}</div></div></div>`
     + it.map(wfItem).join("") + `<div class="sfoot"><button class="btn ${todo ? "pri" : ""} go" onclick="wfTab('radios')">${todo ? "Fix in Radios" : "Radios"}</button></div></section>`};
 }
 function wfStep2() {
@@ -1534,10 +1544,10 @@ function wfRender() {
 }
 function wfPick(key) {
   const c = (S.channels || []).find(x => x.key === key); if (!c) return;
-  const live = wfLive(), fs = chFreqs(c); if (!fs.length) { toast("This channel has no frequency set (Radios)"); return; }
+  const live = wfLive(), fs = chFreqs(c); if (!fs.length) { toast("This mode has no frequency set (Radios)"); return; }
   let f;
   if (live && live.key === key) {
-    if (fs.length < 2) { toast("This channel has one frequency. Add another in Radios, e.g. 7.078 USB, 14.078 USB"); return; }
+    if (fs.length < 2) { toast("This mode has one frequency. Add another in Radios, e.g. 7.078 USB, 14.078 USB"); return; }
     const here = chOnRadio(c, RIG), i = fs.findIndex(x => here && x.mhz === here.mhz); f = fs[(i + 1) % fs.length];
   } else {
     if (live && !confirm(`Switch ${(RIG && RIG.name) || "the radio"} from ${live.name} to ${c.name}?\nVisitors on ${live.name} won't reach you until you switch back.`)) return;
@@ -2054,10 +2064,10 @@ function rigWhere(r) {
       + (rest.length ? `<span class="muted">. ${rest.map(c => esc(oaTitle(c))).join(", ")} ${rest.length > 1 ? "wait" : "waits"} until you tune there.</span>` : "") + `</div>`;
   }
   const spot = (r.net && !/MHz$/.test(r.net)) ? ` (${esc(r.net.split(" · ")[0])})` : "";
-  return `<div class="alert" style="margin-top:8px"><b>No channel is set up for ${mhz.toFixed(3)} ${esc(r.mode || "")}${spot}.</b>
+  return `<div class="alert" style="margin-top:8px"><b>No mode is set up for ${mhz.toFixed(3)} ${esc(r.mode || "")}${spot}.</b>
     HAMLET won't send anything unattended here; it will still if you're at the console.
-    To use this spot, add it to a channel's frequencies in <b>Radios</b> (a channel can list several, e.g. <span class="mono">7.078 USB, 14.078 USB</span>).
-    <div class="small muted" style="margin-top:4px">Channels on this radio: ${mine.map(c => esc(c.name) + " <span class='mono'>" + esc(c.freq) + "</span>").join(" · ")}</div></div>`;
+    To use this spot, add it to a mode's frequencies in <b>Radios</b> (a mode can list several, e.g. <span class="mono">7.078 USB, 14.078 USB</span>).
+    <div class="small muted" style="margin-top:4px">Modes on this radio: ${mine.map(c => esc(oaTitle(c)) + " <span class='mono'>" + esc(c.freq) + "</span>").join(" · ")}</div></div>`;
 }
 function renderRig(r) {
   if (!r) return; RIG = r; $("#rigcard").style.display = ""; if (r.presets) rigBuild(r);
@@ -2167,7 +2177,7 @@ function radRender() {
       <button class="btn" style="padding:3px 9px" onclick="radToggleRemove('${c.key}')">${RAD.removes.includes(c.key) ? "Undo remove" : "Remove"}</button></div>
     ${fld(`r-${c.key}-name`, "Name", c.name)}
     ${fld(`r-${c.key}-call`, "Callsign-SSID", c.call, 'style="text-transform:uppercase"')}
-    ${fld(`r-${c.key}-freq`, "Frequency (what this channel is for)", c.freq, "", "e.g. 144.390 or 14.105 LSB. Several are fine: 7.105 USB, 14.105 USB. The transmit gate uses it to pick the Part 97 rules.")}
+    ${fld(`r-${c.key}-freq`, "Frequency (where this mode runs)", c.freq, "", "e.g. 144.390 or 14.105 LSB. Several are fine: 7.105 USB, 14.105 USB. The transmit gate uses it to pick the Part 97 rules.")}
     ${c.kind === "vara" ? `<label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="r-${c.key}-bw" style="display:block;margin-top:3px">
       ${[500, 2300, 2750].map(b => `<option value="${b}" ${b === c.bw ? "selected" : ""}>${b} Hz${b === 500 ? " (may answer unattended outside the segments)" : ""}</option>`).join("")}</select></label>` : ""}
     ${c.kind === "keyboard" ? `<label class="small" style="display:block;margin-top:8px">Mode<select id="r-${c.key}-preset" style="display:block;margin-top:3px">
@@ -2189,7 +2199,7 @@ function radRender() {
     <div class="row"><b>Radio control (CAT via rigctld)</b><span class="spacer"></span><span class="small muted">rigctld on 127.0.0.1:${r.port}</span></div>
     <div class="grid">
       <div>${fld("rg-name", "Radio name", r.name)}
-        <label class="small" style="display:block;margin-top:8px">Serves channel<select id="rg-channel" style="display:block;margin-top:3px">
+        <label class="small" style="display:block;margin-top:8px">Home mode<select id="rg-channel" style="display:block;margin-top:3px">
           ${RAD.channels.map(c => `<option value="${c.key}"${c.key === r.channel ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
         ${fld("rg-max", "Maximum power (W)", r.max_watts, 'type="number" min="1"')}</div>
       <div>${fld("rg-model", "Hamlib model number", r.model || "", 'type="number"', "e.g. 1035 Yaesu FT-991/991A, 1042 FTDX-10. Detect fills it in for Yaesu radios.")}

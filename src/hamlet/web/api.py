@@ -423,7 +423,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     async def vara_id(key: str):
         """Send a CW ID now on a VARA channel's radio (operator action at the console)."""
         if key not in h.station.vara:
-            raise HTTPException(404, f"no VARA channel {key}")
+            raise HTTPException(404, f"no VARA mode {key}")
         ch = h.cfg.channel(key)
         d = h.station.guard.check(ch, "sysop")
         if not d.allow:
@@ -441,7 +441,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         try:
             ch = h.cfg.channel(key)
         except KeyError:
-            raise HTTPException(404, f"no channel {key}")
+            raise HTTPException(404, f"no mode {key}")
         field = "status" if ch.kind == "aprs" else "beacon"
         text = " ".join(req.text.split())
         try:
@@ -465,7 +465,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         try:
             ch = h.cfg.channel(key)
         except KeyError:
-            raise HTTPException(404, f"no channel {key}")
+            raise HTTPException(404, f"no mode {key}")
         if ch.kind not in ("js8", "keyboard"):
             raise HTTPException(400, "the Operate window covers JS8 and fldigi channels; use Terminal for VARA and packet")
         return ch
@@ -527,7 +527,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         try:
             h.cfg.channel(key)
         except KeyError:
-            raise HTTPException(404, f"no channel {key}")
+            raise HTTPException(404, f"no mode {key}")
         ok, why = await h.station.send_hello(key)
         if not ok:
             raise HTTPException(409, why)
@@ -703,14 +703,14 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         try:
             return onair.announcement(channel)
         except KeyError:
-            raise HTTPException(404, f"no channel {channel}")
+            raise HTTPException(404, f"no mode {channel}")
 
     @app.post("/api/onair/announce", dependencies=A)
     async def onair_announce(req: AnnounceReq):
         try:
             return {"ok": True, "detail": await onair.announce(req.channel, req.text)}
         except KeyError:
-            raise HTTPException(404, f"no channel {req.channel}")
+            raise HTTPException(404, f"no mode {req.channel}")
         except OnAirError as e:
             raise HTTPException(e.code, str(e))
 
@@ -900,7 +900,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         _need_sim()
         aprs_ch = next((c for c in h.cfg.channels if c.kind == "aprs"), None)
         if not aprs_ch:
-            raise HTTPException(400, "no APRS channel")
+            raise HTTPException(400, "no APRS mode set up")
         sim_aprs.n = getattr(sim_aprs, "n", 0) + 1
         await dw.rx_aprs(aprs_ch.port, req.frm.upper(), aprs_ch.call, req.text, msgid=str(sim_aprs.n))
         return {"ok": True}
@@ -914,7 +914,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     def _pkt_target(port: int) -> str:
         ch = h.cfg.by_port(port)
         if not ch or ch.kind != "packet":
-            raise HTTPException(400, f"no packet channel on port {port}")
+            raise HTTPException(400, f"no packet mode on port {port}")
         return ch.call
 
     @app.post("/api/sim/connect", dependencies=A)
@@ -940,7 +940,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         _need_sim()
         ch = next((c for c in h.cfg.channels if c.kind == "js8"), None)
         if js8 is None or ch is None:
-            raise HTTPException(400, "no JS8 channel configured")
+            raise HTTPException(400, "no JS8 mode set up")
         await js8.directed(req.frm.upper(), ch.call, req.text.upper(), cmd=req.cmd.upper())
         return {"ok": True}
 

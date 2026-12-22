@@ -32,7 +32,7 @@ def test_guard_accepts_either_frequency_and_uses_the_real_one_for_part97():
     assert not d.allow and "outside" in d.rule   # 7.105 USB: just above the 40 m segment
     g.actual_mhz = lambda c: 10.144
     d = g.evaluate(ch, "beacon")
-    assert not d.allow and "not on this channel" in d.rule
+    assert not d.allow and "not on this mode" in d.rule
 
 
 def test_span_uses_the_sideband_of_the_matching_frequency():

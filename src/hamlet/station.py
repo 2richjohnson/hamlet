@@ -593,11 +593,11 @@ class Station:
         near = ch.freq_near(real)
         want = near[0] if near else mhz(ch.freq)
         if real is not None and want is not None and abs(real - want) > 0.002:
-            return False, f"radio is on {real:.4f} MHz, not this channel's {want:g} MHz"
+            return False, f"radio is on {real:.4f} MHz, not this mode's {want:g} MHz"
         mode = (self.actual_mode(ch) or "").upper()
         side = (near[1] if near else "") or "USB"
         if mode and side not in mode:
-            return False, f"radio is in {mode}, this channel needs {side}"
+            return False, f"radio is in {mode}, this mode needs {side}"
         return True, f"{ch.mode} on {link.modem}"
 
     # ---------------------------------------------------------------- HAMLET HELLO: finding other hamlets
@@ -610,16 +610,16 @@ class Station:
             real = self.guard.actual_mhz(ch)
             near = ch.freq_near(real)
             if real is not None and near and abs(real - near[0]) > 0.002:
-                return False, f"radio is on {real:.4f} MHz, not this channel's {near[0]:g} MHz"
+                return False, f"radio is on {real:.4f} MHz, not this mode's {near[0]:g} MHz"
             return True, "ready"
-        return False, "HELLO goes out on JS8, fldigi and packet channels"
+        return False, "HELLO goes out on JS8, fldigi and packet"
 
     async def send_hello(self, key: str) -> tuple[bool, str]:
         """The operator announces this hamlet and asks who else is there (attended)."""
         from .hello import probe_text
         ch = self.cfg.channel(key)
         if self.cfg.listen_only or ch.receive_only:
-            return False, "this channel is receive-only"
+            return False, "this mode is receive-only"
         self.guard.activity()
         ok, why = self.hello_ready(ch)
         if not ok:
@@ -718,7 +718,7 @@ class Station:
         if not text:
             return False, "nothing to send"
         if self.cfg.listen_only or ch.receive_only:
-            return False, "this channel is receive-only"
+            return False, "this mode is receive-only"
         self.guard.activity()
         ok, why = self.operate_ready(ch)
         if not ok:
@@ -1004,11 +1004,11 @@ class Station:
         near = ch.freq_near(real)
         want = near[0] if near else mhz(ch.freq)
         if real is not None and want is not None and abs(real - want) > 0.003:
-            return False, f"radio is on {real:.4f} MHz, not on any of this channel's frequencies ({ch.freq})"
+            return False, f"radio is on {real:.4f} MHz, not on any of this mode's frequencies ({ch.freq})"
         side = (near[1] if near else "") or None
         mode = (self.actual_mode(ch) or "").upper()
         if side and mode and side not in mode:
-            return False, f"radio is in {mode}, this channel needs {side}"
+            return False, f"radio is in {mode}, this mode needs {side}"
         d = self.guard.evaluate(ch, "reply")
         if not d.allow:
             return False, d.rule
