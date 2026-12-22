@@ -1,5 +1,6 @@
 """JF8Call install + setup (jf8install.py) and the JS8 option in Add a radio. Nothing is built or run for real."""
 import json
+import os
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -47,6 +48,7 @@ def test_settings_merge_keeps_jf8calls_own_keys():
     assert json.loads(j.merge_settings("not json", cfg, ch, ""))["txEnabled"] is False
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the JF8Call install is Linux-only (systemd, apt); Windows uses JS8Call")
 def test_unit_uses_percent_h(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: Path("/home/greg"))
     u = j.unit_text("/home/greg/.local/bin/jf8call")
@@ -76,6 +78,7 @@ def run_fake(missing=(), fail_at=None):
     return run, calls
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the JF8Call install is Linux-only (systemd, apt); Windows uses JS8Call")
 def test_install_builds_the_pinned_commits(tmp_path, monkeypatch):
     monkeypatch.setattr(j.shutil, "which", lambda x: "/usr/bin/" + x)
     run, calls = run_fake()
@@ -95,6 +98,7 @@ def test_install_builds_the_pinned_commits(tmp_path, monkeypatch):
     assert (tmp_path / "build/jf8call-src/jf8call/src/mainwindow.cpp").read_text().count("QJsonDocument") == 1
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the JF8Call install is Linux-only (systemd, apt); Windows uses JS8Call")
 def test_install_stops_on_missing_packages_and_build_errors(tmp_path, monkeypatch):
     monkeypatch.setattr(j.shutil, "which", lambda x: "/usr/bin/" + x)
     run, _ = run_fake(missing=("qt6-websockets-dev",))
@@ -131,6 +135,7 @@ class Sys:
         return True
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the JF8Call install is Linux-only (systemd, apt); Windows uses JS8Call")
 def test_apply_writes_jf8call_settings_unit_and_shares_the_card(tmp_path, monkeypatch):
     import asyncio
     monkeypatch.setenv("HOME", str(tmp_path))
