@@ -214,7 +214,9 @@ cache can lag a new release.
 14. **APRS → JS8 live bridge** (diagram 7, idea). A bridge session opened from Rich's HT: allow-listed calls plus a PIN, one bridge at a time,
     closed by `73` or 10 idle minutes, no status chatter.
 
-28. **Dashboard v2: MOCKUP `mockup/dashboard-v2/`, waiting for Rich's OK** (asked 2026-12-22).
+28. **Dashboard v2: BUILT on main (`0571494`), on the Pi 2026-12-22, not released.** Mockup `mockup/dashboard-v2/`.
+    Verified on the Pi: both waterfalls show live audio (FT-991A and UV-K6 through the AIOC). Rich removed `aprs2`.
+    Presets: gone from the console; any saved in hamlet.toml are kept untouched.
     - Why: on the Pi, HF packet is only on 20 m, so the band-first picker hid it on 40 m ("4 modes, 3 options").
     - Picker in one row: Radio ▾ → **Mode ▾ → Band ▾** (bands of that mode only) → frequency ± 1 kHz → Go.
     - The guard tag becomes a quiet explained line ("can answer on its own" / "only while you're here").
