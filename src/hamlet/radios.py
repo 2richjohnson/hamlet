@@ -230,6 +230,7 @@ Before=direwolf.service
 ExecStart=/usr/bin/rigctld -m {int(rig['model'])} -r {rig['device']} -s {int(rig.get('baud', 38400))} -T 127.0.0.1 -t {int(rig.get('port', 4532))}{opts}
 Restart=always
 RestartSec=5
+TimeoutStopSec=3
 
 [Install]
 WantedBy=default.target

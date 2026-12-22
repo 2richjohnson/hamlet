@@ -22,15 +22,16 @@ def test_ports_left_alone():
 
 
 class FakeSerial:
-    """Answers ID; only at the right speed, and checks RTS/DTR were held low before opening."""
-    answers = {}
+    """Answers ID; only at the right speed (and, for "CAT RTS on" radios, only with RTS raised)."""
+    answers, opened = {}, []
 
     def __init__(self):
-        self.dtr = self.rts = True
+        self.dtr = self.rts = None
         self.buf = b""
 
     def open(self):
-        assert self.dtr is False and self.rts is False
+        assert self.dtr in (True, False) and self.rts == self.dtr   # set before opening, never left to the OS
+        self.opened.append(self.rts)
         if self.port not in self.answers:
             raise OSError("no such port")
 
@@ -39,7 +40,8 @@ class FakeSerial:
 
     def write(self, b):
         want = self.answers[self.port]
-        self.buf = want[1] if want[0] == self.baudrate and b.endswith(b"ID;") else b"\x00\xff"
+        ok = want[0] == self.baudrate and (self.rts or not (len(want) > 2 and want[2]))
+        self.buf = want[1] if ok and b.endswith(b"ID;") else b"\x00\xff"
 
     def read(self, n):
         out, self.buf = self.buf[:n], self.buf[n:]
@@ -55,18 +57,37 @@ def test_probe_id():
     assert rt.probe_id("/dev/x", 4800, serial_mod=mod, timeout=0.1) == "0761"
     assert rt.probe_id("/dev/x", 38400, serial_mod=mod, timeout=0.1) is None
     assert rt.probe_id("/dev/gone", 4800, serial_mod=mod, timeout=0.1) is None
+    FakeSerial.answers = {"/dev/y": (38400, b"ID0670;", True)}                 # FT-991A with CAT RTS on
+    assert rt.probe_id("/dev/y", 38400, serial_mod=mod, timeout=0.1) is None
+    assert rt.probe_id("/dev/y", 38400, serial_mod=mod, timeout=0.1, rts=True) == "0670"
+    assert FakeSerial.opened[-2:] == [False, True]
 
 
 def test_detect_finds_the_ftdx10_and_its_model():
     calls = []
 
-    def probe(dev, baud):
-        calls.append((dev[-10:], baud))
+    def probe(dev, baud, rts=False):
+        calls.append((dev[-10:], baud, rts))
         return "0761" if dev == CP.format(0) and baud == 4800 else None
     ports = rt.candidate_ports([{"device": CP.format(0)}, {"device": CP.format(1)}], [])
     r = asyncio.run(rt.detect(ports, probe=probe))
     assert r["found"] and r["model"] == 1042 and r["name"] == "FTDX-10" and r["baud"] == 4800
-    assert calls == [("if00-port0", 38400), ("if00-port0", 4800)]            # 38400 first; port 1 never opened
+    assert calls == [("if00-port0", 38400, False), ("if00-port0", 4800, False)]  # 38400 first, RTS low; port 1 never opened
+
+
+def test_detect_raises_rts_for_cat_rts_radios_and_starts_there_on_the_current_port():
+    calls = []
+
+    def probe(dev, baud, rts=False):
+        calls.append((baud, rts))
+        return "0670" if baud == 38400 and rts else None
+    ports = [rt.Port(CP.format(0), "cp")]
+    r = asyncio.run(rt.detect(ports, probe=probe))
+    assert r["found"] and r["rts"] and "CAT RTS" in r["how"] and r["model"] == 1035
+    assert calls[:6] == [(b, False) for b in rt.BAUD_ORDER] and calls[6] == (38400, True)
+    calls.clear()
+    asyncio.run(rt.detect(ports, probe=probe, current=CP.format(0)))
+    assert calls == [(38400, True)]                                                   # rigctld's port: as rigctld opens it
     assert rt.name_for_id("0670") == (1035, "FT-991A") and rt.name_for_id("0135")[1] == "FT-891"
     assert rt.name_for_id("019")[0] is None                                    # Kenwood: pick the model by hand
 
@@ -75,10 +96,10 @@ def test_detect_asks_hamlib_for_icom_and_reports_misses():
     async def rigctl(model, dev, baud):
         return 14.074 if baud == 19200 else None
     ports = [rt.Port("/dev/ttyUSB0", "ttyUSB0")]
-    r = asyncio.run(rt.detect(ports, model=3073, probe=lambda d, b: None, rigctl=rigctl))
+    r = asyncio.run(rt.detect(ports, model=3073, probe=lambda d, b, rts=False: None, rigctl=rigctl))
     assert r["found"] and r["model"] == 3073 and r["baud"] == 19200 and "14.0740" in r["how"]
-    r = asyncio.run(rt.detect(ports + [rt.Port("/dev/ttyACM0", "AIOC", "used for push-to-talk")], probe=lambda d, b: None))
-    assert not r["found"] and r["tried"] == 6 and r["skipped"][0]["why"] == "used for push-to-talk"
+    r = asyncio.run(rt.detect(ports + [rt.Port("/dev/ttyACM0", "AIOC", "used for push-to-talk")], probe=lambda d, b, rts=False: None))
+    assert not r["found"] and r["tried"] == 12 and r["skipped"][0]["why"] == "used for push-to-talk"
 
 
 def test_rules_match_the_guard():

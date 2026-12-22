@@ -676,7 +676,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         async def run():
             try:
                 async with RigctldPause(h.cfg, getattr(h, "supervisor", None)):
-                    det["result"] = await detect(ports, model=req.model, progress=progress)
+                    det["result"] = await detect(ports, model=req.model, progress=progress,
+                                                 current=(h.cfg.rig or {}).get("device", ""))
             except Exception as e:  # noqa: BLE001
                 det["result"] = {"found": False, "error": str(e)}
             finally:

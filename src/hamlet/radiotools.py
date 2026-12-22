@@ -95,14 +95,15 @@ def candidate_ports(ports: list[dict], channels: list[Channel]) -> list[Port]:
     return out
 
 
-def probe_id(device: str, baud: int, timeout: float = 0.5, serial_mod=None) -> str | None:
-    """Send ID; and return the ID00nn answer (Yaesu/Kenwood/Elecraft), or None. RTS/DTR held low."""
+def probe_id(device: str, baud: int, timeout: float = 0.5, serial_mod=None, rts: bool = False) -> str | None:
+    """Send ID; and return the ID00nn answer (Yaesu/Kenwood/Elecraft), or None. RTS/DTR held low, or raised the way
+    rigctld opens a port (radios with "CAT RTS" on ignore CAT without RTS)."""
     if serial_mod is None:
         import serial as serial_mod
     s = serial_mod.Serial()
     s.port, s.baudrate, s.timeout, s.write_timeout = device, baud, timeout, 1
     s.bytesize, s.parity, s.stopbits = 8, "N", 2  # 2 stop bits suit radios set to 1 or 2
-    s.dtr = s.rts = False
+    s.dtr = s.rts = rts
     try:
         s.open()
     except Exception:  # noqa: BLE001 (busy, gone, no permission)
@@ -151,18 +152,25 @@ def name_for_id(rid: str) -> tuple[int | None, str]:
 
 
 async def detect(ports: list[Port], model: int = 0, bauds=BAUD_ORDER, probe=probe_id, rigctl=probe_rigctl,
-                 progress=None) -> dict:
-    """Try each port at each speed. The first answer wins."""
-    tries = [(p, b) for p in ports if not p.skip for b in bauds]
-    for i, (p, b) in enumerate(tries):
+                 progress=None, current: str = "") -> dict:
+    """Try each port at each speed, RTS low then raised (raised first on the port rigctld already uses, which it
+    opens that way). The first answer wins."""
+    tries = []
+    for p in ports:
+        if p.skip:
+            continue
+        order = (True, False) if current and os.path.realpath(p.device) == os.path.realpath(current) else (False, True)
+        tries += [(p, b, rts) for rts in order for b in bauds]
+    for i, (p, b, rts) in enumerate(tries):
         if progress:
             progress(i, len(tries), p.label, b)
-        rid = await asyncio.to_thread(probe, p.device, b)
+        rid = await asyncio.to_thread(probe, p.device, b, rts=rts)
         if rid:
             m, name = name_for_id(rid)
-            return {"found": True, "device": p.device, "label": p.label, "baud": b, "id": rid,
-                    "model": m or model or None, "name": name, "how": f"answered ID{rid};"}
-        if model >= 3000:  # Icom and others don't answer ID; ask Hamlib with the chosen model
+            return {"found": True, "device": p.device, "label": p.label, "baud": b, "id": rid, "rts": rts,
+                    "model": m or model or None, "name": name,
+                    "how": f"answered ID{rid};" + (" with RTS raised (its CAT RTS menu is on)" if rts else "")}
+        if model >= 3000 and not rts:  # Icom and others don't answer ID; ask Hamlib with the chosen model
             mhz = await rigctl(model, p.device, b)
             if mhz:
                 return {"found": True, "device": p.device, "label": p.label, "baud": b, "model": model,
@@ -341,8 +349,15 @@ class RigctldPause:
         elif self.cfg.system.get("manage") == "systemd-user":
             rc, out = await self.sys.run("systemctl", "--user", "is-active", "rigctld")
             self.was = out.strip() == "active"
-            if self.was:
-                await self.sys.run("systemctl", "--user", "stop", "rigctld")
+            if self.was:  # rigctld can sit on SIGTERM for systemd's whole stop timeout: ask, then insist
+                await self.sys.run("systemctl", "--user", "stop", "--no-block", "rigctld")
+                await asyncio.sleep(1)
+                await self.sys.run("systemctl", "--user", "kill", "--signal=SIGKILL", "rigctld")
+                for _ in range(20):
+                    _, st = await self.sys.run("systemctl", "--user", "is-active", "rigctld")
+                    if st.strip() not in ("active", "deactivating"):
+                        break
+                    await asyncio.sleep(0.25)
         await asyncio.sleep(0.3)
         return self
 
