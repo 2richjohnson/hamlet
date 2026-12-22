@@ -297,7 +297,13 @@ cache can lag a new release.
     hardware only. Same `[[channel]]` underneath (no config migration); needs per-mode "used" history and the radio's
     coverage stored. Why: on .220 Rich's packet add was never applied (Apply step) and APRS ended up "on" 145.010.
     Listen button (🔊 per waterfall) BUILT `1f46c4f`/`3e28925`, on the Pi, not released.
-42. **TO DO: one Direwolf per sound card** (Rich, 2026-12-22). Today one Direwolf runs every packet/APRS mode, so when one
+42. **Step 1 BUILT (`da41aea`, on the Pi 2026-12-22): one Direwolf CHANNEL per radio.** A radio's packet/APRS modes
+    share its sound card's channel (Config.dw_channels/dw_port/from_dw; the station translates at the KISS/AGW wire and
+    files traffic under the mode the radio is on, via guard.inactive). Found because Direwolf 1.7 has only channels 0-5:
+    the TidRadio's Packet mode was written as ADEVICE4/CHANNEL 8, silently ran on APRS, and KP2L-10 (Winlink RMS packet
+    node, EM93cn, 145.010) "connected on APRS" and was hung up by the guard. One radio's modes must share a speed for
+    now (clear ConfigError). Pi backup ~/hamlet-pi-backup-20261222-1659. **Step 2 still TO DO: one Direwolf *process*
+    per sound card** Today one Direwolf runs every packet/APRS mode, so when one
     radio's cable vanishes (the .219 AIOC failed USB enumeration, error -110) Direwolf can't start (297 restarts) and the
     FT-991A's HF packet goes down too. Separate instances (own KISS/AGW ports) so one cable can't take the other radio off.
 43. **TO DO: say what's really wrong on the radio card** (Rich, 2026-12-22). Instead of "Direwolf not connected": "TidRadio:
