@@ -77,18 +77,27 @@
 #onair .gl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
 #onair .gl.sel{border-color:var(--amber)} #onair .gl .t{display:flex;justify-content:space-between;gap:8px}
 #onair .gl .big{font:700 17px var(--mono);margin-top:4px}
-#onair .op{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
-@media (max-width:900px){#onair .op{grid-template-columns:1fr}}
-#onair .op>*{min-width:0}
-#onair .bchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-#onair .bchip{border:1px solid var(--line);background:#0f1b27;color:var(--text);border-radius:999px;padding:5px 12px;cursor:pointer;font:600 14px var(--mono)}
-#onair .bchip.on{background:var(--amber);color:#111;border-color:var(--amber)}
-#onair .omode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;border:1px solid var(--line);background:#0f1b27;color:var(--text);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;width:100%;margin-top:6px}
-#onair .omode.on{border-color:var(--amber);background:#2a2213} #onair .omode .fq{font-family:var(--mono);color:var(--muted);font-size:13px}
+#onair .pick{display:grid;grid-template-columns:minmax(140px,1.1fr) minmax(150px,1.3fr) minmax(100px,.8fr) auto auto;gap:10px;align-items:end}
+@media (max-width:900px){#onair .pick{grid-template-columns:1fr 1fr} #onair .pick .ofq,#onair .pick .ogo{grid-column:1/-1}}
+#onair .pick>*{min-width:0}
+#onair .pick select{display:block;width:100%;margin-top:3px}
+#onair .ofq .in{display:flex;gap:6px;align-items:center;margin-top:3px}
+#onair .ofq input{width:120px;font:700 19px var(--mono);padding:5px 9px}
+#onair .ogo{display:flex;justify-content:flex-end}
+#onair .why{font-size:12.5px;color:var(--muted);margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #onair .otag{font-size:11.5px;border-radius:999px;padding:1px 8px;white-space:nowrap;font-family:var(--mono)}
 #onair .otag.auto{background:#12301f;color:var(--green);border:1px solid #2c5a3a} #onair .otag.attd{background:#2a2213;color:var(--amber);border:1px solid #7a5a1f}
-#onair .ofreq{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:12px}
-#onair .ofreq input{width:150px;font:700 20px var(--mono)}
+.hscroll{max-height:360px;overflow-y:auto;margin-top:8px}
+.hscroll th{position:sticky;top:0;background:var(--panel);z-index:1}
+.wfgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:8px}
+.wfgrid>*{min-width:0}
+.wft.big{grid-column:1/-1}
+.wfgrid:has(.big)>*{grid-column:1/-1}  /* one enlarged: stack them all full width */
+.wft .wfh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:4px}
+.wft .wfz{padding:2px 8px}
+.mwfwrap{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#000}
+.mwfwrap canvas{display:block;width:100%;height:170px}
+.wft.big .mwfwrap canvas{height:260px}
 .chan.off{opacity:.5}
 #annveil{position:fixed;inset:0;background:rgba(5,10,16,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
 #annveil.on{display:flex}
@@ -180,7 +189,8 @@ header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:lin
 #rigcard .freq:focus{text-decoration:underline dotted var(--amber)}
 .dial button{padding:4px 9px;font-family:var(--mono)}
 #wfwrap{position:relative;margin-top:8px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#000}
-#wf{display:block;width:100%;height:220px;cursor:crosshair}
+#wf{display:block;width:100%;height:192px;cursor:crosshair}
+.wft.big #wf{height:260px}
 #wfscale{display:block;width:100%;height:22px;background:#0b1520}
 #wftip{position:absolute;pointer-events:none;background:#0b1520e0;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font:12px var(--mono);display:none}
 #rigcard .freq{font-family:var(--mono);font-size:34px;font-weight:700;letter-spacing:.02em}
@@ -269,7 +279,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   #rigcard .freq{font-size:30px}
   .dial{display:grid !important;grid-template-columns:repeat(3,1fr);gap:6px !important}
   .dial .muted,.dial select{grid-column:1/-1}
-  #wf{height:180px}
+  #wf{height:170px}
   .toast{left:10px;right:10px;bottom:10px;max-width:none}
   .feed{font-size:12px}
   .screen{font-size:12px;min-height:200px}
@@ -348,7 +358,6 @@ button.warn{border-color:var(--amber);color:var(--amber)}
       <span class="muted mouseonly">· scroll on the frequency, or click it and use ↑ ↓</span>
     </div>
     <div class="small" id="rigmeters" style="margin-top:6px"></div>
-    <div class="row small" style="margin-top:10px;flex-wrap:wrap" id="rigpresets"></div>
     <div class="row small" style="margin-top:8px;flex-wrap:wrap">
       <input type="text" id="righz" placeholder="MHz e.g. 14.105" style="width:130px">
       <select id="rigmodesel"></select>
@@ -360,14 +369,17 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <div class="small muted" style="margin-top:6px">Live from the radio over CAT (rigctld). The transmit gate uses the radio's <i>actual</i> frequency: if it's moved off the channel, unattended beacons and sends wait until it's back.</div>
   </div>
   <div class="card" id="wfcard" style="display:none;margin-bottom:14px">
-    <div class="row"><h3 style="margin:0">Waterfall</h3>
-      <span id="wfwhat" class="small muted"></span>
-      <button class="btn" id="wfgo">▶ Start</button>
-      <span class="small muted" id="wflevel"></span><span class="spacer"></span>
+    <div class="row"><h3 style="margin:0">Waterfalls</h3>
+      <button class="btn" id="wfgo">▶ Start</button><span class="spacer"></span>
       <label class="small">contrast <input type="range" id="wfrange" min="20" max="70" value="45" style="width:90px"></label>
     </div>
-    <div id="wfwrap"><canvas id="wf"></canvas><canvas id="wfscale"></canvas><div id="wftip"></div></div>
-    <div class="small muted" style="margin-top:6px" id="wfhelp">Receive audio from the radio, live. It follows whatever the radio is tuned to. Dashed lines mark where that channel listens
+    <div class="wfgrid" id="wfgrid">
+      <div class="wft" id="wft-main"><div class="wfh"><b id="wfname"></b><span id="wfwhat" class="small muted"></span><span class="spacer"></span>
+        <button class="btn wfz" title="Bigger / smaller" onclick="wfZoom(this)">⤢</button></div>
+        <div id="wfwrap"><canvas id="wf"></canvas><canvas id="wfscale"></canvas><div id="wftip"></div></div>
+        <div class="small muted" id="wflevel" style="margin-top:3px"></div></div>
+    </div>
+    <div class="small muted" style="margin-top:6px" id="wfhelp">Receive audio from each radio, live. The CAT radio's waterfall follows whatever it's tuned to; radios without CAT are look-only. Dashed lines mark where that channel listens
       (packet's two tones, the fldigi mode's spot, VARA's or JS8's passband).
       On the HF rig, <b class="mouseonly">click a signal</b><b class="touchonly">tap a signal twice</b> to tune it onto those lines (packet and fldigi modes). Streams only while open (about 16 kB/s).</div>
   </div>
@@ -384,7 +396,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <div class="two" style="margin-top:14px">
     <div class="card"><div class="row"><h3 style="margin:0">Recently heard</h3><span class="spacer"></span>
       <select id="hfilter" class="small"><option value="">All bands &amp; nets</option></select></div>
-      <table><thead><tr><th>Call</th><th>Heard on</th><th>When</th></tr></thead><tbody id="heard"></tbody></table></div>
+      <div class="hscroll"><table><thead><tr><th>Call</th><th>Heard on</th><th>When</th></tr></thead><tbody id="heard"></tbody></table></div></div>
     <div class="card"><h3>Activity</h3><div class="feed" id="activity" style="max-height:360px"></div></div>
   </div>
 </section>
@@ -672,7 +684,7 @@ let refreshT; function soon() { clearTimeout(refreshT); refreshT = setTimeout(re
 // --- Radio first (onair.py): pick a radio, a band, a mode; Go puts the radio there and runs only that mode
 let OA = null, OAsel = null, OApick = {band: "", channel: ""}, OAtags = {}, OAres = "";
 const OA_SIDE = s => s === "USB" || s === "LSB" ? `${s} (DATA-${s[0]})` : "FM";
-async function oaLoad() { try { OA = await api("/api/onair"); } catch (e) { return; } oaRender(); if (S) renderChans(); }
+async function oaLoad() { try { OA = await api("/api/onair"); } catch (e) { return; } oaRender(); if (S) { renderChans(); wfChannels(); } }
 function oaRadio() { return OA && (OA.radios.find(r => r.key === OAsel) || OA.radios[0]); }
 function oaNow(r) {
   const st = OA.state[r.key];
@@ -690,28 +702,32 @@ function oaRender() {
   if (!OA || !OA.radios.length) { el.innerHTML = ""; return; }
   if (!OAsel || !OA.radios.some(r => r.key === OAsel)) { const c = OA.radios.find(r => r.cat); OAsel = (c || OA.radios[0]).key; oaDefaults(); }
   const r = oaRadio(), glance = oaGlanceHtml();
-  const bands = [...new Set(r.modes.filter(m => !m.receive_only).flatMap(m => m.freqs.map(f => f.band)))];
-  const modes = r.modes.filter(m => !m.receive_only && m.freqs.some(f => f.band === OApick.band));
+  const modes = r.modes.filter(m => !m.receive_only && m.freqs.length);
   const sel = modes.find(m => m.channel === OApick.channel) || modes[0];
-  if (sel) OApick.channel = sel.channel;
-  const f = sel && sel.freqs.find(x => x.band === OApick.band);
-  el.innerHTML = `<div class="glance">${glance}</div><div class="card" style="margin-bottom:14px"><div class="op">
-    <div><label class="small">Radio<select id="oa-r" style="display:block;width:100%;margin-top:3px">${OA.radios.map(x => `<option value="${x.key}"${x.key === OAsel ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
-      <div class="small muted" style="margin-top:6px">${r.cat ? "CAT ✓: HAMLET tunes it" : "<span class='warnc'>No CAT</span>: set the frequency on the radio itself"}</div>
-      <div class="small" style="margin-top:12px">Band</div>
-      <div class="bchips">${bands.map(b => `<button class="bchip${b === OApick.band ? " on" : ""}" onclick="OApick.band='${b}';OApick.channel='';oaRender()">${b.replace(" m", "")}</button>`).join("") || '<span class="small muted">No frequencies set for this radio yet (Radios tab).</span>'}</div></div>
-    <div><div class="small">Mode <span class="muted">on ${esc(OApick.band)}</span></div>
-      ${modes.map(m => { const fq = m.freqs.find(x => x.band === OApick.band), tg = OAtags[m.channel + "|" + fq.mhz];
-        return `<button class="omode${sel && m.channel === sel.channel ? " on" : ""}" onclick="OApick.channel='${m.channel}';oaRender()"><b>${esc(m.mode)}</b>${tg === undefined || tg === null ? "<span></span>" : `<span class="otag ${tg ? "auto" : "attd"}">${tg ? "unattended OK" : "attended"}</span>`}
-          <span class="fq">${fq.mhz.toFixed(3)} ${OA_SIDE(fq.side)} · ${esc(m.program)}</span><span></span></button>`; }).join("")}
-      ${sel && f ? (r.cat ? `<div class="ofreq"><label class="small">Frequency (MHz)<input id="oa-f" value="${f.mhz.toFixed(3)}" class="mono" style="display:block"></label>
-          <div class="row" style="padding-bottom:2px"><button class="btn" onclick="oaNudge(-1)">− 1 kHz</button><button class="btn" onclick="oaNudge(1)">+ 1 kHz</button><span class="small muted">${OA_SIDE(f.side)}</span></div>
-          <span class="spacer"></span><button class="btn pri" id="oa-go" onclick="oaGo()">Go: ${esc(sel.mode)} on ${esc(OApick.band)}</button></div>`
-        : `<div class="ofreq"><div><div class="small muted">Frequency</div><div class="mono" style="font:700 20px var(--mono)">${f.mhz.toFixed(3)} FM</div><div class="small muted">Set on the radio itself.</div></div>
-          <span class="spacer"></span><button class="btn pri" id="oa-go" onclick="oaGo()">Go: ${esc(sel.mode)}</button></div>`) : ""}
-      <div id="oa-res" class="small" style="margin-top:8px">${OAres}</div></div></div></div>`;
+  if (!sel) { el.innerHTML = `<div class="glance">${glance}</div><div class="card small muted" style="margin-bottom:14px">${esc(r.name)} has no mode with a frequency yet (Radios tab).</div>`; return; }
+  OApick.channel = sel.channel;
+  const f = sel.freqs.find(x => x.band === OApick.band) || sel.freqs[0];
+  OApick.band = f.band;
+  const tg = OAtags[sel.channel + "|" + f.mhz];
+  el.innerHTML = `<div class="glance">${glance}</div><div class="card" style="margin-bottom:14px">
+    <div class="pick">
+      <label class="small">Radio<select id="oa-r">${OA.radios.map(x => `<option value="${x.key}"${x.key === OAsel ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+      <label class="small">Mode<select id="oa-m">${modes.map(m => `<option value="${m.channel}"${m.channel === sel.channel ? " selected" : ""}>${esc(m.mode)}</option>`).join("")}</select></label>
+      <label class="small">Band<select id="oa-b"${sel.freqs.length < 2 ? " disabled" : ""}>${sel.freqs.map(x => `<option${x.band === f.band ? " selected" : ""}>${esc(x.band)}</option>`).join("")}</select></label>
+      <div class="ofq">${r.cat
+        ? `<label class="small">Frequency (MHz)<span class="in"><input id="oa-f" value="${f.mhz.toFixed(3)}" class="mono"><button class="btn" onclick="oaNudge(-1)">−1k</button><button class="btn" onclick="oaNudge(1)">+1k</button></span></label>`
+        : `<div class="small">Frequency</div><div class="mono" style="font:700 19px var(--mono);padding:5px 0">${f.mhz.toFixed(3)} FM</div>`}</div>
+      <div class="ogo"><button class="btn pri" id="oa-go" onclick="oaGo()">Go: ${esc(sel.mode)} on ${esc(f.band)}</button></div>
+    </div>
+    <div class="why"><span class="mono">${OA_SIDE(f.side)} · ${esc(sel.program)}</span><span>·</span>${tg === true
+        ? `<span class="otag auto" title="Inside an automatic-control segment (§97.221(b))">✓ can answer on its own</span><span>HAMLET may reply and beacon here while you're away.</span>`
+        : tg === false ? `<span class="otag attd" title="Outside the automatic-control segments (§97.221(b))">◐ only while you're here</span><span>HAMLET sends here only while you're at the console; replies wait otherwise.</span>`
+        : `<span>checking the rules …</span>`}${r.cat ? "" : `<span>· Set the frequency on the radio itself.</span>`}</div>
+    <div id="oa-res" class="small" style="margin-top:8px">${OAres}</div></div>`;
   $("#oa-r").onchange = e => { OAsel = e.target.value; OAres = ""; oaDefaults(); oaRender(); };
-  oaTags(r, modes);
+  $("#oa-m").onchange = e => { const keep = OApick.band; OApick.channel = e.target.value; OApick.band = keep; OAres = ""; oaRender(); };
+  $("#oa-b").onchange = e => { OApick.band = e.target.value; OAres = ""; oaRender(); };
+  if (tg === undefined) oaTag(sel, f);
 }
 function oaGlanceHtml() {
   return OA.radios.map(x => { const n = oaNow(x);
@@ -739,15 +755,13 @@ function oaDefaults() {
   const first = r.modes.find(x => !x.receive_only && x.freqs.length);
   OApick = m && f ? {band: f.band, channel: m.channel} : {band: first ? first.freqs[0].band : "", channel: first ? first.channel : ""};
 }
-async function oaTags(r, modes) {
-  const todo = modes.filter(m => OAtags[m.channel + "|" + m.freqs.find(x => x.band === OApick.band).mhz] === undefined);
-  for (const m of todo) {
-    const fq = m.freqs.find(x => x.band === OApick.band);
-    const add = {aprs: "aprs", js8: "js8", vara: "vara", keyboard: "fldigi", packet: fq.mhz < 30 ? "hf" : "vhf"}[m.kind];
-    try { const res = await api("/api/radios/rules", {json: {kind: add, freqs: [fq.mhz.toFixed(4) + (fq.side ? " " + fq.side : "")]}});
-          OAtags[m.channel + "|" + fq.mhz] = res.rules[0].auto; } catch (e) { OAtags[m.channel + "|" + fq.mhz] = null; }
-  }
-  if (todo.length) oaRender();
+async function oaTag(m, fq) {  // the guard's verdict for this spot (same rules as sending), cached
+  const k = m.channel + "|" + fq.mhz; if (OAtags[k] !== undefined) return;
+  OAtags[k] = null;
+  const add = {aprs: "aprs", js8: "js8", vara: "vara", keyboard: "fldigi", packet: fq.mhz < 30 ? "hf" : "vhf"}[m.kind];
+  try { const res = await api("/api/radios/rules", {json: {kind: add, freqs: [fq.mhz.toFixed(4) + (fq.side ? " " + fq.side : "")]}});
+        OAtags[k] = !!res.rules[0].auto; } catch (e) { OAtags[k] = undefined; return; }
+  oaRender();
 }
 function oaNudge(d) { const el = $("#oa-f"); el.value = (parseFloat(el.value) + d / 1000).toFixed(3); }
 async function oaGo(force = false) {
@@ -870,7 +884,7 @@ function renderHeard() {
   sel.innerHTML = `<option value="">All bands &amp; nets (${S.heard.length})</option>` +
     opts.map(o => `<option${o === cur ? " selected" : ""}>${esc(o)}</option>`).join("");
   const rows = S.heard.filter(h => !cur || heardWhere(h) === cur);
-  $("#heard").innerHTML = rows.slice(0, 40).map(h => `<tr><td class="mono">${esc(h.call)}</td><td>${esc(heardWhere(h))}</td><td class="muted small">${ago(h.ts)}</td></tr>`).join("")
+  $("#heard").innerHTML = rows.slice(0, 100).map(h => `<tr><td class="mono">${esc(h.call)}</td><td>${esc(heardWhere(h))}</td><td class="muted small">${ago(h.ts)}</td></tr>`).join("")
     || `<tr><td colspan=3 class="muted small">${cur ? "Nothing heard on " + esc(cur) + " yet." : "Nothing heard yet."}</td></tr>`;
 }
 $("#hfilter").onchange = renderHeard;
@@ -1813,7 +1827,9 @@ function wfLive() {
 function wfAudio() {
   const list = (S.channels || []).filter(c => c.waterfall), live = wfLive();
   if (live && live.waterfall) return live;
-  return list.find(c => c.on_rig || (RIG && c.key === RIG.channel)) || list[0] || null;
+  const cat = typeof OA !== "undefined" && OA && OA.radios.find(r => r.cat);  // the big one is the CAT radio
+  const mine = cat ? list.filter(c => cat.modes.some(m => m.channel === c.key)) : [];
+  return mine[0] || list.find(c => c.on_rig || (RIG && c.key === RIG.channel)) || list[0] || null;
 }
 function wfChan() { return wfLive() || wfAudio(); }
 function wfChannels() {
@@ -1821,9 +1837,12 @@ function wfChannels() {
   $("#wfcard").style.display = a ? "" : "none";
   if (!a) return;
   const live = wfLive();
+  const mr = OA && OA.radios.find(x => x.modes.some(m => m.channel === a.key));
+  $("#wfname").textContent = mr ? mr.name : a.name;
   $("#wfwhat").innerHTML = RIG && RIG.up
-    ? `following the radio: <b>${live ? esc(live.name) : "between channels"}</b> · <span class="mono">${(RIG.freq / 1e6).toFixed(3)} ${esc(RIG.mode || "")}</span>`
+    ? `${live ? esc(oaTitle(live).split(" · ").slice(1).join(" · ") || live.name) : "between modes"} · <span class="mono">${(RIG.freq / 1e6).toFixed(3)} ${esc(RIG.mode || "")}</span>`
     : `${esc(a.name)}`;
+  mwfTiles(a.key);
   const ctx = wfChan();
   if (WF.ws && WF.key !== a.key) { wfStart(); return; }
   if (!WF.ch || !ctx || WF.ch.key !== ctx.key || WF.mode !== (RIG && RIG.mode) || WF.freq !== (RIG && RIG.freq)) {
@@ -1894,9 +1913,95 @@ function wfScale() {
   wfTones().forEach(t => { const x = t / WF.maxHz * cv.width; ctx.fillRect(x, 0, 1, 22); });
   const wrap = $("#wfwrap"); wrap.querySelectorAll(".tone").forEach(e => e.remove());
   wfTones().forEach(t => { const d = document.createElement("div"); d.className = "tone";
-    d.style.cssText = `position:absolute;top:0;height:220px;left:${t / WF.maxHz * 100}%;border-left:1px dashed #f2a93b88;pointer-events:none`; wrap.appendChild(d); });
+    d.style.cssText = `position:absolute;top:0;bottom:22px;left:${t / WF.maxHz * 100}%;border-left:1px dashed #f2a93b88;pointer-events:none`; wrap.appendChild(d); });
 }
-$("#wfgo").onclick = () => WF.ws ? wfStop() : wfStart();
+$("#wfgo").onclick = () => { if (WF.ws) { wfStop(); mwfStop(); } else { wfStart(); mwfStart(); } };
+function wfZoom(b) { b.closest(".wft").classList.toggle("big"); setTimeout(() => { if (WF.ch) wfScale(); }, 50); }
+// --- small look-only waterfalls for the other radios (no CAT): one per radio, its own audio stream
+const MWF = {};  // radio key -> {r, ch, ws, buf, floor, sumsq, n, peak}
+let MWFsig = "";
+function mwfRadios(mainKey) {
+  if (!OA || !S) return [];
+  const wf = new Set((S.channels || []).filter(c => c.waterfall).map(c => c.key));
+  return OA.radios.filter(r => !r.modes.some(m => m.channel === mainKey))
+    .map(r => { const st = OA.state[r.key], live = st && r.modes.find(m => m.channel === st.channel);
+      const ch = (live && wf.has(live.channel) ? live : r.modes.find(m => wf.has(m.channel))); return ch ? {r, ch} : null; })
+    .filter(Boolean);
+}
+function mwfTiles(mainKey) {
+  const list = mwfRadios(mainKey), sig = list.map(x => x.r.key + ":" + x.ch.channel + ":" + x.r.name).join("|");
+  if (sig === MWFsig) { list.forEach(x => mwfHead(x.r.key)); return; }
+  const running = !!WF.ws || Object.values(MWF).some(m => m.ws);
+  mwfStop(); MWFsig = sig;
+  Object.keys(MWF).forEach(k => delete MWF[k]);
+  $("#wfgrid").querySelectorAll(".wft.mini").forEach(e => e.remove());
+  list.forEach(({r, ch}) => {
+    MWF[r.key] = {r, ch, ws: null, buf: new Float32Array(0), floor: -90, sumsq: 0, n: 0, peak: 0};
+    const d = document.createElement("div"); d.className = "wft mini"; d.id = "mwf-" + r.key;
+    d.innerHTML = `<div class="wfh"><b>${esc(r.name)}</b><span class="small muted mwhat"></span><span class="spacer"></span>
+      <span class="small muted">${r.cat ? "" : "no CAT: look only"}</span><button class="btn wfz" title="Bigger / smaller" onclick="wfZoom(this)">⤢</button></div>
+      <div class="mwfwrap"><canvas></canvas></div><div class="small muted mlevel" style="margin-top:3px"></div>`;
+    $("#wfgrid").appendChild(d); mwfHead(r.key);
+  });
+  if (running) mwfStart();
+}
+function mwfTones(ch) {
+  const c = (S.channels || []).find(x => x.key === ch.channel); if (!c) return [];
+  if (c.kind === "keyboard") return [c.carrier || 1500];
+  if (c.kind === "vara") { const bw = c.bw || 2300; return [1500 - bw / 2, 1500 + bw / 2]; }
+  if (c.kind === "js8") return [500, 2500];
+  return c.modem === 300 ? [1600, 1800] : c.modem === 1200 ? [1200, 2200] : [];
+}
+function mwfHead(k) {
+  const m = MWF[k], el = $("#mwf-" + k); if (!m || !el) return;
+  const st = OA.state[k], live = (st && m.r.modes.find(x => x.channel === st.channel)) || m.ch;
+  const f = live.freqs[0];
+  el.querySelector(".mwhat").innerHTML = `${esc(live.mode)}${f ? ` · <span class="mono">${(st && st.mhz ? +st.mhz : f.mhz).toFixed(3)} ${esc((st && st.side) || f.side || "FM")}</span>` : ""}`;
+  const wrap = el.querySelector(".mwfwrap"); wrap.querySelectorAll(".tone").forEach(e => e.remove());
+  mwfTones(live).forEach(t => { const d = document.createElement("div"); d.className = "tone";
+    d.style.cssText = `position:absolute;top:0;bottom:0;left:${t / WF.maxHz * 100}%;border-left:1px dashed #f2a93b88;pointer-events:none`; wrap.appendChild(d); });
+}
+function mwfStart() {
+  Object.entries(MWF).forEach(([k, m]) => {
+    if (m.ws) return;
+    const cv = $("#mwf-" + k + " canvas"); if (!cv) return;
+    cv.width = cv.clientWidth || 400; cv.height = 170;
+    const ctx = cv.getContext && cv.getContext("2d"); if (ctx) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cv.width, cv.height); }
+    m.buf = new Float32Array(0);
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/audio/" + m.ch.channel);
+    ws.binaryType = "arraybuffer"; m.ws = ws;
+    ws.onmessage = ev => {
+      if (typeof ev.data === "string") { const e = JSON.parse(ev.data); if (e.error) { $("#mwf-" + k + " .mlevel").textContent = e.error; ws.close(); } return; }
+      const s = new Int16Array(ev.data), f = new Float32Array(s.length);
+      for (let i = 0; i < s.length; i++) { f[i] = s[i] / 32768; m.sumsq += f[i] * f[i]; m.peak = Math.max(m.peak, Math.abs(f[i])); }
+      m.n += s.length;
+      const nb = new Float32Array(m.buf.length + f.length); nb.set(m.buf); nb.set(f, m.buf.length); m.buf = nb;
+      while (m.buf.length >= WF.N) { mwfRow(k, m.buf.subarray(0, WF.N)); m.buf = m.buf.slice(WF.N / 2); }
+      if (m.n >= WFRATE) {
+        const db = 20 * Math.log10(Math.sqrt(m.sumsq / m.n) + 1e-9);
+        $("#mwf-" + k + " .mlevel").innerHTML = `audio ${db.toFixed(0)} dBFS · peak ${(m.peak * 100).toFixed(0)}%` + (m.peak > 0.98 ? ' · <b class="bad">clipping</b>' : "");
+        m.sumsq = 0; m.n = 0; m.peak = 0;
+      }
+    };
+    ws.onclose = () => { if (m.ws === ws) m.ws = null; };
+  });
+}
+function mwfStop() { Object.values(MWF).forEach(m => { if (m.ws) { const w = m.ws; m.ws = null; w.close(); } }); }
+function mwfRow(k, x) {
+  const m = MWF[k], cv = $("#mwf-" + k + " canvas"), ctx = cv && cv.getContext && cv.getContext("2d"); if (!ctx) return;
+  const w = hann(WF.N), y = new Float32Array(WF.N); for (let i = 0; i < WF.N; i++) y[i] = x[i] * w[i];
+  const mag = fftMag(y), binHz = WFRATE / WF.N, maxBin = Math.floor(WF.maxHz / binHz);
+  const sorted = Array.from(mag.slice(3, maxBin)).sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)];
+  m.floor = m.floor * 0.95 + med * 0.05;
+  const range = +$("#wfrange").value, lo = m.floor - 3;
+  ctx.drawImage(cv, 0, 0, cv.width, cv.height - 1, 0, 1, cv.width, cv.height - 1);
+  const img = ctx.createImageData(cv.width, 1);
+  for (let px = 0; px < cv.width; px++) {
+    const kk = Math.min(maxBin, Math.floor(px / cv.width * maxBin));
+    const [r, g, b] = wfColor((mag[kk] - lo) / range); img.data.set([r, g, b, 255], px * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+}
 $("#wf").onmousemove = e => {
   const r = e.target.getBoundingClientRect(), a = Math.round((e.clientX - r.left) / r.width * WF.maxHz);
   const tip = $("#wftip"); tip.style.display = "block"; tip.style.left = Math.min(e.clientX - r.left + 10, r.width - 170) + "px"; tip.style.top = (e.clientY - r.top + 10) + "px";
@@ -1933,8 +2038,6 @@ let RIG = null, rigBuilt = false;
 const fmtHz = hz => { const s = String(hz).padStart(7, "0"); const m = s.slice(0, -6), k = s.slice(-6, -3), h = s.slice(-3); return `${m}.${k}.${h}`; };
 function rigBuild(r) {
   if (rigBuilt) return; rigBuilt = true;
-  $("#rigpresets").innerHTML = '<span class="muted">Presets:</span> ' + r.presets.map(p =>
-    `<button class="btn" title="${fmtHz(p.hz)} ${p.mode}" onclick="rigSet({hz:${p.hz},mode:'${p.mode}'})">${esc(p.label)}</button>`).join(" ");
   $("#rigmodesel").innerHTML = r.modes.map(m => `<option>${m}</option>`).join("");
   $("#rigw").max = r.max_watts;
 }
@@ -2101,9 +2204,7 @@ function radRender() {
       <button class="btn" onclick="rigTestCat()">Test CAT</button><button class="btn" onclick="devRescan()">↻ Rescan</button>
       <span class="small muted">Detect pauses radio control for up to half a minute. Neither transmits.</span></div>
     <div id="rg-res"></div>
-    <h4 style="margin:14px 0 4px">Presets</h4>
-    <table><thead><tr><th>Label</th><th>MHz</th><th>Mode</th><th></th></tr></thead><tbody id="rg-presets"></tbody></table>
-    <button class="btn" style="margin-top:6px" onclick="RAD.rig.presets.push({label:'',hz:0,mode:'PKTLSB'});radPresets()">+ Add preset</button>`;
+`;
   if (r) {
     radPresets();
     let t; $("#rg-find").oninput = e => { clearTimeout(t); t = setTimeout(async () => {
@@ -2394,11 +2495,13 @@ async function tunePoll() {
        ${s.why === "15-second limit" ? "Stopped by the 15-second limit. " : s.why === "you left the console" ? "Stopped because the console went idle. " : ""}Identified in CW as ${esc(s.id || "?")}, and the power is back to its normal setting. Logged.</div>`;
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && TUNE.on) tuneToggle(); });
-function radPresetsRead() {
+function radPresetsRead() {  // presets left the console (the Dashboard's Go replaces them); saved ones are kept as they are
+  if (!$("#rg-presets")) return (RAD.rig && RAD.rig.presets) || [];
   return [...$("#rg-presets").querySelectorAll("tr")].map(tr => ({label: tr.querySelector(".pl").value.trim(),
     hz: Math.round(parseFloat(tr.querySelector(".pf").value || "0") * 1e6), mode: tr.querySelector(".pm").value}));
 }
 function radPresets() {
+  if (!$("#rg-presets")) return;
   if ($("#rg-presets").children.length) RAD.rig.presets = radPresetsRead().concat(RAD.rig.presets.slice($("#rg-presets").children.length));
   $("#rg-presets").innerHTML = RAD.rig.presets.map((p, i) => `<tr>
     <td><input class="pl" value="${esc(p.label)}" style="width:100%"></td>
