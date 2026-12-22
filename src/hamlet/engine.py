@@ -8,6 +8,7 @@ Baseline commands (the protocol's required core, human-typable on any mode):
     R                   read your next waiting message
     QRV [text]          set your presence / list who's QRV
     WHERE <call>        last heard + QRV for a station
+    CALL <call>         ask the hamlet to reach someone now (calls.py); else offers to take a message
     CAPS                profiles this hamlet speaks
     CHAT                page the sysop (connected modes)
     B / BYE             end the session
@@ -55,6 +56,7 @@ class Engine:
         self.store = store
         self.now = now
         self.sessions: dict[tuple[str, str], Session] = {}
+        self.calls = None  # calls.CallDesk, set by the station (CALL <call>)
 
     # ------------------------------------------------------------------
     def is_me(self, call: str) -> bool:
@@ -82,6 +84,13 @@ class Engine:
         raw = " ".join(text.strip().split())
         cmd, _, rest = raw.partition(" ")
         up = cmd.upper()
+
+        if self.calls is not None:  # a pending CALL: the target's Y/N/SKED, or the caller's "Leave a message? Y/N"
+            got = self.calls.intercept(who, raw, channel)
+            if got is not None:
+                return Reply(got[0], events=got[1])
+        if up == "CALL":
+            return Reply(self.calls.request(who, rest, channel) if self.calls is not None else "CALL isn't available here.")
 
         if up in ("?", "H", "HELP", "M", "MENU"):
             s.page = "root"

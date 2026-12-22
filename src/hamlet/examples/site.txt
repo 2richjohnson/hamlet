@@ -6,7 +6,7 @@
 #   => 1 news Label      a numbered choice leading to another page
 #   @cw: TEXT            optional hand-written CW version
 #
-# Visitors can always use: ? (menu)  0 (back)  MSG <call> <text>  R (read mail)  QRV  WHERE <call>  CHAT  B (bye)
+# Visitors can always use: ? (menu)  0 (back)  MSG <call> <text>  R (read mail)  QRV  WHERE <call>  CALL <call>  CHAT  B (bye)
 
 === root
 N0CALL hamlet: 1=News 2=Station 3=Local. MSG <txt> or ? anytime

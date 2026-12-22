@@ -2598,6 +2598,7 @@ function onEvent(e) {
     case "attend": ctlPill(e.state, e.state === "attended" ? 600 : 0); toast(e.state === "attended" ? "Station attended" : "Station now unattended (automatic control rules)"); break;
     case "guard": toast("⛔ Not sent: " + e.text); break;
     case "onair": oaLoad(); break;
+    case "call": toast("📞 " + e.text); break;
   }
   addActivity(e); soon();
 }

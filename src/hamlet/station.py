@@ -109,6 +109,12 @@ class Station:
         self._outstanding: dict[tuple[int, str], asyncio.Future] = {}
         self._msgid = int(time.time()) % 9000
         self._next_beacon: dict[str, float] = {}
+        from .calls import CallDesk
+        self.calls = CallDesk(store, cfg.call, log=lambda a, b, text: (self.store.log("call", "call", text),
+                                                                      self.bus.publish("call", caller=a, target=b, text=text)))
+        self.calls.locate, self.calls.probe, self.calls.notify = self._call_locate, self._call_probe, self._call_notify
+        self.calls.label_of = self._call_label
+        engine.calls = self.calls
 
     # ---------------------------------------------------------------- lifecycle
     async def start(self) -> None:
@@ -117,7 +123,7 @@ class Station:
             every = (ch.status_every or ch.beacon_every) * 60
             last = self._last_beacon(ch.key)
             self._next_beacon[ch.key] = max(now + 60, last + every) if last and every else now + 60
-        coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop()]
+        coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop(), self._calls_loop()]
         if any(c.kind in ("aprs", "packet") for c in self.cfg.channels):
             coros += [self._kiss_loop(), self._agw_loop()]
         if any(c.kind in ("aprs", "packet", "vara") for c in self.cfg.channels):
@@ -356,6 +362,104 @@ class Station:
             elif kind == "page":
                 self.pages[who] = time.time()
                 self.bus.publish("page", call=who, channel=ch.key)
+
+    # ---------------------------------------------------------------- CALL <call> (calls.py)
+    async def _calls_loop(self) -> None:
+        while True:
+            await asyncio.sleep(5)
+            with contextlib.suppress(Exception):
+                self.calls.tick()
+
+    def _call_label(self, key: str) -> str:
+        """'APRS 144.390', 'JS8 7.078': a mode and where it is now (the radio's real frequency when known)."""
+        from .onair import mode_label
+        try:
+            ch = self.cfg.channel(key)
+        except KeyError:
+            return key
+        real = self.guard.actual_mhz(ch)
+        near = ch.freq_near(real) if real is not None else None
+        f = near[0] if near else (ch.freqs[0][0] if ch.freqs else None)
+        return f"{mode_label(ch)} {f:.3f}" if f else mode_label(ch)
+
+    def _call_may(self, ch: Channel) -> tuple[bool, str]:
+        """Would the guard let us start a transmission (kind 'unprompted') on this mode right now? No log entry."""
+        ok, rule = self.guard._decide(ch, "unprompted", None, self.guard.state())
+        return ok, rule
+
+    def _call_locate(self, target: str, caller_channel: str):
+        from .calls import Where
+        b = base_call(target)
+        if b in {base_call(c) for c in self.sessions}:  # connected to us right now (packet or VARA)
+            remote = next(c for c in self.sessions if base_call(c) == b)
+            s = self.sessions[remote]
+            return Where("session", self._call_label(s.channel) + " (connected)", time.time(), True, channel=s.channel, dest=remote)
+        row = self.store.last_heard(target)
+        if not row:
+            return Where("none")
+        seen, key = row["ts"], row["channel"]
+        try:
+            ch = self.cfg.channel(key)
+        except KeyError:
+            return Where("none")
+        label = self._call_label(key)
+        fresh = time.time() - seen <= self.cfg.live_window_min * 60
+        contact = self._aprs_contact(target)
+        if contact:  # APRS first: asking there is cheap, legal unattended, and APRS messages so rarely get answered
+            ach, dest = contact
+            ok, why = self._call_may(ach)
+            if ok:
+                return Where("aprs", self._call_label(ach.key), seen, ok, why, ach.key, dest)
+        if key == caller_channel and time.time() - seen <= 15 * 60:  # on the caller's own mode: introduce
+            return Where("here", label, seen, channel=key, dest=row["call"])
+        if not fresh:
+            return Where("far", label, seen, False, "not heard lately", key, row["call"])
+        if ch.kind in ("js8", "keyboard"):
+            ok, why = self._call_may(ch)
+            if ok and ch.kind == "keyboard":
+                ok, why = self.keyboard_ready(ch)
+            return Where(ch.kind, label, seen, ok, why, key, row["call"])
+        return Where("far", label, seen, False, "no way to call him on that mode yet", key, row["call"])
+
+    def _call_probe(self, w, text: str, on_fail=None) -> bool:
+        try:
+            ch = self.cfg.channel(w.channel)
+        except KeyError:
+            return False
+        if w.how == "session" and w.dest in self.sessions:
+            s = self.sessions[w.dest]
+            return self._say(s.port, s.own, w.dest, "*** " + text, kind="reply")
+        if w.how == "aprs":
+            parts = aprs.chunk(text)
+            for i, p in enumerate(parts):
+                self.queue_aprs(ch, w.dest, p, kind="unprompted", on_fail=on_fail if i == len(parts) - 1 else None)
+            return True
+        if w.how == "js8":
+            return self._js8_send(ch, w.dest, text, kind="unprompted")
+        if w.how == "keyboard":
+            asyncio.get_running_loop().create_task(self.keyboard_send(ch, w.dest, text, kind="unprompted"))
+            return True
+        return False
+
+    def _call_notify(self, caller: str, key: str, text: str) -> None:
+        """Answer the caller on the mode he asked on: a reply to his own CALL."""
+        if caller in self.sessions:
+            s = self.sessions[caller]
+            self._say(s.port, s.own, caller, "*** " + text, kind="reply")
+            return
+        try:
+            ch = self.cfg.channel(key)
+        except KeyError:
+            return
+        if ch.kind == "aprs":
+            for p in aprs.chunk(text):
+                self.queue_aprs(ch, caller, p, kind="reply")
+        elif ch.kind == "js8":
+            self._js8_send(ch, caller, text, kind="reply")
+        elif ch.kind == "keyboard":
+            asyncio.get_running_loop().create_task(self.keyboard_send(ch, caller, text, kind="reply"))
+        else:
+            self.bus.publish("call", caller=caller, target="", text=f"couldn't tell {caller}: he isn't connected any more")
 
     def _aprs_contact(self, call: str) -> tuple[Channel, str] | None:
         """Where (and as which SSID) was this station last heard on an APRS channel, recently?"""
