@@ -276,6 +276,12 @@ cache can lag a new release.
     Quiet auto-reconnect and "TNC offline" on the radio card; no waterfall, no CAT (frequency is declared, like the UV-K6).
     Pairing stays in the OS (bluetoothctl / Windows Settings), HAMLET only explains it. BLE-only TNCs (TNC4?) later.
     Packet/APRS only. Effort: a day or two plus the Add a radio card.
+39. **TO DO: touch tone (DTMF) from any HT** (Rich, 2026-12-22; on w4erj.com ideas as an idea). Callsigns in APRStt
+    two-key form (`9A` = W) with its checksum; codes `*call#` me, `1#` mail (read out), `2call#` WHERE, `3#` CHAT,
+    `4call#n` canned message (1 call me, 2 QRV here, 3 73…), `0#` spoken menu. Direwolf decodes DTMF/APRStt and has a
+    speech hook; voice with Piper (espeak-ng fallback), or CW. **Part 97:** voice/CW replies aren't data (§97.221), so on
+    simplex attended only (guard); unattended only on a repeater with its owner. Optional PIN for reading your own mail.
+    Fiddly bit: playing speech into Direwolf's sound card. Effort about a week; mockup the key card first.
 
 ## Radio setup notes (FT-991A, digital)
 
