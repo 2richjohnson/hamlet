@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W4ERJ · HAMLET · Radio first (mockup)</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff; --js8:#e8d44d; --vara:#6cb6ff; --pkt:#45c4b0; --psk:#9be89b; --aprs:#c08bd8;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+.mock{background:#f2a93b;color:#111;font:12px var(--mono);text-align:center;padding:5px 10px}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(90deg,#0f2233,#132a3d);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.06em} .brand b{color:var(--amber)}
+.call{font-family:var(--mono);font-weight:700;font-size:18px}
+.muted{color:var(--muted)} .small{font-size:12.5px} .spacer{flex:1} .mono{font-family:var(--mono)}
+.pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);font-family:var(--mono)}
+.pill.att{border-color:var(--amber);color:var(--amber)}
+nav{display:flex;gap:2px;padding:0 10px;background:#0f1c28;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;border:0;color:var(--muted);padding:11px 14px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--text);border-bottom-color:var(--amber)}
+nav .new{font-size:10px;background:var(--amber);color:#111;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:800;vertical-align:1px}
+main{padding:18px 16px 60px;max-width:1240px;margin:0 auto}
+section{display:none} section.on{display:block}
+h2{margin:0 0 4px;font-size:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:14px}
+.card.later{border-style:dashed;opacity:.8}
+.rhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rhead h3{margin:0;font-size:18px}
+.rnum{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:800 14px var(--mono);background:#0f1b27;border:1px solid var(--line);color:var(--amber);flex:none}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+.grid>*{min-width:0}
+.kv{background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kv .k{font:11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kv .v{font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+.ok{color:var(--green)} .warn{color:var(--amber)} .bad{color:var(--red)}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:36px}
+.btn:hover{border-color:#2d5a80} .btn.pri{background:#1f4f7a;border-color:#2d6da3} .btn.go{background:#1e5a33;border-color:#2f8f4e;font-weight:700}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.modes{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.mch{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);background:#0f1b27;border-radius:10px;padding:8px 11px;min-width:170px;cursor:pointer}
+.mch input{margin-top:3px}
+.mch b{display:block} .mch span{font-size:12px;color:var(--muted)}
+.mch.on{border-color:#2d6da3;background:#13283b}
+.mch.soon{opacity:.5;cursor:not-allowed}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+label.f{display:block;font-size:12.5px;color:var(--muted)}
+select,input[type=text]{display:block;width:100%;margin-top:3px;background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+.op{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;margin-top:6px}
+@media (max-width:900px){.op{grid-template-columns:1fr}}
+.op>*{min-width:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{border:1px solid var(--line);background:#0f1b27;color:var(--text);border-radius:999px;padding:5px 13px;cursor:pointer;font:600 14px var(--mono)}
+.chip.on{background:var(--amber);color:#111;border-color:var(--amber)}
+.chip:disabled{opacity:.3;cursor:not-allowed}
+.mode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;border:1px solid var(--line);background:#0f1b27;color:var(--text);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;width:100%;margin-top:6px}
+.mode.on{border-color:var(--amber);background:#2a2213}
+.mode .n{font-weight:700} .mode .fq{font-family:var(--mono);color:var(--muted);font-size:13px}
+.tag{font-size:11.5px;border-radius:999px;padding:1px 8px;white-space:nowrap;font-family:var(--mono);align-self:start}
+.tag.auto{background:#12301f;color:var(--green);border:1px solid #2c5a3a} .tag.attd{background:#2a2213;color:var(--amber);border:1px solid #7a5a1f}
+.freq{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:12px}
+.freq input{width:150px;font:700 20px var(--mono);display:inline-block}
+.glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:900px){.glance{grid-template-columns:1fr}}
+.gl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+.gl.sel{border-color:var(--amber)}
+.gl .t{display:flex;justify-content:space-between;gap:8px} .gl .big{font:700 18px var(--mono);margin-top:4px}
+.res{margin-top:12px;border-radius:10px;padding:10px 12px;font-size:14px;background:#12301f;border:1px solid #2c5a3a;display:none}
+.res.on{display:block}
+.note{border-left:3px solid var(--amber);padding:6px 12px;font-size:13.5px;color:#d8c7a8;margin-top:14px;background:#151f29;border-radius:0 8px 8px 0}
+.note b{color:#f0dfbf}
+.fixed{font:700 20px var(--mono)}
+</style>
+</head>
+<body>
+<div class="mock"><b>MOCKUP · PROPOSED</b> · radio first: set up radios once, then pick radio → band → mode on the Dashboard · nothing here talks to a radio</div>
+<header><span class="brand">HAM<b>LET</b></span><span class="call">W4ERJ</span><span class="pill att">attended</span><span class="spacer"></span><span class="small muted">console mockup</span></header>
+<nav>
+  <button>Workflow</button><button id="t-dash" class="on" onclick="tab('dash')">Dashboard<span class="new">NEW</span></button><button>Messages</button><button>Heard</button>
+  <button id="t-rad" onclick="tab('rad')">Radios<span class="new">NEW</span></button><button>Site</button><button>Log</button>
+</nav>
+<main>
+
+<!-- ============================== DASHBOARD -->
+<section id="dash" class="on">
+  <h2>Operate</h2>
+  <div class="muted">Pick a radio, a band, then a mode. HAMLET puts the radio there and starts only that mode's modem.</div>
+
+  <div class="glance" id="glance"></div>
+
+  <div class="card">
+    <div class="op">
+      <div>
+        <label class="f">Radio
+          <select id="rsel" onchange="pickRadio(this.value)"></select></label>
+        <div class="small muted" id="rinfo" style="margin-top:6px"></div>
+        <div class="small" style="margin-top:12px">Band</div>
+        <div class="chips" id="bands"></div>
+      </div>
+      <div>
+        <div class="small">Mode <span class="muted" id="modehint"></span></div>
+        <div id="mlist"></div>
+        <div id="fbox"></div>
+        <div class="res" id="gores"></div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>One mode per radio.</b> Picking JS8 on the FT-991A starts JF8Call and stops XARA and fldigi on that radio, and keeps
+    its packet port quiet. The other radios carry on with their own mode. <b>Later:</b> a "shared spot" option for places like Net 105, where packet (LSB),
+    VarAC (USB) and one day Mercury or Modem73 could listen together. And an SDR that watches several frequencies at once (see the Radios tab).</div>
+</section>
+
+<!-- ============================== RADIOS -->
+<section id="rad">
+  <div class="row"><h2>Radios</h2><span class="spacer"></span><button class="btn pri">+ Add a radio</button></div>
+  <div class="muted">Set each radio up once: how HAMLET talks to it, then which modes it may run. Frequencies are chosen on the Dashboard.</div>
+  <div id="rcards"></div>
+
+  <div class="card later">
+    <div class="rhead"><span class="rnum">+</span><h3>SDR receiver</h3><span class="pill">LATER</span><span class="spacer"></span><span class="small muted">receive only</span></div>
+    <div class="small" style="margin-top:6px">An SDR (e.g. your SDRplay) listens on several frequencies at once: JS8 on 14.078, Net 105 on 14.105, 40 m JS8 on 7.078...
+      When someone calls W4ERJ on one of them, HAMLET shows it and can move a transmit radio there to answer (within the guard's rules). Not built yet.</div>
+    <div class="modes"><div class="mch soon"><input type="checkbox" disabled><div><b>14.078 JS8</b><span>slice 1</span></div></div><div class="mch soon"><input type="checkbox" disabled><div><b>14.105 packet</b><span>slice 2</span></div></div><div class="mch soon"><input type="checkbox" disabled><div><b>7.078 JS8</b><span>slice 3</span></div></div></div>
+  </div>
+
+  <div class="note"><b>What changes underneath:</b> nothing you have to learn. Each "radio + mode" still becomes the same internal setup
+    HAMLET uses today (the guard, Direwolf, JF8Call, XARA, fldigi are unchanged); you just never see channel names. Your current setup converts
+    automatically on upgrade (channels grouped by sound card into radios), with a backup first.</div>
+</section>
+</main>
+
+<script>
+// Frequencies: HAMLET's presets and band plan (North America). Rules: guard.py AUTO_SEGMENTS + the signal's span.
+const SEG = [[3.585,3.600],[7.100,7.105],[10.140,10.150],[14.0950,14.0995],[14.1005,14.112],[18.105,18.110],[21.090,21.100],[24.925,24.930],[28.120,28.189]];
+const MODES = {
+  pkt:  {name: "HF packet", prog: "Direwolf, 300 baud", col: "var(--pkt)", side: "LSB", c: 0, bw: 0, f: {"40 m": [7.104, "Net 40"], "30 m": [10.144, "Net 30"], "20 m": [14.105, "Net 105"]}},
+  vara: {name: "VARA HF", prog: "XARA", col: "var(--vara)", side: "USB", c: 1500, bw: 2300, f: {"80 m": [3.595, "VarAC"], "40 m": [7.105, "VarAC"], "20 m": [14.105, "VarAC"]}},
+  js8:  {name: "JS8", prog: "JF8Call", col: "var(--js8)", side: "USB", c: 1500, bw: 50, f: {"80 m": [3.578], "40 m": [7.078], "30 m": [10.130], "20 m": [14.078], "17 m": [18.104], "15 m": [21.078], "12 m": [24.922], "10 m": [28.078], "6 m": [50.318]}},
+  psk:  {name: "PSK31", prog: "fldigi", col: "var(--psk)", side: "USB", c: 1500, bw: 100, f: {"80 m": [3.580], "40 m": [7.070], "30 m": [10.142], "20 m": [14.070], "17 m": [18.100], "15 m": [21.070], "12 m": [24.920], "10 m": [28.120], "6 m": [50.290]}},
+  aprs: {name: "APRS", prog: "Direwolf, 1200 baud", col: "var(--aprs)", side: "FM", f: {"2 m": [144.390, "APRS"]}},
+  vhf:  {name: "VHF packet", prog: "Direwolf, 1200 baud", col: "var(--pkt)", side: "FM", f: {"2 m": [145.010]}},
+  cw:   {name: "CW", prog: "coming", soon: true, f: {}},
+  merc: {name: "Mercury", prog: "coming", soon: true, f: {}},
+};
+const BANDS = ["80 m", "40 m", "30 m", "20 m", "17 m", "15 m", "12 m", "10 m", "6 m", "2 m"];
+const RADIOS = [
+  {key: "r1", name: "FT-991A", cat: true, catTxt: "Yaesu FT-991A · Hamlib 1035 · 38400 baud · CP2105 port 0", audio: "USB Audio CODEC (the radio's own)", ptt: "Through CAT", maxw: 100,
+   modes: ["pkt", "vara", "js8", "psk"], can: ["pkt", "vara", "js8", "psk", "aprs", "vhf", "cw", "merc"], now: {band: "20 m", mode: "js8", mhz: 14.078}},
+  {key: "r2", name: "APRS HT (UV-K6)", cat: false, catTxt: "No CAT: set the frequency on the radio", audio: "AIOC (card 3)", ptt: "AIOC (DTR)", maxw: 5,
+   modes: ["aprs"], can: ["aprs", "vhf"], fixed: 144.390, now: {band: "2 m", mode: "aprs", mhz: 144.390}},
+  {key: "r3", name: "Packet HT (Quansheng)", cat: false, catTxt: "No CAT: set the frequency on the radio", audio: "AIOC (card 4)", ptt: "AIOC (DTR)", maxw: 5,
+   modes: ["vhf"], can: ["aprs", "vhf"], fixed: 145.010, now: {band: "2 m", mode: "vhf", mhz: 145.010}},
+];
+let sel = "r1", pick = {band: "20 m", mode: "js8"};
+const $ = s => document.querySelector(s);
+
+function tab(t) { ["dash", "rad"].forEach(x => { $("#" + x).classList.toggle("on", x === t); $("#t-" + x).classList.toggle("on", x === t); }); if (t === "rad") drawRadios(); }
+function rules(mhz, m) {
+  if (mhz >= 50 || m.side === "FM") return '<span class="tag auto">unattended OK</span>';
+  let lo = mhz, hi = mhz;
+  if (m.bw) { const a = (m.c - m.bw / 2) / 1e6, b = (m.c + m.bw / 2) / 1e6; [lo, hi] = m.side === "USB" ? [mhz + a, mhz + b] : [mhz - b, mhz - a]; }
+  return SEG.some(([a, b]) => a <= lo && hi <= b) ? '<span class="tag auto">unattended OK</span>' : '<span class="tag attd">attended</span>';
+}
+const R = () => RADIOS.find(r => r.key === sel);
+function glance() {
+  $("#glance").innerHTML = RADIOS.map(r => { const m = MODES[r.now.mode];
+    return `<div class="gl${r.key === sel ? " sel" : ""}" onclick="pickRadio('${r.key}')"><div class="t"><b>${r.name}</b><span class="small muted">${r.cat ? "CAT" : "no CAT"}</span></div>
+      <div class="big"><span class="dot" style="background:${m.col}"></span>${m.name} · ${r.now.mhz.toFixed(3)}${m.side === "FM" ? "" : " " + m.side}</div>
+      <div class="small muted">${m.prog} listening${r.now.mode === "js8" ? " · last heard K4QRS 2 min ago" : r.now.mode === "aprs" ? " · 14 stations in 30 min" : ""}</div></div>`; }).join("");
+}
+function pickRadio(k) {
+  sel = k; const r = R(); pick = {band: r.now.band, mode: r.now.mode};
+  $("#rsel").innerHTML = RADIOS.map(x => `<option value="${x.key}"${x.key === sel ? " selected" : ""}>${x.name}</option>`).join("");
+  $("#rinfo").innerHTML = r.cat ? `CAT ✓ · up to ${r.maxw} W` : `<span class="warn">No CAT</span>: HAMLET can't change its frequency`;
+  $("#gores").className = "res"; glance(); drawBands(); drawModes();
+}
+function bandsFor(r) { return BANDS.filter(b => r.modes.some(m => MODES[m].f[b])); }
+function drawBands() {
+  const r = R(), ok = bandsFor(r);
+  $("#bands").innerHTML = BANDS.map(b => `<button class="chip${b === pick.band ? " on" : ""}" ${ok.includes(b) ? "" : "disabled"} onclick="pick.band='${b}';pickBand()">${b.replace(" m", "")}</button>`).join("")
+    + `<div class="small muted" style="width:100%;margin-top:4px">${r.cat ? "Bands where this radio's modes have a usual frequency." : "Fixed on " + r.fixed.toFixed(3) + " MHz."}</div>`;
+}
+function pickBand() { const r = R(); const ms = r.modes.filter(m => MODES[m].f[pick.band]); if (!ms.includes(pick.mode)) pick.mode = ms[0]; drawBands(); drawModes(); }
+function drawModes() {
+  const r = R(), ms = r.modes.filter(m => MODES[m].f[pick.band]);
+  $("#modehint").textContent = `· on ${pick.band} (${ms.length} of the modes this radio runs)`;
+  $("#mlist").innerHTML = ms.map(k => { const m = MODES[k], [f, note] = m.f[pick.band];
+    return `<button class="mode${k === pick.mode ? " on" : ""}" onclick="pick.mode='${k}';drawModes()"><span class="n"><span class="dot" style="background:${m.col}"></span>${m.name}${note ? ` <span class="muted" style="font-weight:400">· ${note}</span>` : ""}</span>${rules(f, m)}
+      <span class="fq">${f.toFixed(3)}${m.side === "FM" ? " FM" : " " + m.side + " (DATA-" + m.side[0] + ")"} · ${m.prog}</span><span></span></button>`; }).join("")
+    + (r.can.filter(k => MODES[k].soon).length ? `<div class="small muted" style="margin-top:8px">Coming: ${r.can.filter(k => MODES[k].soon).map(k => MODES[k].name).join(", ")}</div>` : "");
+  const m = MODES[pick.mode]; if (!m) { $("#fbox").innerHTML = ""; return; }
+  const [f] = m.f[pick.band];
+  $("#fbox").innerHTML = r.cat
+    ? `<div class="freq"><label class="f">Frequency (MHz)<input type="text" id="fq" value="${f.toFixed(3)}" class="mono"></label>
+        <div class="row" style="padding-bottom:2px"><button class="btn" onclick="nudge(-1)">− 1 kHz</button><button class="btn" onclick="nudge(1)">+ 1 kHz</button>
+        <span class="small muted">${m.side} · filter set for ${m.name}</span></div>
+        <span class="spacer"></span><button class="btn go" onclick="go()">Go: ${m.name} on ${pick.band}</button></div>
+        <div class="small muted" style="margin-top:6px">${pick.mode === "pkt" || pick.mode === "aprs" ? "Packet nets sit on one spot; change it only if your area uses another." : "Move a little off the spot if it's busy; HAMLET keeps the mode and filter."}</div>`
+    : `<div class="freq"><div><div class="small muted">Frequency</div><div class="fixed">${r.fixed.toFixed(3)} FM</div><div class="small muted">Set on the radio itself.</div></div>
+        <span class="spacer"></span><button class="btn go" onclick="go()">Go: ${m.name}</button></div>`;
+}
+function nudge(d) { const el = $("#fq"); el.value = (parseFloat(el.value) + d / 1000).toFixed(3); }
+function go() {
+  const r = R(), m = MODES[pick.mode], mhz = r.cat ? parseFloat($("#fq").value) : r.fixed, was = MODES[r.now.mode];
+  r.now = {band: pick.band, mode: pick.mode, mhz};
+  const others = r.modes.filter(k => k !== pick.mode).map(k => MODES[k].prog).filter((v, i, a) => a.indexOf(v) === i && v !== m.prog);
+  $("#gores").className = "res on";
+  $("#gores").innerHTML = `✓ <b>${r.name}: ${m.name} on ${mhz.toFixed(3)}${m.side === "FM" ? "" : " " + m.side}</b>. ${r.cat ? "Tuned through CAT, sideband and filter set. " : ""}${m.prog} is listening`
+    + (others.length ? `; ${others.join(", ")} stopped on this radio.` : ".") + (was !== m ? ` (was ${was.name}.)` : "");
+  glance();
+}
+function drawRadios() {
+  $("#rcards").innerHTML = RADIOS.map((r, i) => `<div class="card"><div class="rhead"><span class="rnum">${i + 1}</span><h3>${r.name}</h3>
+      <span class="pill" style="${r.cat ? "border-color:var(--green);color:var(--green)" : ""}">${r.cat ? "CAT ✓" : "no CAT"}</span><span class="spacer"></span>
+      ${r.cat ? `<button class="btn">Detect</button><button class="btn">Test CAT</button>` : ""}<button class="btn">Tune</button><button class="btn">Edit</button></div>
+    <div class="grid">
+      <div class="kv"><div class="k">Radio control</div><div class="v">${r.catTxt}</div></div>
+      <div class="kv"><div class="k">Sound card</div><div class="v">${r.audio}</div></div>
+      <div class="kv"><div class="k">Push-to-talk</div><div class="v">${r.ptt}</div></div>
+      <div class="kv"><div class="k">Power</div><div class="v">up to ${r.maxw} W</div></div>
+    </div>
+    <div class="small" style="margin-top:12px"><b>Modes this radio may run</b> <span class="muted">(each uses this radio's sound card and push-to-talk; you pick one at a time on the Dashboard)</span></div>
+    <div class="modes">${r.can.map(k => { const m = MODES[k], on = r.modes.includes(k);
+      const st = m.soon ? "coming" : k === "js8" ? "JF8Call ✓ installed" : k === "vara" ? "XARA ✓" : k === "psk" ? "fldigi ✓" : m.prog;
+      return `<label class="mch${on ? " on" : ""}${m.soon ? " soon" : ""}"><input type="checkbox" ${on ? "checked" : ""} ${m.soon ? "disabled" : ""} onchange="toggleMode('${r.key}','${k}',this.checked)">
+        <div><b><span class="dot" style="background:${m.col || "#555"}"></span>${m.name}</b><span>${st}</span></div></label>`; }).join("")}</div>
+  </div>`).join("");
+}
+function toggleMode(rk, k, on) { const r = RADIOS.find(x => x.key === rk); r.modes = on ? [...new Set([...r.modes, k])] : r.modes.filter(x => x !== k); drawRadios(); if (rk === sel) { drawBands(); drawModes(); } }
+pickRadio("r1");
+</script>
+</body>
+</html>

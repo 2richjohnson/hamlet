@@ -149,6 +149,19 @@ cache can lag a new release.
       Linux only (aplay); Windows refuses clearly, and CW ID has the same Windows gap.
     - Pitfalls found: a leading `;` makes an FT-991A answer `?;`, and rigctld ignores SIGTERM for the whole 90 s
       systemd timeout.
+27. **Radio-first redesign: MOCKUP `mockup/radio-first/`, waiting for Rich's OK** (asked 2026-12-21).
+    - **Radios tab** = hardware cards (CAT, sound card, PTT, power; Detect / Test CAT / Tune) plus a "modes this
+      radio may run" tick box per mode.
+    - **Dashboard** = Radio ▾ → band chips → mode list (guard tag per mode) → frequency (± 1 kHz where practical)
+      → Go. Radios without CAT show their fixed frequency.
+    - **Rich's rule: one mode per radio.** Go starts only that mode's modem on the radio and stops the others.
+      Multi-mode listening (several modes on one frequency) is HELD.
+    - **Later:** a "shared spot" option (Net 105: packet LSB + VarAC USB, eventually Mercury / Modem73), and an
+      **SDR receiver** watching several frequencies at once that can move a transmit radio to answer. Rich has an
+      SDRplay.
+    - Channels stay as the hidden internal unit; existing configs are converted by sound card, with a backup.
+    - **Risks:** dashboard picker LOW; hiding channel names LOW; radio cards + Apply MEDIUM; `[[radio]]` config
+      migration MEDIUM-HIGH; CW mode HIGH (later).
 26. **JS8 in "Add a radio": BUILT on main, not released.** Greg (FTDX10, fresh Pi OS Lite) is the first user.
     - **Programs:** JF8Call run by HAMLET (Linux service stations), or the ham's own JS8Call through its TCP API
       on 2442 (the console shows the JS8Call settings to tick).

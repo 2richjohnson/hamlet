@@ -41,6 +41,10 @@ Linux and the Pi (backup → wait for a quiet radio → install → restart → 
 installer on Windows. Switch between a Pi, Windows, up to date and no internet at the top.
 [**Open the updates mockup →**](mockup/console-upgrade/index.html){ target=_blank }
 
+**Radio first (PROPOSED):** set radios up once on the Radios tab (CAT, sound card, push-to-talk, Detect/Test CAT/Tune,
+which modes each may run), then pick radio → band → mode → frequency → Go on the Dashboard. One mode per radio.
+[**Open the radio-first mockup →**](mockup/radio-first/index.html){ target=_blank }
+
 ### Network map (proposed)
 
 w4erj.com/map shows every hamlet that opts in: up, quiet or down; modes and frequencies; how to visit. The console has a
