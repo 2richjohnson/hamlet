@@ -313,6 +313,11 @@ cache can lag a new release.
     Notes page `forwarding.md`: what's built (one store; MSG in on 5 modes; R pull on all; push only over APRS; CALL
     introduces) and not (store-and-tell on every mode, connect greeting "1 message for you", live relay, hamlet-to-
     hamlet forwarding, TTL), with open questions.
+45. **0.6.2 RELEASED 2026-12-22** (`66c3cfa`, PyPI + Windows installer, notes on GitHub, w4erj.com news post + download).
+    One Direwolf channel per radio (42 step 1), `direwolf.refresh_conf` rewrites a HAMLET-made direwolf.conf at start
+    (keeps .bak, never touches a hand-made one, restarts Direwolf once with --no-block), listen button, no lookups of
+    garbled calls. Pi .219 upgraded with the real `hamlet upgrade` path (PyPI lagged ~1 min: upgrade retried, fine).
+    Greg's .220 still 0.6.1 (Rich and Greg testing tonight).
 
 ## Radio setup notes (FT-991A, digital)
 
