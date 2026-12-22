@@ -313,6 +313,9 @@ cache can lag a new release.
     Notes page `forwarding.md`: what's built (one store; MSG in on 5 modes; R pull on all; push only over APRS; CALL
     introduces) and not (store-and-tell on every mode, connect greeting "1 message for you", live relay, hamlet-to-
     hamlet forwarding, TTL), with open questions.
+    Added: Rich's use case JS8 → APRS (one hop via his wide-coverage digi) → friend's hamlet → HF packet, and the proposed
+    first hamlet-to-hamlet step `MSG D@B text` (one hop over APRS, attributed to the sender, dedupe, no re-forwarding,
+    per-hour limit). Test the digi path first with a plain APRS message to the friend.
 45. **0.6.2 RELEASED 2026-12-22** (`66c3cfa`, PyPI + Windows installer, notes on GitHub, w4erj.com news post + download).
     One Direwolf channel per radio (42 step 1), `direwolf.refresh_conf` rewrites a HAMLET-made direwolf.conf at start
     (keeps .bak, never touches a hand-made one, restarts Direwolf once with --no-block), listen button, no lookups of

@@ -66,6 +66,52 @@ Introduces only; doesn't carry the conversation.
    See [crossmode](crossmode.md) and [reach](reach.md) for the design so far (pull-style JS8 backbone).
 4. **TTL**: how long a stored message waits, and when the sender is told it wasn't picked up.
 
+## Use case: JS8 → APRS (via a digipeater) → HF packet (Rich, 2026-12-22)
+
+Rich can reach a ham friend over APRS. The friend is on HF packet. If the friend ran a hamlet (APRS + HF packet):
+
+```
+C ──JS8──▶ W4ERJ hamlet ──APRS, WIDE2-1 via the local digi──▶ B's hamlet ◀──HF packet── D connects, R
+```
+
+**Works today with Rich as the relay:** C sends `W4ERJ MSG D text` on JS8 (stored at W4ERJ); Rich sends an APRS
+message to B's hamlet `MSG D text (from C)` (every hamlet accepts MSG from any APRS station); D connects to B's HF
+packet node and sends `R`. Only the middle step is manual; D still has to ask (store-and-tell on packet isn't built).
+
+**Proposed first hamlet-to-hamlet step: `MSG D@B text`** (BBS-style "D at hamlet B", familiar to packet hams; one
+extra word, same on every mode):
+
+- W4ERJ forwards it as APRS messages to B's hamlet (`MSG D text`, attributed "from C via W4ERJ"), in as few
+  67-character parts as possible, only if B's hamlet was heard on APRS recently (else hold and retry).
+- B's hamlet stores it **under C's name** (via W4ERJ), not W4ERJ's.
+- C is told "Passed to B for D" (and later, maybe, "D read it").
+- **One hop only**, a message ID so nothing is stored twice, forwarded messages are never forwarded again (no loops).
+  No multi-hop routing for now (loops, duplicates, "where is it?" get hard fast).
+- Reverse: D sends `MSG C@W4ERJ text` from his packet session; B forwards over APRS; C gets it on JS8 when he asks
+  (`W4ERJ R`) or when Rich is attended.
+
+**Part 97 / unattended:** relaying ham-to-ham messages over APRS is normal APRS practice (unattended OK). Storing C's
+JS8 message is fine unattended; **answering on JS8** ("Stored", or delivering D's reply) only while attended (JS8 is
+outside the §97.221(b) segments). B's HF packet on Net 105 can answer D unattended.
+
+**The digipeater path (Rich's local digi has very wide coverage):**
+
+- Fine: HAMLET's APRS path is already `WIDE2-1` (one hop); acks come back the same way; stations heard via a digi
+  count as heard.
+- **Keep it one hop.** No `WIDE1-1,WIDE2-2`: it would spill into the next ring of digis.
+- **A wide digi means a busy channel:** occasional lost messages/acks from collisions. HAMLET retries (30, 60, 120,
+  240 s), then holds. Forwarding should use as few parts as possible and have a per-hour limit, so hamlets don't
+  crowd 144.390.
+- **Public and may travel further:** iGates copy APRS to the internet (aprs.fi shows messages), and an iGate near the
+  friend may deliver it from APRS-IS before the digi does. That's the APRS network, not HAMLET using the internet.
+- Fill-in-only digis won't repeat `WIDE2-1`; if Rich's beacons are digipeated now, these will be too.
+- **Test before building:** from the TidRadio on APRS, send a normal APRS message to the friend (or `?` to his
+  hamlet). An ack back proves the path.
+
+**Effort:** about 1-2 days for one hop over APRS (`@` addressing, forward, attribution, duplicate check, "passed"
+reply) plus tests with a simulated second hamlet. The friend needs the HAMLET version that has it, with APRS and HF
+packet set up.
+
 ## Questions for the deep dive
 
 - Should a notice ever go out on a mode the radio isn't on (e.g. switch the TidRadio briefly to APRS)? Rich's rule
