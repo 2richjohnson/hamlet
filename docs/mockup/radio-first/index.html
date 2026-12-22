@@ -76,6 +76,13 @@ select,input[type=text]{display:block;width:100%;margin-top:3px;background:#0f1b
 .note{border-left:3px solid var(--amber);padding:6px 12px;font-size:13.5px;color:#d8c7a8;margin-top:14px;background:#151f29;border-radius:0 8px 8px 0}
 .note b{color:#f0dfbf}
 .fixed{font:700 20px var(--mono)}
+.veil{position:fixed;inset:0;background:rgba(5,10,16,.72);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.veil.on{display:flex}
+.pop{background:var(--panel);border:1px solid #2d6da3;border-radius:14px;max-width:620px;width:100%;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.pop h3{margin:0 0 4px;font-size:19px}
+.pop textarea{width:100%;min-height:74px;margin-top:6px;background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 10px;font:14px/1.45 var(--mono);resize:vertical}
+.pop .why{font-size:13px;color:var(--muted);margin-top:8px}
+.pop .bar{height:6px;border-radius:3px;background:#0f1b27;overflow:hidden;margin-top:10px;display:none} .pop .bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
 </style>
 </head>
 <body>
@@ -135,6 +142,17 @@ select,input[type=text]{display:block;width:100%;margin-top:3px;background:#0f1b
 </section>
 </main>
 
+<div class="veil" id="veil"><div class="pop">
+  <h3 id="pt"></h3>
+  <div class="small muted" id="ps"></div>
+  <textarea id="ptext" spellcheck="false"></textarea>
+  <div class="why" id="pwhy"></div>
+  <div class="bar" id="pbar"><i></i></div>
+  <div class="small" id="pmsg" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:12px" id="pbtns">
+    <button class="btn pri" onclick="annSend()">Listen, then send</button><button class="btn" onclick="annClose()">Not now</button>
+    <span class="spacer"></span><label class="small muted"><input type="checkbox" id="pnever"> Don't ask for this mode</label></div>
+</div></div>
 <script>
 // Frequencies: HAMLET's presets and band plan (North America). Rules: guard.py AUTO_SEGMENTS + the signal's span.
 const SEG = [[3.585,3.600],[7.100,7.105],[10.140,10.150],[14.0950,14.0995],[14.1005,14.112],[18.105,18.110],[21.090,21.100],[24.925,24.930],[28.120,28.189]];
@@ -205,6 +223,41 @@ function drawModes() {
     : `<div class="freq"><div><div class="small muted">Frequency</div><div class="fixed">${r.fixed.toFixed(3)} FM</div><div class="small muted">Set on the radio itself.</div></div>
         <span class="spacer"></span><button class="btn go" onclick="go()">Go: ${m.name}</button></div>`;
 }
+// The announcement offered after Go (HF modes only; attended; once per mode+band per 30 min)
+const ANN = {
+  js8: (f) => ({t: "Announce your hamlet on JS8?", text: "@ALLCALL HAMLET W4ERJ EM93 - TO VISIT SEND W4ERJ MENU",
+               why: "Sent as a JS8 @ALLCALL. Other hamlets also read it as a HELLO, so they can link with you. JS8's own alphabet: no = , : ;"}),
+  psk: (f) => ({t: "Announce your hamlet on PSK31?", text: "CQ CQ DE W4ERJ W4ERJ - HAMLET - To visit, send: W4ERJ DE YOURCALL MENU K",
+               why: `Sent by fldigi at ${(f + 0.0015).toFixed(4)} MHz (dial + 1500 Hz), where HAMLET listens. A plain CQ: PSK31 has no ALLCALL.`}),
+  pkt: (f) => ({t: "Announce your hamlet on the packet net?", text: "HAMLET W4ERJ-7 EM93: connect W4ERJ-7 for the menu",
+               why: "One packet UI beacon plus the HELLO probe, the way stations on this net already beacon. No connection needed to read it."}),
+  vara: (f) => ({t: "Send a VARA CQ?", text: "(VARA CQ frame: W4ERJ, 2300 Hz) then CW ID W4ERJ",
+               why: "VARA can't carry a text announcement: a CQ frame tells VarAC and other VARA stations you're there, then your CW ID. Not editable.", fixed: true}),
+};
+const asked = {}, never = {};
+function annOffer(r, mode, band, mhz) {
+  const a = ANN[mode]; if (!a || !r.cat) return;
+  const k = mode + "|" + band, now = Date.now();
+  if (never[mode] || (asked[k] && now - asked[k] < 30 * 60e3)) return;
+  asked[k] = now;
+  const x = a(mhz);
+  $("#pt").textContent = x.t;
+  $("#ps").innerHTML = `${r.name} · ${MODES[mode].name} · ${mhz.toFixed(3)} ${MODES[mode].side} · you're at the console, so the guard allows it`;
+  $("#ptext").value = x.text; $("#ptext").readOnly = !!x.fixed;
+  $("#pwhy").textContent = x.why; $("#pmsg").textContent = ""; $("#pbar").style.display = "none"; $("#pbtns").style.display = "";
+  $("#pnever").checked = false; $("#pnever").dataset.m = mode;
+  $("#veil").classList.add("on");
+}
+function annSend() {
+  $("#pbtns").style.display = "none"; $("#pbar").style.display = "block"; let t = 0;
+  const tick = () => { t += 1; $("#pbar i").style.width = (t / 15 * 100) + "%";
+    $("#pmsg").textContent = `Listening for a clear frequency … ${15 - t} s`;
+    if (t < 15) return setTimeout(tick, 120);
+    $("#pmsg").innerHTML = `<span class="ok">✓ Sent.</span> HAMLET will show any replies on this tab and in Messages.`;
+    setTimeout(annClose, 1600); };
+  tick();
+}
+function annClose() { if ($("#pnever").checked) never[$("#pnever").dataset.m] = true; $("#veil").classList.remove("on"); }
 function nudge(d) { const el = $("#fq"); el.value = (parseFloat(el.value) + d / 1000).toFixed(3); }
 function go() {
   const r = R(), m = MODES[pick.mode], mhz = r.cat ? parseFloat($("#fq").value) : r.fixed, was = MODES[r.now.mode];
@@ -214,6 +267,7 @@ function go() {
   $("#gores").innerHTML = `✓ <b>${r.name}: ${m.name} on ${mhz.toFixed(3)}${m.side === "FM" ? "" : " " + m.side}</b>. ${r.cat ? "Tuned through CAT, sideband and filter set. " : ""}${m.prog} is listening`
     + (others.length ? `; ${others.join(", ")} stopped on this radio.` : ".") + (was !== m ? ` (was ${was.name}.)` : "");
   glance();
+  setTimeout(() => annOffer(r, pick.mode, pick.band, mhz), 700);
 }
 function drawRadios() {
   $("#rcards").innerHTML = RADIOS.map((r, i) => `<div class="card"><div class="rhead"><span class="rnum">${i + 1}</span><h3>${r.name}</h3>

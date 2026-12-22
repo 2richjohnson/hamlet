@@ -160,6 +160,10 @@ cache can lag a new release.
       **SDR receiver** watching several frequencies at once that can move a transmit radio to answer. Rich has an
       SDRplay.
     - Channels stay as the hidden internal unit; existing configs are converted by sound card, with a backup.
+    - **Announcement pop-up after Go (Rich's idea; in the mockup):** HF modes only (JS8 @ALLCALL that doubles as the
+      HELLO; PSK31 CQ with "To visit, send: W4ERJ DE YOURCALL MENU K"; HF packet UI beacon + HELLO; VARA CQ frame +
+      CW ID). Attended, through the guard, listen first. Asks once per mode+band per 30 min, with a "don't ask for
+      this mode" option. The text is editable except VARA's. It reuses the existing HELLO, ALLCALL and VARA CQ code.
     - **Risks:** dashboard picker LOW; hiding channel names LOW; radio cards + Apply MEDIUM; `[[radio]]` config
       migration MEDIUM-HIGH; CW mode HIGH (later).
 26. **JS8 in "Add a radio": BUILT on main, not released.** Greg (FTDX10, fresh Pi OS Lite) is the first user.
