@@ -41,7 +41,7 @@ class FakeSerial:
     def write(self, b):
         want = self.answers[self.port]
         ok = want[0] == self.baudrate and (self.rts or not (len(want) > 2 and want[2]))
-        self.buf = want[1] if ok and b.endswith(b"ID;") else b"\x00\xff"
+        self.buf = want[1] if ok and b == b"ID;" else b"?;"                  # like an FT-991A: ";ID;" gets "?;"
 
     def read(self, n):
         out, self.buf = self.buf[:n], self.buf[n:]

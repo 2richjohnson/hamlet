@@ -109,8 +109,9 @@ def probe_id(device: str, baud: int, timeout: float = 0.5, serial_mod=None, rts:
     except Exception:  # noqa: BLE001 (busy, gone, no permission)
         return None
     try:
+        time.sleep(0.05)  # let the line settle after opening
         s.reset_input_buffer()
-        s.write(b";ID;")
+        s.write(b"ID;")  # exactly this: a leading ";" makes an FT-991A answer "?;" and drop the ID
         buf = b""
         end = time.monotonic() + timeout
         while time.monotonic() < end:
