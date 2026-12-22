@@ -254,7 +254,7 @@ cache can lag a new release.
       separate; review token can't touch the map). Form and review talk to `report.w4erj.com` directly: Cloudflare challenges
       posts to w4erj.com, and mod_security returns 406 to a HeadlessChrome user agent (real browsers are fine).
 34. **Rule (Rich): automatic band/mode changes only with the operator at the keyboard, with a warning on every change**
-    (check the radio is tuned, SWR sane, not stuck transmitting). **Existing code to fix:** after a restart,
+    (check the radio is tuned, SWR sane, not stuck transmitting). **FIXED in 0.6.0 (`218867f`):** before, after a restart,
     `OnAir.restore()` retunes the CAT radio back to the sysop's saved spot by itself. It should only do that while attended,
     with the warning; otherwise show "radio is on X, your mode wants Y: switch?". Automatic picks at start already never retune.
     - Why: on the Pi, HF packet is only on 20 m, so the band-first picker hid it on 40 m ("4 modes, 3 options").
