@@ -233,6 +233,9 @@ cache can lag a new release.
       (generator + Pi units patched, `.bak` kept).
     - Workflow tab: off modes aren't "to look at"; step 2 mode cards now switch through Go, not just retune.
     - Backup before this: `hamlet.toml.pre-onemode` (config unchanged; state is `onair.json`).
+31. **TO DO: waterfalls the same size** (Rich, 2026-12-22). The CAT radio's is 192 px + a 22 px Hz scale, the others
+    170 px with no scale. Make them one height (192 / 170 phone / 260 enlarged), the same 0–3,500 Hz scale under each,
+    and the same header and level rows so tops and bottoms line up. Console only.
     - Why: on the Pi, HF packet is only on 20 m, so the band-first picker hid it on 40 m ("4 modes, 3 options").
     - Picker in one row: Radio ▾ → **Mode ▾ → Band ▾** (bands of that mode only) → frequency ± 1 kHz → Go.
     - The guard tag becomes a quiet explained line ("can answer on its own" / "only while you're here").
