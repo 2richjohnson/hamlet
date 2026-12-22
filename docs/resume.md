@@ -217,6 +217,10 @@ cache can lag a new release.
 28. **Dashboard v2: BUILT on main (`0571494`), on the Pi 2026-12-22, not released.** Mockup `mockup/dashboard-v2/`.
     Verified on the Pi: both waterfalls show live audio (FT-991A and UV-K6 through the AIOC). Rich removed `aprs2`.
     Presets: gone from the console; any saved in hamlet.toml are kept untouched.
+29. **"Mode", not "channel", on screen: BUILT (`5f6eafc`), on the Pi.** Rich asked whether channels are needed: they stay
+    as the internal per-mode record and `[[channel]]` in hamlet.toml (call/SSID, frequencies, port, sound card, PTT,
+    beacon), but no tab shows the word any more (checked every tab on the Pi). The Dashboard's per-mode cards became one
+    "Modes running" card: one line per mode, Beacon/Announcement/CQ editors folded, switched-off modes in one line.
     - Why: on the Pi, HF packet is only on 20 m, so the band-first picker hid it on 40 m ("4 modes, 3 options").
     - Picker in one row: Radio ▾ → **Mode ▾ → Band ▾** (bands of that mode only) → frequency ± 1 kHz → Go.
     - The guard tag becomes a quiet explained line ("can answer on its own" / "only while you're here").
