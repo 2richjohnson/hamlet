@@ -258,6 +258,7 @@ After=sound.target rigctld.service
 ExecStart={shlex.join(fldigi_cmd(cfg, ch, exe, "/usr/bin/xvfb-run"))}
 Restart=always
 RestartSec=10
+SuccessExitStatus=130 143
 
 [Install]
 WantedBy=default.target
@@ -276,6 +277,8 @@ Wants=rigctld.service
 ExecStart={exe} {shlex.join(xara_args(cfg, ch))}
 Restart=always
 RestartSec=5
+# XARA exits 130 when stopped: a Dashboard Go stopping it is not a failure
+SuccessExitStatus=130 143
 
 [Install]
 WantedBy=default.target

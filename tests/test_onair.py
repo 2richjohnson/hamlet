@@ -281,3 +281,10 @@ def test_api_routes(tmp_path):
     assert '[radios.AllInOneCable]\nname = "APRS HT (UV-K6)"' in (tmp_path / "hamlet.toml").read_text()
     assert c.put("/api/onair/radio", json={"radio": "AllInOneCable", "name": "<script>"}).status_code == 400
     assert c.put("/api/onair/radio", json={"radio": "nope", "name": "X"}).status_code == 404
+
+
+def test_stopping_a_modem_is_not_a_failure():
+    from hamlet.radios import fldigi_unit, xara_unit
+    cfg = parse_config(CFG)
+    assert "SuccessExitStatus=130 143" in xara_unit(cfg, cfg.channel("vara"))       # XARA exits 130 on SIGTERM
+    assert "SuccessExitStatus=130 143" in fldigi_unit(cfg, cfg.channel("fldigi"))
