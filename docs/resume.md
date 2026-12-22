@@ -288,6 +288,15 @@ cache can lag a new release.
     Keep it local: our own path only (no WIDE2-2), slow (30 min), and only when the channel is clear (Direwolf does
     that). Fits protocol.md's "local info" record. Credit + quote of his Universal Text Messaging goal: done on
     w4erj.com (What is HAMLET, About).
+41. **Radios v2: tick the modes. MOCKUP, waiting for Rich's OK** (`mockup/radios-v2/`, 2026-12-22). Rich: "is it necessary
+    to really add a mode… check boxes for modes the radio can accommodate… set frequency or select from a dropdown of
+    previously used". Each radio card lists the modes its coverage allows (HF / 6 m / 2 m-70 cm, asked once when adding
+    a radio, read from the model with CAT); tick = available on the Dashboard (one runs at a time); frequency chips with a
+    dropdown "Used before on this radio" + band plan (guard tag per row) or type + Enter; SSID automatic; one Save per
+    card (Direwolf restarts); warnings: APRS off 144.390, packet on 144.390. Unticking keeps settings. Add a radio is
+    hardware only. Same `[[channel]]` underneath (no config migration); needs per-mode "used" history and the radio's
+    coverage stored. Why: on .220 Rich's packet add was never applied (Apply step) and APRS ended up "on" 145.010.
+    Listen button (🔊 per waterfall) BUILT `1f46c4f`/`3e28925`, on the Pi, not released.
 
 ## Radio setup notes (FT-991A, digital)
 

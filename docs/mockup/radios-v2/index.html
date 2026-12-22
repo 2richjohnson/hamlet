@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W4ERJ · HAMLET · Radios v2: tick the modes (mockup)</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.mock{background:var(--amber);color:#111;font:12px var(--mono);text-align:center;padding:5px 10px}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(90deg,#0f2233,#132a3d);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.06em} .brand b{color:var(--amber)}
+.call{font-family:var(--mono);font-weight:700;font-size:18px}
+.muted{color:var(--muted)} .small{font-size:12.5px} .spacer{flex:1} .mono{font-family:var(--mono)}
+.pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--amber);color:var(--amber);font-family:var(--mono)}
+nav{display:flex;gap:2px;padding:0 10px;background:#0f1c28;border-bottom:1px solid var(--line);overflow-x:auto}
+nav span{color:var(--muted);padding:11px 14px;white-space:nowrap;border-bottom:2px solid transparent;cursor:pointer}
+nav span.on{color:var(--text);border-bottom-color:var(--amber)}
+main{padding:16px 16px 60px;max-width:1100px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px}
+.card h3{margin:0;font-size:17px}
+.sec{margin:4px 0 0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn:hover{border-color:#2d5a80} .btn.go{background:var(--amber);color:#111;border-color:var(--amber);font-weight:700}
+.btn.go:disabled{background:var(--panel2);color:var(--muted);border-color:var(--line);font-weight:400;cursor:default}
+.btn.sm{padding:3px 9px;font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input{background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 10px;font:inherit}
+.chip{font:12px var(--mono);border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--muted)}
+.chip.cat{color:var(--green);border-color:#2c5a3a}
+.kvs{display:flex;gap:22px;flex-wrap:wrap;margin-top:8px;font-size:13px}
+.kvs .k{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+.note{border:1px dashed #7a5a1f;background:#1d1a12;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
+.note b{color:var(--amber)}
+.anno{border-left:3px solid var(--blue);background:#0f2133;border-radius:0 10px 10px 0;padding:8px 12px;font-size:13px;margin-top:10px;color:#cfe3f5}
+.anno b{color:var(--blue)}
+.tag{font:11.5px var(--mono);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.tag.auto{background:#12301f;color:var(--green);border:1px solid #2c5a3a}
+.tag.attd{background:#2a2213;color:var(--amber);border:1px solid #7a5a1f}
+
+/* the mode table */
+.modes{margin-top:10px;border-top:1px solid var(--line)}
+.m{display:grid;grid-template-columns:28px minmax(120px,170px) 1fr minmax(90px,110px) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #1b2e40}
+.m.off .fq,.m.off .ssid,.m.off .det{opacity:.35;pointer-events:none}
+.m.na{opacity:.5}
+.m input[type=checkbox]{width:18px;height:18px;accent-color:var(--amber)}
+.m .name b{display:block} .m .name span{font-size:12px;color:var(--muted)}
+.ssid{font:13px var(--mono);color:var(--muted)}
+.fq{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fchip{font:13px var(--mono);background:#0f1b27;border:1px solid var(--line);border-radius:8px;padding:4px 6px 4px 9px;display:flex;gap:6px;align-items:center}
+.fchip i{font-style:normal;color:var(--muted);cursor:pointer;padding:0 3px} .fchip i:hover{color:var(--red)}
+.fadd{font:13px var(--mono);width:150px;padding:5px 9px}
+.dd{position:absolute;top:100%;left:0;z-index:5;margin-top:4px;background:#0f1b27;border:1px solid #2d5a80;border-radius:10px;min-width:330px;max-width:94vw;box-shadow:0 10px 30px #000a;padding:4px 0}
+.dd .g{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 12px 2px}
+.dd .o{display:flex;gap:10px;align-items:center;padding:6px 12px;cursor:pointer;font-size:13px}
+.dd .o:hover{background:#16283a} .dd .o .mono{min-width:96px}
+.dd .o .d{color:var(--muted);flex:1}
+.warn{grid-column:2/-1;font-size:12.5px;color:#ffd38a;background:#2a2213;border:1px solid #7a5a1f;border-radius:8px;padding:6px 10px}
+.warn b{color:var(--amber)}
+.savebar{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.unsaved{color:var(--amber);font-size:13px}
+.saved{color:var(--green);font-size:13px}
+@media (max-width:760px){
+  .m{grid-template-columns:28px 1fr auto}
+  .m .fq{grid-column:2/-1} .m .ssid{grid-column:2} .m .det{grid-column:3}
+  .warn{grid-column:1/-1}
+}
+/* dashboard preview */
+.picker{display:grid;grid-template-columns:repeat(3,minmax(130px,1fr)) auto;gap:10px;align-items:end;margin-top:8px}
+@media (max-width:760px){.picker{grid-template-columns:1fr 1fr}}
+.picker label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.picker select{width:100%}
+.addform{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px}
+.addform label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.cov{display:flex;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--text)} .cov input{accent-color:var(--amber)}
+</style>
+</head>
+<body>
+<div class="mock">MOCKUP · Radios v2 · tick the modes a radio runs; nothing here talks to a radio</div>
+<header><span class="brand">HAM<b>LET</b></span><span class="call">W4ERJ</span><span class="pill">attended</span><span class="spacer"></span><span class="small muted">0.6.1</span></header>
+<nav><span id="t-dash" onclick="tab('dash')">Dashboard</span><span id="t-rad" class="on" onclick="tab('rad')">Radios</span><span>Inbox</span><span>Heard map</span><span>Monitor</span><span>Settings</span></nav>
+<main>
+<section id="rad">
+  <div class="anno"><b>What changes.</b> No more "Add a mode" form and no separate Apply. Each radio card lists the modes that
+    radio can run; tick the ones you want on the Dashboard, pick or type their frequencies, press that card's Save.
+    Ticked means <i>available on the Dashboard</i>, not running: each radio still runs one mode at a time.</div>
+  <div id="cards"></div>
+
+  <div class="card">
+    <h3>+ Add a radio</h3>
+    <div class="small muted">Only for a new piece of hardware: a radio and the cable or sound card it's plugged into. Its modes are ticked on its card afterwards.</div>
+    <div class="addform">
+      <label>Name<input value="" placeholder="e.g. IC-7300"></label>
+      <label>Sound card it's plugged into<select><option>USB Audio CODEC (card 3)</option><option>All-In-One-Cable</option></select></label>
+      <label>Push-to-talk<select><option>CAT via rigctld</option><option>AIOC cable (serial PTT)</option><option>CM108 sound-card GPIO</option><option>None (receive only)</option></select></label>
+      <label>Radio control (CAT)<select><option>Detect…</option><option>None: I set the frequency on the radio</option></select></label>
+      <label style="grid-column:1/-1">What does it cover? <span class="muted">(read from the model when it has CAT)</span>
+        <span class="cov"><label class="cov"><input type="checkbox" checked> HF</label><label class="cov"><input type="checkbox"> 6 m</label><label class="cov"><input type="checkbox"> 2 m / 70 cm</label></span></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn go" onclick="alert('Mockup: the new radio would appear above with its modes to tick.')">Add this radio</button></div>
+  </div>
+</section>
+
+<section id="dash" style="display:none">
+  <div class="anno"><b>The Dashboard is unchanged</b>, except the Mode list is exactly what's ticked on the radio's card, and the
+    Band list is the frequencies you gave that mode. Tick or untick something on the Radios tab and come back.</div>
+  <div class="card">
+    <div class="sec">On the air</div>
+    <div class="picker">
+      <label>Radio<select id="d-radio" onchange="dashModes()"></select></label>
+      <label>Mode<select id="d-mode" onchange="dashFreqs()"></select></label>
+      <label>Frequency<select id="d-freq"></select></label>
+      <button class="btn go" onclick="alert('Mockup: Go tunes (CAT radio) and runs this mode.')">Go</button>
+    </div>
+    <div class="small muted" id="d-why" style="margin-top:8px"></div>
+  </div>
+</section>
+</main>
+<script>
+// band plan: what the dropdown suggests, with the guard's tag (auto = may answer unattended; attd = only while you're here)
+const PLAN = {
+  aprs:   [["144.390","APRS, North America","auto"]],
+  pkt:    [["145.010","packet, common","auto"],["145.050","packet","auto"],["145.070","packet","auto"],["144.930","packet (some areas)","auto"],["223.400","1.25 m packet","auto"],["441.000","70 cm packet","auto"]],
+  hfpkt:  [["14.105 LSB","Net 105, 20 m","auto"],["10.147 LSB","30 m","auto"],["7.104 LSB","Net 40, 40 m","auto"]],
+  js8:    [["14.078","20 m","attd"],["7.078","40 m","attd"],["3.578","80 m","attd"],["10.130","30 m","attd"],["18.104","17 m","attd"],["21.078","15 m","attd"],["28.078","10 m","attd"]],
+  vara:   [["14.105 USB","VarAC 20 m","auto"],["7.105 USB","VarAC 40 m","auto"],["10.133 USB","VarAC 30 m","auto"],["3.595 USB","VarAC 80 m","auto"]],
+  psk:    [["14.070","20 m","attd"],["7.070","40 m","attd"],["3.580","80 m","attd"],["21.070","15 m","attd"]],
+  olivia: [["14.072","20 m","attd"],["7.072","40 m","attd"]],
+};
+const MODES = {  // what each mode needs; "covers" decides whether a radio is offered it
+  aprs:{label:"APRS",prog:"Direwolf",cov:"v",ssid:"-10",plan:"aprs"},
+  pkt:{label:"Packet",prog:"Direwolf, 1200 baud",cov:"v",ssid:"-7",plan:"pkt"},
+  hfpkt:{label:"HF packet",prog:"Direwolf, 300 baud",cov:"h",ssid:"-7",plan:"hfpkt"},
+  js8:{label:"JS8",prog:"JF8Call",cov:"h",ssid:"",plan:"js8"},
+  vara:{label:"VARA HF",prog:"XARA",cov:"h",ssid:"",plan:"vara"},
+  psk:{label:"PSK31",prog:"fldigi",cov:"h",ssid:"",plan:"psk"},
+  olivia:{label:"Olivia 8/250",prog:"fldigi",cov:"h",ssid:"",plan:"olivia"},
+};
+const R = [
+  {key:"ft", name:"FT-991A", cat:true, card:"USB Audio CODEC", ptt:"CAT via rigctld", covers:"HF · 6 m · 2 m / 70 cm", cov:"hv",
+   modes:{hfpkt:{on:true,f:["14.105 LSB"],used:["14.105 LSB"]}, js8:{on:true,f:["7.078","14.078"],used:["7.078","14.078"]},
+          vara:{on:true,f:["14.105 USB","7.105 USB"],used:["14.105 USB","7.105 USB"]}, psk:{on:true,f:["7.070","14.070"],used:["7.070","14.070"]},
+          olivia:{on:false,f:[],used:[]}, aprs:{on:false,f:["144.390"],used:[],note:"on its VHF side: only if the UV-K6 isn't doing APRS"}, pkt:{on:false,f:[],used:[]}}},
+  {key:"uv", name:"UV-K6", cat:false, card:"All-In-One-Cable", ptt:"AIOC cable (serial PTT)", covers:"2 m / 70 cm", cov:"v",
+   modes:{aprs:{on:true,f:["144.390"],used:["144.390"]}, pkt:{on:true,f:["145.010"],used:["145.010","145.050"]}}},
+];
+let saved = JSON.stringify(R), open = null;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function tagOf(m, f) { const p = PLAN[MODES[m].plan].find(x => x[0] === f); return p ? p[2] : (MODES[m].plan === "js8" || MODES[m].plan === "psk" || MODES[m].plan === "olivia" ? "attd" : "auto"); }
+function tagHtml(t) { return t === "auto" ? '<span class="tag auto">can answer on its own</span>' : '<span class="tag attd">only while you\'re here</span>'; }
+function warnFor(m, list) {
+  if (m === "aprs") { const bad = list.filter(f => f !== "144.390"); if (bad.length) return `<b>${esc(bad[0])} isn't an APRS frequency</b> (APRS in North America is 144.390). Listening for packet there? Tick <b>Packet</b> and give it ${esc(bad[0])}.`; }
+  if (m === "pkt" && list.includes("144.390")) return `<b>144.390 is the APRS frequency.</b> Packet connects there would bother the APRS network. Use APRS for 144.390.`;
+  return "";
+}
+function render() {
+  document.getElementById("cards").innerHTML = R.map(r => {
+    const dirty = JSON.stringify(r) !== JSON.stringify(JSON.parse(saved).find(x => x.key === r.key));
+    const rows = Object.keys(MODES).filter(m => MODES[m].cov.split("").some(c => r.cov.includes(c))).map(m => {
+      const st = r.modes[m] || (r.modes[m] = {on:false,f:[],used:[]}), d = MODES[m], w = st.on ? warnFor(m, st.f) : "";
+      const chips = st.f.map((f, i) => `<span class="fchip">${esc(f)} ${tagHtml(tagOf(m, f))}<i title="Remove" onclick="rmF('${r.key}','${m}',${i})">✕</i></span>`).join("");
+      const dd = open === r.key + m ? ddHtml(r, m) : "";
+      return `<div class="m ${st.on ? "" : "off"}">
+        <input type="checkbox" ${st.on ? "checked" : ""} onchange="tick('${r.key}','${m}',this.checked)">
+        <div class="name"><b>${d.label}</b><span>${d.prog}${st.note ? " · " + esc(st.note) : ""}</span></div>
+        <div class="fq">${chips}<input class="fadd" placeholder="+ frequency" onfocus="openDD('${r.key}','${m}')" onkeydown="if(event.key==='Enter'){addF('${r.key}','${m}',this.value);}">${dd}</div>
+        <div class="ssid">${d.ssid ? "W4ERJ" + d.ssid : "W4ERJ"}</div>
+        <button class="btn sm det" onclick="alert('Mockup: Details opens the advanced settings for this mode (SSID, beacon text, path, VARA bandwidth…).')">Details</button>
+        ${w ? `<div class="warn">⚠ ${w}</div>` : ""}</div>`;
+    }).join("");
+    return `<div class="card"><div class="row"><h3>${r.name}</h3><span class="chip ${r.cat ? "cat" : ""}">${r.cat ? "CAT ✓" : "no CAT"}</span>
+        <span class="spacer"></span><button class="btn sm" onclick="alert('Mockup: rename')">Rename</button></div>
+      <div class="kvs"><div><div class="k">Sound card</div>${r.card}</div><div><div class="k">Push-to-talk</div>${r.ptt}</div>
+        <div><div class="k">Covers</div>${r.covers}</div><div><div class="k">Frequency</div>${r.cat ? "HAMLET tunes it" : "set on the radio itself"}</div></div>
+      <div class="sec" style="margin-top:14px">Modes this radio can run <span style="text-transform:none;letter-spacing:0">· tick the ones you want on the Dashboard (one runs at a time)</span></div>
+      <div class="modes">${rows}</div>
+      <div class="savebar"><button class="btn go" ${dirty ? "" : "disabled"} onclick="save('${r.key}')">Save ${r.name}</button>
+        <span id="msg-${r.key}">${dirty ? '<span class="unsaved">● not saved yet</span>' : ""}</span>
+        <span class="small muted">${r.modes.aprs || r.modes.pkt || r.modes.hfpkt ? "Saving restarts Direwolf: APRS and packet are off the air for a few seconds." : ""}</span></div></div>`;
+  }).join("");
+}
+function ddHtml(r, m) {
+  const st = r.modes[m], have = new Set(st.f), plan = PLAN[MODES[m].plan];
+  const used = st.used.filter(f => !have.has(f)), sug = plan.filter(p => !have.has(p[0]) && !st.used.includes(p[0]));
+  const o = (f, d, t) => `<div class="o" onmousedown="addF('${r.key}','${m}','${esc(f)}')"><span class="mono">${esc(f)}</span><span class="d">${esc(d)}</span>${tagHtml(t)}</div>`;
+  return `<div class="dd">${used.length ? `<div class="g">Used before on this radio</div>` + used.map(f => o(f, (plan.find(p => p[0] === f) || [0, "yours"])[1], tagOf(m, f))).join("") : ""}
+    ${sug.length ? `<div class="g">Usual frequencies</div>` + sug.map(p => o(p[0], p[1], p[2])).join("") : ""}
+    <div class="g">Or type one and press Enter</div></div>`;
+}
+function openDD(rk, m) {
+  if (open === rk + m) return;
+  open = rk + m; render();
+  const dd = document.querySelector(".dd"), el = dd && dd.parentElement.querySelector(".fadd"); if (el) el.focus();
+}
+document.addEventListener("mousedown", e => { if (open && !e.target.closest(".fq")) { open = null; render(); } });
+function rk(k) { return R.find(r => r.key === k); }
+function tick(k, m, on) { const st = rk(k).modes[m]; st.on = on; if (on && !st.f.length) st.f = st.used.length ? [st.used[0]] : [PLAN[MODES[m].plan][0][0]]; render(); }
+function addF(k, m, f) { f = String(f).trim(); if (!f) return; const st = rk(k).modes[m]; if (!st.f.includes(f)) st.f.push(f); st.on = true; open = null; render(); }
+function rmF(k, m, i) { rk(k).modes[m].f.splice(i, 1); render(); }
+function save(k) {
+  const r = rk(k); Object.values(r.modes).forEach(st => st.f.forEach(f => { if (!st.used.includes(f)) st.used.push(f); }));
+  const all = JSON.parse(saved); all[all.findIndex(x => x.key === k)] = JSON.parse(JSON.stringify(r)); saved = JSON.stringify(all);
+  render(); document.getElementById("msg-" + k).innerHTML = '<span class="saved">✓ Saved. Direwolf restarted; the modes are on the Dashboard now.</span>';
+  dash();
+}
+// Dashboard preview, from what's SAVED
+function dash() {
+  const s = JSON.parse(saved), sel = document.getElementById("d-radio"), cur = sel.value;
+  sel.innerHTML = s.map(r => `<option value="${r.key}">${r.name}</option>`).join(""); if (cur) sel.value = cur; dashModes();
+}
+function dashModes() {
+  const r = JSON.parse(saved).find(x => x.key === document.getElementById("d-radio").value);
+  document.getElementById("d-mode").innerHTML = Object.keys(r.modes).filter(m => r.modes[m].on).map(m => `<option value="${m}">${MODES[m].label}</option>`).join(""); dashFreqs();
+}
+function dashFreqs() {
+  const r = JSON.parse(saved).find(x => x.key === document.getElementById("d-radio").value), m = document.getElementById("d-mode").value;
+  const st = r.modes[m] || {f: []};
+  document.getElementById("d-freq").innerHTML = st.f.map(f => `<option>${esc(f)}</option>`).join("");
+  document.getElementById("d-why").innerHTML = m ? `${r.name} · ${MODES[m].label}: ${st.f.length} frequenc${st.f.length === 1 ? "y" : "ies"} from its card. ` + (r.cat ? "Go tunes the radio." : "Turn the radio to it first, then Go.") : "No modes ticked on this radio's card.";
+}
+function tab(t) { ["dash", "rad"].forEach(x => { document.getElementById(x).style.display = x === t ? "" : "none"; document.getElementById("t-" + x).classList.toggle("on", x === t); }); if (t === "dash") dash(); }
+render(); dash();
+</script>
+</body>
+</html>
