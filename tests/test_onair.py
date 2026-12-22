@@ -229,3 +229,8 @@ def test_api_routes(tmp_path):
     assert c.get("/api/state").json()["status"]["off"] == {"vhf": "UV-K6 is on APRS 144.390"}
     assert c.get("/api/onair/announce/js8").json()["offer"] is True
     assert c.post("/api/onair", json={"radio": "nope", "channel": "x"}).status_code == 404
+    v = c.put("/api/onair/radio", json={"radio": "AllInOneCable", "name": "APRS HT  (UV-K6)"}).json()
+    assert v["radios"][0]["name"] == "APRS HT (UV-K6)"
+    assert '[radios.AllInOneCable]\nname = "APRS HT (UV-K6)"' in (tmp_path / "hamlet.toml").read_text()
+    assert c.put("/api/onair/radio", json={"radio": "AllInOneCable", "name": "<script>"}).status_code == 400
+    assert c.put("/api/onair/radio", json={"radio": "nope", "name": "X"}).status_code == 404

@@ -94,6 +94,17 @@
 #annveil.on{display:flex}
 #annveil .pop{background:var(--panel);border:1px solid #2d6da3;border-radius:14px;max-width:620px;width:100%;padding:18px 20px}
 #annveil textarea{width:100%;min-height:74px;margin-top:6px;font:14px/1.45 var(--mono)}
+/* Radios tab: one card per radio (onair.radios) */
+.radcard{margin-bottom:14px;border-color:#2d5a80}
+.radcard h3{margin:0;font-size:19px;text-transform:none;letter-spacing:0;color:var(--text)}
+.radcard .kvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:800px){.radcard .kvs{grid-template-columns:1fr}}
+.radcard .kv{background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-width:0}
+.radcard .kv .k{font:11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.radcard .kv .v{font-weight:600;overflow-wrap:anywhere}
+.radcard .mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:7px 0}
+.radcard .mrow:first-child{border-top:0}
+.radcard .catslot>.card{background:#0f1b27}
 /* Tune (radiotools.Tuner): red while transmitting, like WSJT-X */
 .btn.tune{min-width:130px;justify-content:center;font-weight:700;letter-spacing:.04em}
 .btn.tune.on{background:#c62828;border-color:#ff6b6b;color:#fff;box-shadow:0 0 0 3px rgba(229,83,75,.35);animation:tunepulse 1s infinite}
@@ -535,10 +546,12 @@ button.warn{border-color:var(--amber);color:var(--amber)}
     <button class="btn" id="radreload">Discard changes</button><button class="btn pri" id="radapply">Apply</button></div>
   <div id="radmsg"></div>
   <div class="card" id="radstation" style="margin-bottom:14px"></div>
-  <div class="grid" id="radchans"></div>
+  <div id="radcards"></div>
+  <div id="radhold"><div class="card" id="radrig" style="margin-top:14px"></div>
+    <div class="card" id="radtune" style="margin-top:14px;display:none"></div></div>
   <div class="card" id="radadd" style="margin-top:14px"></div>
-  <div class="card" id="radrig" style="margin-top:14px"></div>
-  <div class="card" id="radtune" style="margin-top:14px;display:none"></div>
+  <details id="raddetails" class="card" style="margin-top:14px"><summary><b>Mode details</b> <span class="small muted">(advanced: call signs,
+    frequency lists, sound card and push-to-talk for each mode)</span></summary><div class="grid" id="radchans" style="margin-top:10px"></div></details>
   <datalist id="dl-serial"></datalist><datalist id="dl-audio"></datalist>
   <div class="small muted" style="margin-top:10px">Apply checks everything, backs up the old files (<span class="mono">.bak</span>), rewrites
     <span class="mono">hamlet.toml</span>, <span class="mono">direwolf.conf</span> and the rigctld service, restarts them and checks Direwolf
@@ -2029,7 +2042,7 @@ function radRender() {
     </div>
     <label class="small" style="display:block;margin-top:10px"><input type="checkbox" id="st-tx"${st.listen_only ? "" : " checked"}>
       <b>Transmit enabled</b> <span class="muted">(off = receive-only: HAMLET listens and maps, and can't key any radio. Turn on once audio and PTT are set and tested.)</span></label>`;
-  $("#radchans").innerHTML = RAD.channels.map(c => `<div class="card" id="rc-${c.key}" style="${RAD.removes.includes(c.key) ? "opacity:.45" : ""}"><div class="row"><b>${esc(c.name)}</b><span class="spacer"></span>
+  $("#radchans").innerHTML = RAD.channels.map(c => `<div class="card" id="rc-${c.key}" style="${RAD.removes.includes(c.key) ? "opacity:.45" : ""}"><div class="row"><b>${esc(typeof oaTitle === "function" ? oaTitle(c) : c.name)}</b><span class="spacer"></span>
       <span class="chip">${c.kind}</span><span class="chip">ch${c.port}</span>
       <button class="btn" style="padding:3px 9px" onclick="radToggleRemove('${c.key}')">${RAD.removes.includes(c.key) ? "Undo remove" : "Remove"}</button></div>
     ${fld(`r-${c.key}-name`, "Name", c.name)}
@@ -2083,6 +2096,52 @@ function radRender() {
         : '<span class="muted">No match (is Hamlib installed? sudo apt install libhamlib-utils)</span>'; }, 300); };
   }
   tuneRender();
+  radCards();
+}
+// --- Radios tab: one card per radio, its modes, and (CAT radio) the radio-control and Tune sections inside it
+async function radCards() {
+  if (!OA) { try { OA = await api("/api/onair"); } catch (e) { return; } }
+  const hold = $("#radhold"); hold.append($("#radrig"), $("#radtune"));  // out of the old cards before redrawing
+  const audioLabel = d => ((RAD.devices.audio || []).find(a => a.device === d) || {}).label || d || "—";
+  const pttLabel = p => (pttOptions().find(o => o[0] === p) || [p, p || "—"])[1];
+  $("#radcards").innerHTML = [...OA.radios].sort((a, b) => b.cat - a.cat).map(r => {
+    const pend = RAD.adds.filter(a => a.audio && a.audio === r.audio);
+    return `<div class="card radcard"><div class="row"><h3>${esc(r.name)}</h3>
+      <span class="chip" style="${r.cat ? "color:var(--green);border-color:#2c5a3a" : ""}">${r.cat ? "CAT ✓" : "no CAT"}</span><span class="spacer"></span>
+      <button class="btn" onclick="radRename('${r.key}')">Rename</button></div>
+    <div class="kvs"><div class="kv"><div class="k">Sound card</div><div class="v">${esc(audioLabel(r.audio))}</div></div>
+      <div class="kv"><div class="k">Push-to-talk</div><div class="v">${esc(pttLabel(r.ptt))}</div></div>
+      <div class="kv"><div class="k">Frequency</div><div class="v">${r.cat ? "HAMLET tunes it (Dashboard)" : "set on the radio itself"}</div></div></div>
+    <div class="small" style="margin-top:12px"><b>Modes this radio runs</b> <span class="muted">(one at a time, picked on the Dashboard)</span></div>
+    <div>${r.modes.map(m => { const gone = RAD.removes.includes(m.channel);
+      return `<div class="mrow" style="${gone ? "opacity:.45" : ""}"><b style="min-width:110px">${esc(m.mode)}</b>
+        <span class="mono small muted">${m.freqs.map(f => f.mhz.toFixed(3) + (f.side ? " " + f.side : "")).join(", ") || "no frequency set"}</span>
+        <span class="small muted">· ${esc(m.program)}${m.receive_only ? " · receive only" : ""}</span><span class="spacer"></span>
+        <button class="btn" style="padding:3px 10px" onclick="radEditMode('${m.channel}')">Details</button>
+        <button class="btn" style="padding:3px 10px" onclick="radToggleRemove('${m.channel}');radCards()">${gone ? "Undo remove" : "Remove"}</button></div>`; }).join("")}
+      ${pend.map(a => `<div class="mrow"><span class="chip">new</span><b>${esc(a.name)}</b><span class="small muted">press Apply to save</span></div>`).join("")}</div>
+    <div class="row" style="margin-top:8px"><button class="btn" onclick="radAddModeFor('${r.key}')">+ Add a mode to ${esc(r.name)}</button></div>
+    ${r.cat ? `<div class="catslot" id="slot-${r.key}"></div>` : ""}</div>`; }).join("")
+    || `<div class="card radcard"><b>No radios yet.</b> <span class="muted">Add one below: pick what it's for and the sound card it's plugged into.</span></div>`;
+  const cat = OA.radios.find(r => r.cat);
+  if (cat) $("#slot-" + cat.key).append($("#radrig"), $("#radtune"));
+}
+async function radRename(key) {
+  const r = OA.radios.find(x => x.key === key), name = prompt("Name for this radio (e.g. FT-991A, UV-K6):", r.name);
+  if (!name || name.trim() === r.name) return;
+  try { OA = await api("/api/onair/radio", {method: "PUT", json: {radio: key, name}}); radCards(); oaRender(); renderChans(); toast("Renamed"); }
+  catch (e) { toast(e.message); }
+}
+function radEditMode(ch) { $("#raddetails").open = true; const c = $("#rc-" + ch); if (c) { c.scrollIntoView({behavior: "smooth", block: "center"}); c.style.outline = "2px solid var(--amber)"; setTimeout(() => c.style.outline = "", 2500); } }
+function radAddModeFor(key) {
+  const r = OA.radios.find(x => x.key === key);
+  $("#radadd").scrollIntoView({behavior: "smooth", block: "start"});
+  const a = $("#ad-audio");
+  if (a && r.audio && [...a.options].some(o => o.value === r.audio)) a.value = r.audio;
+  else if (a && r.audio) { a.value = ""; $("#ad-audio2").value = r.audio; }
+  const p = $("#ad-ptt"); if (p && r.ptt && [...p.options].some(o => o.value === r.ptt)) p.value = r.ptt;
+  if (!$("#ad-name").value) $("#ad-name").placeholder = `e.g. JS8 on ${r.name}`;
+  $("#ad-kind").focus();
 }
 function radToggleRemove(key) {
   const i = RAD.removes.indexOf(key); if (i >= 0) RAD.removes.splice(i, 1); else RAD.removes.push(key);
@@ -2115,7 +2174,7 @@ function radAddForm() {
      <span class="mono">${esc(a.call)}</span> <span class="muted">${esc(a.freq)} · ${esc(a.audio)}</span>
      <button class="btn" style="padding:2px 8px" onclick="RAD.adds.splice(${i},1);radAddForm()">✕</button></div>`).join("");
   const base = (($("#st-call") && $("#st-call").value) || RAD.station.call || "N0CALL").toUpperCase();
-  $("#radadd").innerHTML = `<b>Add a radio</b>
+  $("#radadd").innerHTML = `<b>Add a radio or a mode</b> <span class="small muted">(a mode on an existing radio: pick that radio's sound card)</span>
     ${pend ? `<div style="margin-top:8px">${pend}<div class="small muted">Pending: press Apply to save.</div></div>` : ""}
     <div class="grid" style="margin-top:6px">
       <div><label class="small" style="display:block;margin-top:8px">What is it for?<select id="ad-kind" style="display:block;width:100%;margin-top:3px">

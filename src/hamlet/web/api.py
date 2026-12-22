@@ -56,6 +56,11 @@ class GoReq(BaseModel):
     force: bool = False
 
 
+class RadioNameReq(BaseModel):
+    radio: str
+    name: str
+
+
 class AnnounceReq(BaseModel):
     channel: str
     text: str = ""
@@ -674,6 +679,24 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             return await onair.go(req.radio, req.channel, req.mhz, req.side, req.force)
         except OnAirError as e:
             raise HTTPException(e.code, str(e))
+
+    @app.put("/api/onair/radio", dependencies=A)
+    def onair_rename(req: RadioNameReq):
+        """What the console calls a radio: [radios.<key>] name in hamlet.toml."""
+        import re as _re
+        name = " ".join(req.name.split())[:40]
+        if not name or not _re.fullmatch(r"[\w .,()/+#'-]+", name):
+            raise HTTPException(400, "a name like FT-991A or UV-K6 (letters, digits, spaces, . , ( ) / + # ' -)")
+        if req.radio not in {r["key"] for r in onair.view()["radios"]}:
+            raise HTTPException(404, f"no radio {req.radio}")
+        if h.cfg.path is not None:
+            from ..config_edit import set_table_fields
+            new = set_table_fields(h.cfg.path.read_text(encoding="utf-8"), f"radios.{req.radio}", {"name": name})
+            tmp = h.cfg.path.with_suffix(".tmp")
+            tmp.write_text(new, encoding="utf-8")
+            tmp.replace(h.cfg.path)
+        h.cfg.radios.setdefault(req.radio, {})["name"] = name
+        return onair.view()
 
     @app.get("/api/onair/announce/{channel}", dependencies=A)
     def onair_announcement(channel: str):
