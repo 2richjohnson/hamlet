@@ -1,55 +1,54 @@
-# Pick Up Here (2026-12-21, after 0.5.0)
+# Pick Up Here (2026-12-22 night, after 0.6.2)
 
 Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
+Rich paused testing for the night (2026-12-22, ~8 pm EST). Older history is in the numbered items below.
 
 ## Where we are
 
-**Released:** HAMLET **0.5.1** (2026-12-21) on PyPI and GitHub Releases, with `HAMLET-0.5.1-windows-setup.exe`.
+**Released:** HAMLET **0.6.2** (2026-12-22) on PyPI and GitHub Releases (`HAMLET-0.6.2-windows-setup.exe`), CI green.
 
-- **0.5.1, Upgrade now in the console:** `POST /api/update/install` (attended only, newest version only, Linux service
-  installs only) starts `python -m hamlet upgrade --to X -y --log <data>/upgrade.log` as the transient user unit
-  `hamlet-upgrade` via `systemd-run --user --collect`. It has to run outside the hamlet service, whose
-  KillMode=control-group would kill it at the restart. The panel polls `/api/update/progress` (`upgrade-state.json` +
-  the log), shows "restarting" through the gap, and reloads on the new version. **Tested for real on the Pi:** 26 s
-  from click to reload.
+- **0.6.2:** one Direwolf channel per radio (a radio's packet + APRS modes share it; `Config.dw_channels/dw_port/
+  from_dw`, the station translates at the KISS/AGW wire; one radio's modes need one speed for now);
+  `direwolf.refresh_conf` rewrites a HAMLET-made direwolf.conf at start (keeps `.bak`, restarts Direwolf once with
+  `--no-block`, never touches a hand-made one); 🔊 listen per waterfall; no online lookups of garbled calls.
+- **0.6.1:** `CALL <call>` first version (`calls.py`, 12 tests).
+- **0.6.0:** radio first (Dashboard Radio/Mode/Band/Go), network map, comments page.
 
-- **0.5.0, easy upgrades:**
-    - the daily PyPI check (`updates.py` `UpdateChecker`; `[console] update_check` / `update_skip`), shown as a
-      Software tile, a header badge and an update panel (mockup `mockup/console-upgrade/`);
-    - **`hamlet upgrade`**: backup to `<data>/backups/` → wait for a quiet radio → pip from PyPI into the same Python →
-      restart the user service → check `/api/state` version → roll back if it doesn't answer. `--check`, `--to X`,
-      `-y`, `--now`. Windows: opens the new installer.
-    - **Tested for real on the Pi** (`--to 0.5.0` reinstall, 9 s). Rollback is covered by tests only.
-- **0.4.1:** the Windows Winlink fixes.
-- **0.4.0:** the Workflow tab, the Winlink last hop through Pat (internet, send-only), the three-radios logo, and
-  Net 105/40/30 defaults.
+**Unreleased on main (on Pi .219 only):** Terminal connect through digipeaters (`K1AJD-7 VIA KP2L-10`, AGW `v`,
+`b726ae6`). Tests: **399 pass**, 1 skipped.
 
-Unreleased on main: nothing. Tests: **333 pass**; CI is green on Linux and Windows.
-**Upgrading the Pi from now on:** the Software tile → **Upgrade now**, or `~/hamlet-venv/bin/hamlet upgrade`.
-Pi upgrade tip: `pip install --no-cache-dir --index-url https://pypi.org/simple hamlet-radio==X`, because piwheels or pip's
-cache can lag a new release.
+**Website:** w4erj.com is **live** (Zensical, `tools/deploy_live.sh`, never writes into `api/` or `preview/`) with an
+"In development" notice; `/preview/` still deployed by `tools/deploy_preview.sh`. News posts for 0.6.1 and 0.6.2;
+Download points at 0.6.2. Map spreads hamlets that share a grid square.
 
-**Website (w4erj.com), Zensical, repo `~/w4erj.com`** (github.com/2richjohnson/w4erj.com, public):
+**Notes added today:** `forwarding.md` (built vs not, the JS8 → APRS-via-digi → HF packet use case, `MSG D@B` proposal),
+`mockup/radios-v2/` (tick the modes; waiting for Rich's OK).
 
-- LAN: `.venv/bin/zensical serve -a 0.0.0.0:8082` → http://192.168.1.211:8082
-- Internet draft (GitHub Pages, noindex, "Draft preview" banner, rebuilt on every push and daily): https://2richjohnson.github.io/w4erj.com/
-- Bluehost draft: **https://w4erj.com/preview/** via `tools/deploy_preview.sh`. It uploads by SFTP to
-  `public_html/website_447f6270/preview/` only, as `goiuspmy@50.6.19.97` with key `~/.ssh/w4erj_bluehost` (shell is off;
-  SFTP works).
-    - The account also hosts other live WordPress sites: never touch anything outside that folder.
-    - The w4erj.com root still shows Bluehost's welcome page.
-- **Cloudflare sits in front** (66.235.200.147) and cached the old pages and logo. The preview now sends no-cache for pages,
-  and assets carry `?v=<hash>` (`tools/bust.py`).
-    - **Open:** Rich must purge the Cloudflare cache once (Bluehost → Websites → Manage Site → Performance) before the
-      preview shows the new logo.
-    - Cloudflare's bot check challenges automated clients; real browsers pass.
-- `tools/release.py` fills the Download and Home release boxes from GitHub and PyPI.
-- **Not done:** an approval-gated publish to the w4erj.com root, and a `staging` subdomain (optional now that `/preview/`
-  works).
+## Tonight's test session (2026-12-22): what happened
+
+- **Greg's/2nd node .220** (W3GJR, sysop Greg, APRS only, AIOC 713b68ba): upgraded to 0.6.2 by me via
+  `/api/update/install` (Rich's own click didn't reach the server: no upgrade-state.json; unclear why). No SSH key on
+  .220 (Rich hasn't added `~/.ssh/id_ed25519.pub`).
+- **.219 TidRadio AIOC (serial 7f49404e) dropped off USB twice** (15:39 and 18:31 EST). The Pi 4 USB controller wedges
+  (`WARN: invalid context state for evaluate context command`, descriptor read -110/-71); only a **reboot** clears it.
+  The 18:31 drop coincided with VARA 40 m transmissions: suspect HF RF into the AIOC/USB. **Still wedged at pause:**
+  Direwolf is restart-looping, so FT-991A HF packet is down too. Rich to reboot. Ferrites / shorter lead suggested.
+- **KP2L-10** = Winlink RMS packet node, EM93cn, 145.010, digipeats. Rich reached K1AJD before through it.
+  **K1AJD-7** = TPRFN hub (LinBPQ BBS + Winlink, Hephzibah GA, ~40 mi): VARA HF scans 80 m 00-10Z (3.586/3.587/3.593/
+  3.596), 40/30/20 by day (7.1013/7.1022/7.1032/7.115, 10.147, 14.1065), also 145.010 packet. Hub directory:
+  https://tprfn-health-dashboard.lovable.app/hubs . No VARA connect succeeded yet.
+- **VARA bandwidth was 500 Hz** (hubs use 2300): Rich's two Applies were **rolled back** because Apply restarts and checks
+  Direwolf, which couldn't start (missing AIOC). I set `bw = 2300` directly (hamlet.toml + xara unit via `xara_unit`,
+  restarted only xara-vara and hamlet; backup `~/hamlet-pi-backup-20261222-1940-bw`). Waterfall lines now 350/2650 Hz.
+- **XARA stops listening when the dial isn't on one of the mode's frequencies** (3.596 isn't in VARA's list) — Rich
+  tuned 80 m by hand; answering incoming VARA is off there until the frequency is added.
+- **SWR 5.0 / ALC 1.0 readings are probably HAMLET's peak-hold catching key-up spikes** (radio meter not red; rigctld
+  reads SWR 1 idle). Pi CODEC playback lowered **−20 → −26 dB** (`amixer -c CODEC sset PCM 6dB-`) for ALC.
+- Pi .219 is on main (0.6.2 + via) installed from the GitHub zip.
 
 ## Station state (Pi `rich@192.168.1.219`)
 
-- **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs **0.5.1 from PyPI**.
+- **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs **0.6.2 + main** (installed from the GitHub zip).
 - **User services**, all active:
     - `rigctld` (4532);
     - `direwolf` (AGW 8000 / KISS 8001);
@@ -63,10 +62,11 @@ cache can lag a new release.
 
 | key | what | frequencies |
 |---|---|---|
-| `aprs` | APRS, UV-K6 + AIOC, W4ERJ-10 | 144.390 |
+| `aprs` | APRS, UV-K6/TidRadio + AIOC 7f49404e, W4ERJ-10 | 144.390 |
+| `vhf` | Packet, same radio/AIOC, W4ERJ-7 | 145.010 (shares Direwolf channel 0 with `aprs`) |
 | `net105` | HF packet 300 bd, W4ERJ-7 | 14.105 LSB, 7.104 LSB, 10.144 LSB (Net 105/40/30) |
 | `js8` | JF8Call, W4ERJ | 7.078 USB, 14.078 USB |
-| `vara` | XARA, W4ERJ, 500 Hz | 7.105 USB, 14.105 USB |
+| `vara` | XARA, W4ERJ, **2300 Hz** (since 2026-12-22) | 7.105 USB, 14.105 USB |
 | `fldigi` | PSK31, no PTT configured | 7.070 USB, 14.070 USB |
 
 - `[winlink]`: enabled, to W4ERJ, after 120 min. `[console]`: `start_tab` defaults to `flow`.
@@ -321,6 +321,23 @@ cache can lag a new release.
     (keeps .bak, never touches a hand-made one, restarts Direwolf once with --no-block), listen button, no lookups of
     garbled calls. Pi .219 upgraded with the real `hamlet upgrade` path (PyPI lagged ~1 min: upgrade retried, fine).
     Greg's .220 still 0.6.1 (Rich and Greg testing tonight).
+46. **TO DO: Transmit audio control + honest meters** (Rich, 2026-12-22: "yes on to do"). A "Transmit audio" slider on
+    each radio card (dB steps, the Pi's playback level for that sound card: one knob for every mode on it), live ALC /
+    power / SWR while Tune runs (attended), "ALC moving: lower the audio" hint, optional Auto step-down; saved in
+    hamlet.toml and re-applied at start; per-mode offset later. **With it:** rig.py meters show the typical reading of a
+    transmission, not the max (key-up spikes gave "SWR 5.0", "ALC 1.0").
+47. **TO DO (small fixes found 2026-12-22):**
+    - Apply should only verify the programs it changed (a VARA change was rolled back because Direwolf couldn't start
+      for an unrelated missing cable), and a rollback must show next to the form (it looked saved). (Part of 43.)
+    - XARA listening is turned off when the dial isn't on a listed frequency: with free band choice (41) any band-plan
+      spot for the mode should count (the guard still decides unattended).
+    - Waterfall scale: MHz like the radio (7.1042), left edge labelled "dial"; dashed lines say what they are on hover.
+    - Heard map legend: dashed ring = "looked up online, or borrowed from the same call with another SSID".
+    - Dashboard: free band choice (Mode → every band-plan frequency on bands the radio covers, "used before" first; Go
+      just goes): fold into Radios v2 (41).
+    - "Upgrade now" click that didn't start anything on .220: find out what Rich saw.
+    - VARA in HAMLET = the big pipe (full microsite, long messages, later hamlet-to-hamlet like TPRFN hubs); VARA itself
+      has no beacon; finding happens on other modes + the map + VarAC-style CQ. No unattended scanning (Rich's rule).
 
 ## Radio setup notes (FT-991A, digital)
 
