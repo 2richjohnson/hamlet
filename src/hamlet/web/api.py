@@ -94,6 +94,7 @@ class TextReq(BaseModel):
 class ConnectReq(BaseModel):
     port: int
     call: str
+    via: list[str] = []  # digipeaters, e.g. ["KP2L-10"]: "C K1AJD-7 VIA KP2L-10"
 
 
 class AttendReq(BaseModel):
@@ -885,9 +886,9 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     @app.post("/api/term/connect", dependencies=A)
     async def term_connect(req: ConnectReq):
         try:
-            await h.station.term_connect(req.port, req.call)
-        except KeyError as e:
-            raise HTTPException(400, str(e))
+            await h.station.term_connect(req.port, req.call, req.via)
+        except (KeyError, ValueError) as e:
+            raise HTTPException(400, str(e.args[0]) if e.args else str(e))
         return {"ok": True}
 
     @app.post("/api/term/{call}", dependencies=A)

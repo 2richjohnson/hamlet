@@ -194,3 +194,14 @@ def test_lookup_skips_garbled_calls(tmp_path):
     assert lk.get("VC1 DE") is None and lk.get("") is None and not calls
     lk.get("K4ABC")
     assert calls
+
+
+async def test_connect_through_a_digipeater(rig2):
+    h, dw = rig2
+    h.station.guard.inactive["aprs"] = "UV-K6 is on Packet 145.010"
+    dw.sim_nodes["K1AJD-7"] = "K1AJD-7 BPQ node. Cmds: ?"
+    await h.station.term_connect(8, "k1ajd-7", ["kp2l-10"])
+    await until(lambda: "K1AJD-7" in h.station.terms)
+    assert dw.via == ["KP2L-10"] and h.station.terms["K1AJD-7"].port == 8
+    with pytest.raises(ValueError):
+        await h.station.term_connect(8, "K1AJD-7", ["NOT A CALL"])

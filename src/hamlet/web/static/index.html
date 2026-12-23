@@ -519,7 +519,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 <section id="term">
   <div class="row" style="margin-bottom:10px">
     <select id="tport"></select>
-    <input type="text" id="tcall" placeholder="Station / node (e.g. K4NOD-7)" style="max-width:220px;text-transform:uppercase">
+    <input type="text" id="tcall" placeholder="K4NOD-7, or K4NOD-7 VIA K4DIG-1" title="A station or node. To go through a digipeater: CALL VIA DIGI" style="max-width:260px;text-transform:uppercase">
     <button class="btn pri" id="tconn">Connect</button>
     <button class="btn" id="tdisc">Disconnect</button>
   </div>
@@ -1032,9 +1032,11 @@ $("#chattext").onkeydown = e => { if (e.key === "Enter") $("#chatsend").click();
 
 // --- terminal
 function termOut(t) { const s = $("#tscreen"); s.textContent += t.replace(/\r/g, "\n"); s.scrollTop = 1e9; }
-$("#tconn").onclick = async () => {
-  termCall = $("#tcall").value.trim().toUpperCase(); if (!termCall) return;
-  try { await api("/api/term/connect", {json:{port:+$("#tport").value, call:termCall}}); } catch (e) { toast(e.message); }
+$("#tconn").onclick = async () => {  // "K1AJD-7" or "K1AJD-7 VIA KP2L-10" (through a digipeater; "V" works too)
+  const w = $("#tcall").value.trim().toUpperCase().replace(/^C(ONNECT)?\s+/, "").split(/[\s,]+/).filter(Boolean);
+  if (!w.length) return;
+  termCall = w[0]; const via = w.slice(1).filter(x => x !== "VIA" && x !== "V");
+  try { await api("/api/term/connect", {json:{port:+$("#tport").value, call:termCall, via}}); } catch (e) { toast(e.message); }
 };
 $("#tdisc").onclick = () => termCall && api(`/api/term/${termCall}/close`, {method:"POST"});
 let tTimer = null, tStart = 0, tAttempt = 0, tCall = "";

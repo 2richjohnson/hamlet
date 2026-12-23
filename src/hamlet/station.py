@@ -1063,11 +1063,21 @@ class Station:
         self._say(s.port, s.own, call.upper(), f"{self.cfg.call}> {text}" if s.mode != "chat" else text, kind="sysop")
         self.bus.publish("chat", call=call.upper(), text=text, dir="out")
 
-    async def term_connect(self, port: int, call: str) -> None:
+    async def term_connect(self, port: int, call: str, via: list[str] | None = None) -> None:
+        """Connect out from the Terminal; via = digipeaters to go through (e.g. ["KP2L-10"]), at most 7."""
         ch = self.cfg.by_port(port)
         if not ch:
             raise KeyError(f"no channel on port {port}")
         call = call.upper()
+        from .config import _CALL
+        via = [v.strip().upper() for v in (via or []) if v.strip()]
+        for c in [call, *via]:
+            if not _CALL.match(c):
+                raise ValueError(f"{c} isn't a callsign (e.g. K1AJD-7)")
+        if len(via) > 7:
+            raise ValueError("at most 7 digipeaters (1 or 2 is usual)")
+        if via and ch.kind == "vara":
+            raise ValueError("VARA connects direct: no digipeaters")
         if not self._allowed(ch, "sysop", call.encode()):
             return
         if ch.kind == "vara":
@@ -1084,8 +1094,13 @@ class Station:
             self.bus.publish("term", call=call, text=f"*** Calling {call} over {ch.name}...", state="connecting")
             return
         self._pending_out.add((port, call))
-        self._agw(AgwFrame("C", port, ch.call, call))
-        self.bus.publish("term", call=call, text=f"*** Connecting to {call} on {ch.name}...", state="connecting")
+        if via:  # AGW 'v': connect through digipeaters; data = count, then 10-byte calls
+            data = bytes([len(via)]) + b"".join(v.encode("ascii")[:9].ljust(10, b"\0") for v in via)
+            self._agw(AgwFrame("v", port, ch.call, call, data))
+        else:
+            self._agw(AgwFrame("C", port, ch.call, call))
+        how = f" via {', '.join(via)}" if via else ""
+        self.bus.publish("term", call=call, text=f"*** Connecting to {call}{how} on {ch.name}...", state="connecting")
 
     async def term_send(self, call: str, text: str) -> None:
         t = self.terms[call.upper()]

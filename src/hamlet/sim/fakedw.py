@@ -31,6 +31,7 @@ class FakeDirewolf:
         self.screens: dict[str, str] = defaultdict(str)
         self.node_heard: dict[str, str] = defaultdict(str)
         self.disconnected: set[tuple[str, str]] = set()
+        self.via: list[str] = []  # digipeaters of the last connect-via ('v')
         self.listeners: list[Callable[[dict], None]] = []
         self._kiss_clients: set[asyncio.StreamWriter] = set()
         self._agw_clients: set[asyncio.StreamWriter] = set()
@@ -155,7 +156,10 @@ class FakeDirewolf:
             self._emit(kind="pkt_disc", port=f.port, src=f.call_from, dst=f.call_to)
             if f.call_to.upper() in self.sim_nodes:
                 self._send(w, AgwFrame("d", f.port, f.call_to, f.call_from, b"*** DISCONNECTED\r"))
-        elif k == "C":  # hamlet connects out
+        elif k in ("C", "v"):  # hamlet connects out (v: through digipeaters)
+            if k == "v" and f.data:
+                n = f.data[0]
+                self.via = [f.data[1 + 10 * i:11 + 10 * i].split(b"\0")[0].decode() for i in range(n)]
             node = f.call_to.upper()
             if node in self.sim_nodes:
                 self._send(w, AgwFrame("C", f.port, node, f.call_from, f"*** CONNECTED To Station {node}\r".encode()))
