@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOCKUP · What to run · W4ERJ · HAMLET</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1f2a36; --paper:#f7f2e8; --card:#fffaf1; --edge:#e2d8c6; --amber:#d9801f; --amber-d:#a95a0c;
+          --muted:#6f6555; --green:#2f7d4f; --coming:#8a7d68; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.55 "IBM Plex Sans", system-ui, sans-serif; }
+  .mock { background:#7a2e0e; color:#fff; font:600 12px "IBM Plex Mono", monospace; letter-spacing:.06em; padding:6px 16px; }
+  header { background:var(--ink); color:#f5efe3; padding:14px 24px; display:flex; gap:22px; align-items:center; flex-wrap:wrap; }
+  header b { font-size:18px; } header nav a { color:#d6dde5; text-decoration:none; margin-right:16px; font-size:14px; }
+  header nav a.on { color:#f2a93b; }
+  main { max-width:1080px; margin:0 auto; padding:28px 24px 60px; }
+  .eyebrow { font:600 12px "IBM Plex Mono", monospace; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); }
+  h1 { font-size:34px; line-height:1.15; margin:.2em 0 .3em; }
+  h2 { font-size:24px; margin:2.2em 0 .4em; } h3 { font-size:17px; margin:0 0 .3em; }
+  p.lead { font-size:18px; max-width:46em; margin:0 0 1em; }
+  .note { font-size:13px; color:var(--muted); }
+  .draft { background:#fdf0d8; border:1px dashed var(--amber); border-radius:8px; padding:8px 12px; font-size:13.5px; margin:14px 0; }
+  a { color:var(--amber-d); }
+  code, .mono { font-family:"IBM Plex Mono", monospace; font-size:.9em; }
+
+  /* recipes: compare surface — aligned rows, one per station */
+  .recipes { display:grid; gap:14px; margin-top:10px; }
+  .recipe { display:grid; grid-template-columns: 210px 1fr 170px; gap:18px; background:var(--card); border:1px solid var(--edge);
+            border-radius:12px; padding:16px 18px; align-items:start; }
+  .recipe .name h3 { font-size:19px; }
+  .recipe .cost { font:600 15px "IBM Plex Mono", monospace; }
+  .recipe ul { margin:0; padding-left:18px; } .recipe li { margin:2px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .chip { font:600 11.5px "IBM Plex Mono", monospace; border:1px solid var(--edge); background:#fff; border-radius:999px; padding:1px 9px; }
+  .chip.u { border-color:#9cc8ad; background:#eef7f1; color:var(--green); }
+  .chip.a { border-color:#e6c48f; background:#fdf3e2; color:var(--amber-d); }
+  .recipe.pick { border:2px solid var(--amber); }
+  .tag { display:inline-block; font:600 11px "IBM Plex Mono", monospace; background:var(--amber); color:#fff; border-radius:4px; padding:0 6px; margin-left:6px; vertical-align:2px; }
+  @media (max-width: 820px) { .recipe { grid-template-columns:1fr; gap:8px; } }
+
+  /* per-role tables */
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 0; }
+  .tabs button { font:600 14px "IBM Plex Sans"; border:1px solid var(--edge); background:var(--card); color:var(--ink);
+                 border-radius:8px; padding:9px 14px; min-height:44px; cursor:pointer; }
+  .tabs button[aria-selected="true"] { background:var(--ink); color:#f5efe3; border-color:var(--ink); }
+  .tabs button:focus-visible { outline:3px solid var(--amber); outline-offset:2px; }
+  .panel { display:none; margin-top:12px; } .panel.on { display:block; }
+  .panel > p { max-width:50em; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--edge); border-radius:12px; overflow:hidden; font-size:14.5px; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--edge); vertical-align:top; }
+  th { font:600 12px "IBM Plex Mono", monospace; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); background:#f3ebdc; }
+  tr:last-child td { border-bottom:0; }
+  td.r { font-family:"IBM Plex Mono", monospace; white-space:nowrap; }
+  .best td:first-child::after { content:"good pick"; font:600 10.5px "IBM Plex Mono"; color:#fff; background:var(--green); border-radius:4px; padding:0 5px; margin-left:6px; vertical-align:1px; }
+  .wrap { overflow-x:auto; }
+
+  /* property layouts: three schematic options side by side */
+  .sites { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; margin-top:10px; }
+  @media (max-width: 900px) { .sites { grid-template-columns:1fr; } }
+  .site { background:var(--card); border:1px solid var(--edge); border-radius:12px; padding:14px 16px 16px; }
+  .site svg { width:100%; height:auto; display:block; margin:6px 0 10px; background:#fff; border:1px solid var(--edge); border-radius:8px; }
+  .status { font:600 12px "IBM Plex Mono", monospace; padding:1px 8px; border-radius:4px; }
+  .status.ok { background:#eef7f1; color:var(--green); border:1px solid #9cc8ad; }
+  .status.soon { background:#f3efe7; color:var(--coming); border:1px dashed var(--coming); }
+  .status.no { background:#fbeaea; color:#9b2c2c; border:1px solid #e2b2b2; }
+  .site ul { padding-left:18px; margin:.4em 0 0; font-size:14.5px; }
+  footer { margin-top:40px; font-size:13px; color:var(--muted); border-top:1px solid var(--edge); padding-top:14px; }
+</style>
+</head>
+<body>
+<div class="mock">MOCKUP · draft page for w4erj.com · prices are placeholders for Rich to check</div>
+<header><b>W4ERJ · HAMLET</b><nav><a href="#">Home</a><a href="#">HAMLET</a><a class="on" href="#">What to run</a><a href="#">Map</a><a href="#">Download</a><a href="#">News</a></nav></header>
+
+<main>
+  <div class="eyebrow">HAMLET · Station guide</div>
+  <h1>What to run: radios and combinations</h1>
+  <p class="lead">HAMLET works with the radios you already have. If you're starting out or adding a mode, here are
+    combinations that work, from a $30 handheld to a full station, and the cheap options for each job.</p>
+  <div class="draft">Draft: prices are rough used or new street prices and need checking before this goes live.
+    HAMLET doesn't sell or endorse anything; these are radios hams commonly use for each job.</div>
+
+  <h2>Pick a starting point</h2>
+  <p class="note">Each row is one station. <span class="chip u">answers on its own</span> = HAMLET may reply unattended
+    on that mode; <span class="chip a">when you're at the keyboard</span> = HF modes outside the automatic-control segments.</p>
+  <div class="recipes">
+    <div class="recipe">
+      <div class="name"><h3>Starter: one handheld</h3><div class="cost">≈ $70–100</div></div>
+      <div><ul>
+        <li>A cheap 2 m handheld (Quansheng UV-K5/K6, TidRadio) + an <b>AIOC</b> cable + a Raspberry Pi</li>
+        <li>Your hamlet on APRS and local 2 m packet</li></ul>
+        <div class="chips"><span class="chip u">APRS</span><span class="chip u">2 m packet</span></div></div>
+      <div class="note">Fine to try HAMLET. Cheap HTs get hot on long transmissions, and an AIOC can drop off USB when HF RF gets into it.</div>
+    </div>
+    <div class="recipe pick">
+      <div class="name"><h3>Solid 2 m node <span class="tag">recommended</span></h3><div class="cost">≈ $150–300</div></div>
+      <div><ul>
+        <li>A mobile rig with a data port (used Kenwood TM-V71A, Alinco DR-135, or a programmed Kenwood TK-7180)</li>
+        <li><b>Digirig</b> + data cable, a 13.8 V supply, ferrites on the USB lead</li></ul>
+        <div class="chips"><span class="chip u">APRS</span><span class="chip u">2 m packet</span><span class="chip u">VARA FM</span></div></div>
+      <div class="note">Built for long transmissions. The radio to leave running all day.</div>
+    </div>
+    <div class="recipe">
+      <div class="name"><h3>HF digital on a budget</h3><div class="cost">≈ $100–200</div></div>
+      <div><ul>
+        <li><b>QRP Labs QDX</b> (5 W, 80/40/30/20 m): one USB cable for audio and radio control</li>
+        <li>A wire antenna for 40/20 m</li></ul>
+        <div class="chips"><span class="chip a">JS8</span><span class="chip a">PSK31 / fldigi</span></div></div>
+      <div class="note">JS8 at 5 W reaches hundreds of miles. Pairs well with a 2 m node.</div>
+    </div>
+    <div class="recipe">
+      <div class="name"><h3>Full station</h3><div class="cost">your shack</div></div>
+      <div><ul>
+        <li>An HF/VHF rig with USB audio + CAT (Yaesu FT-991A, Icom IC-7300) for HF packet, JS8, VARA HF, PSK31</li>
+        <li>Plus a 2 m node for APRS and packet, and a second HF radio as you grow</li></ul>
+        <div class="chips"><span class="chip u">APRS</span><span class="chip u">packet</span><span class="chip u">VARA HF (data segments)</span><span class="chip a">JS8</span><span class="chip a">PSK31</span></div></div>
+      <div class="note">One mode per radio at a time; more radios = more modes at once.</div>
+    </div>
+  </div>
+
+  <h2>Cheap options, by job</h2>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-p="p-vhf">2 m packet / APRS / VARA FM</button>
+    <button role="tab" aria-selected="false" data-p="p-hf">HF JS8 / fldigi</button>
+    <button role="tab" aria-selected="false" data-p="p-big">HF all-round</button>
+    <button role="tab" aria-selected="false" data-p="p-if">Cables and interfaces</button>
+  </div>
+
+  <div class="panel on" id="p-vhf">
+    <p>What matters: a <b>rear data port</b> (not the mic jack), quick switching between receive and transmit, and a rig
+      that's happy transmitting for long stretches. VARA FM's faster mode needs the port's flat 9600 audio.</p>
+    <div class="wrap"><table>
+      <tr><th>Radio</th><th>Why</th><th>Watch out for</th><th>Rough price</th></tr>
+      <tr class="best"><td>Kenwood TM-V71A / TM-D710G</td><td>The classic packet and Winlink node radio. Data port with 1200/9600</td><td>Discontinued in places; buy used</td><td class="r">$200–350 used</td></tr>
+      <tr><td>Alinco DR-135 Mk III</td><td>Simple, rugged 2 m mobile with a rear DB-9 data port</td><td>2 m only</td><td class="r">$100–180 used</td></tr>
+      <tr><td>Kenwood TK-7180 (commercial)</td><td>Made for all-day use; rear accessory connector</td><td>Needs Kenwood's programming software and cable; no front-panel tuning</td><td class="r">$75–150 used</td></tr>
+      <tr><td>Kenwood TH-D75 (handheld)</td><td>Built-in TNC over USB or Bluetooth</td><td>A handheld: fine for APRS, not a VARA FM workhorse</td><td class="r">$600+ new</td></tr>
+      <tr><td>Quansheng UV-K5/K6, TidRadio</td><td>Cheapest way to start, with an AIOC</td><td>Heat on long transmissions; AIOC USB drop-outs near HF</td><td class="r">$30–40</td></tr>
+    </table></div>
+  </div>
+
+  <div class="panel" id="p-hf">
+    <p>Low power is fine for JS8 and PSK31. What matters most is <b>one USB cable</b> carrying both audio and radio
+      control (CAT), so the Pi sees it like any other radio.</p>
+    <div class="wrap"><table>
+      <tr><th>Radio</th><th>Why</th><th>Watch out for</th><th>Rough price</th></tr>
+      <tr class="best"><td>QRP Labs QDX</td><td>Digital-only, 4 bands, USB audio + CAT built in. Made for FT8/JS8</td><td>5 W; kit or assembled</td><td class="r">$100–150</td></tr>
+      <tr><td>QRP Labs QMX</td><td>QDX plus CW and more bands</td><td>A little more money</td><td class="r">$120–200</td></tr>
+      <tr><td>Xiegu G90</td><td>20 W SDR with a built-in tuner</td><td>Needs the DE-19 box or a Digirig for data</td><td class="r">$450–500</td></tr>
+      <tr><td>(tr)uSDX</td><td>Tiny and very cheap</td><td>Audio over USB is fiddly</td><td class="r">$100–150</td></tr>
+    </table></div>
+  </div>
+
+  <div class="panel" id="p-big">
+    <p>A 100 W radio that does everything HAMLET can: HF packet, JS8, VARA HF and fldigi modes.</p>
+    <div class="wrap"><table>
+      <tr><th>Radio</th><th>Why</th><th>Watch out for</th><th>Rough price</th></tr>
+      <tr class="best"><td>Icom IC-7300</td><td>USB audio + CAT in one cable. Often the best value used</td><td>HF + 6 m only</td><td class="r">$700–900 used</td></tr>
+      <tr><td>Yaesu FT-991A</td><td>HF + 2 m/70 cm, USB audio + CAT (W4ERJ's radio)</td><td>Set DT GAIN low (about 5) or ALC runs high</td><td class="r">$900–1,100 used</td></tr>
+      <tr><td>Yaesu FT-857D / FT-897D</td><td>Very common used; data port + CAT</td><td>Add a Digirig and data cable</td><td class="r">$400–550 used</td></tr>
+      <tr><td>Kenwood TS-590</td><td>Built-in USB sound card</td><td></td><td class="r">$600–800 used</td></tr>
+      <tr><td>Yaesu FT-891</td><td>Small 100 W rig, USB CAT</td><td>No built-in sound card: add a Digirig</td><td class="r">$550–650</td></tr>
+    </table></div>
+  </div>
+
+  <div class="panel" id="p-if">
+    <div class="wrap"><table>
+      <tr><th>Interface</th><th>For</th><th>Notes</th><th>Rough price</th></tr>
+      <tr class="best"><td>Digirig</td><td>Any radio with a data port or mic/speaker jacks</td><td>Sound card + CAT/PTT serial in one small box</td><td class="r">$50–70</td></tr>
+      <tr><td>AIOC (All-In-One-Cable)</td><td>Kenwood-style 2-pin handhelds</td><td>Plugs straight in; ferrite the USB lead near HF</td><td class="r">$25–35</td></tr>
+      <tr><td>Mobilinkd TNC4</td><td>Handhelds and mobiles, over Bluetooth</td><td>A hardware TNC; HAMLET support planned (to-do)</td><td class="r">$100–130</td></tr>
+      <tr><td>Masters Communications DRA</td><td>Data-port radios</td><td>Sound-card boards for radios with data ports</td><td class="r">$60–100</td></tr>
+      <tr><td>Built-in USB (IC-7300, FT-991A, QDX)</td><td>Those radios</td><td>Nothing extra to buy</td><td class="r">$0</td></tr>
+    </table></div>
+  </div>
+
+  <h2>Radio somewhere better on the property?</h2>
+  <p class="lead" style="font-size:16px">Antennas like height. Three ways to get a 2 m radio's signal out from a better spot:</p>
+  <div class="sites">
+    <div class="site">
+      <h3>A · Move the antenna</h3>
+      <span class="status ok">works today</span>
+      <svg viewBox="0 0 300 150" role="img" aria-label="Radio and Pi in the house, coax run to a tall antenna">
+        <rect x="18" y="78" width="96" height="56" rx="6" fill="#f7f2e8" stroke="#1f2a36"/>
+        <text x="66" y="96" text-anchor="middle" font-size="11" font-family="IBM Plex Mono">house</text>
+        <rect x="28" y="104" width="34" height="20" rx="3" fill="#1f2a36"/><text x="45" y="118" text-anchor="middle" font-size="9" fill="#f5efe3" font-family="IBM Plex Mono">Pi</text>
+        <rect x="68" y="104" width="38" height="20" rx="3" fill="#d9801f"/><text x="87" y="118" text-anchor="middle" font-size="9" fill="#fff" font-family="IBM Plex Mono">radio</text>
+        <path d="M106 114 C160 114 200 130 246 130" fill="none" stroke="#1f2a36" stroke-width="2.5"/>
+        <text x="132" y="140" font-size="10" fill="#6f6555" font-family="IBM Plex Mono">coax, up to ~150 ft</text>
+        <line x1="250" y1="130" x2="250" y2="24" stroke="#1f2a36" stroke-width="3"/>
+        <path d="M238 30 L250 14 L262 30" fill="none" stroke="#d9801f" stroke-width="3"/>
+      </svg>
+      <ul><li>Radio stays by the Pi; run good coax (e.g. LMR-400) to a high antenna</li>
+        <li>Height usually beats anything else you can buy</li></ul>
+    </div>
+    <div class="site">
+      <h3>B · Radio + small Pi out there</h3>
+      <span class="status soon">coming</span>
+      <svg viewBox="0 0 300 150" role="img" aria-label="House Pi linked over the network to a small Pi and radio at the antenna">
+        <rect x="18" y="78" width="80" height="56" rx="6" fill="#f7f2e8" stroke="#1f2a36"/>
+        <text x="58" y="96" text-anchor="middle" font-size="11" font-family="IBM Plex Mono">house</text>
+        <rect x="30" y="104" width="56" height="20" rx="3" fill="#1f2a36"/><text x="58" y="118" text-anchor="middle" font-size="9" fill="#f5efe3" font-family="IBM Plex Mono">HAMLET</text>
+        <path d="M98 114 L196 114" fill="none" stroke="#8a7d68" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="147" y="104" text-anchor="middle" font-size="10" fill="#6f6555" font-family="IBM Plex Mono">network</text>
+        <text x="147" y="132" text-anchor="middle" font-size="9" fill="#6f6555" font-family="IBM Plex Mono">PoE or Wi-Fi</text>
+        <rect x="196" y="92" width="88" height="44" rx="6" fill="#fff" stroke="#8a7d68" stroke-dasharray="5 4"/>
+        <rect x="204" y="104" width="30" height="20" rx="3" fill="#1f2a36"/><text x="219" y="118" text-anchor="middle" font-size="8" fill="#f5efe3" font-family="IBM Plex Mono">Pi</text>
+        <rect x="240" y="104" width="38" height="20" rx="3" fill="#d9801f"/><text x="259" y="118" text-anchor="middle" font-size="9" fill="#fff" font-family="IBM Plex Mono">radio</text>
+        <line x1="259" y1="92" x2="259" y2="22" stroke="#1f2a36" stroke-width="3"/>
+        <path d="M247 28 L259 12 L271 28" fill="none" stroke="#d9801f" stroke-width="3"/>
+      </svg>
+      <ul><li>A Pi Zero 2 W or Pi 3 runs Direwolf at the radio; your hamlet uses it over the network</li>
+        <li>Short audio cables, no long USB</li>
+        <li>Today this works only if all your packet radios are at that spot; mixing remote and local radios is next on HAMLET's list</li></ul>
+    </div>
+    <div class="site">
+      <h3>C · A digipeater out there</h3>
+      <span class="status ok">works today</span>
+      <svg viewBox="0 0 300 150" role="img" aria-label="House radio reaching a digipeater, which relays to an outside packet node">
+        <rect x="14" y="84" width="76" height="50" rx="6" fill="#f7f2e8" stroke="#1f2a36"/>
+        <text x="52" y="99" text-anchor="middle" font-size="10" font-family="IBM Plex Mono">house</text>
+        <rect x="22" y="106" width="60" height="20" rx="3" fill="#1f2a36"/><text x="52" y="120" text-anchor="middle" font-size="9" fill="#f5efe3" font-family="IBM Plex Mono">HAMLET</text>
+        <rect x="128" y="84" width="64" height="50" rx="6" fill="#fff" stroke="#1f2a36"/>
+        <text x="160" y="104" text-anchor="middle" font-size="9.5" font-family="IBM Plex Mono">digi</text>
+        <text x="160" y="120" text-anchor="middle" font-size="9" fill="#6f6555" font-family="IBM Plex Mono">W4ERJ-1</text>
+        <line x1="160" y1="84" x2="160" y2="30" stroke="#1f2a36" stroke-width="3"/><path d="M150 36 L160 22 L170 36" fill="none" stroke="#d9801f" stroke-width="3"/>
+        <path d="M90 100 Q110 70 140 60" fill="none" stroke="#d9801f" stroke-width="1.8"/>
+        <path d="M180 60 Q220 50 252 64" fill="none" stroke="#d9801f" stroke-width="1.8"/>
+        <rect x="236" y="70" width="58" height="34" rx="6" fill="#f7f2e8" stroke="#1f2a36"/>
+        <text x="265" y="91" text-anchor="middle" font-size="9" font-family="IBM Plex Mono">node</text>
+        <text x="150" y="146" text-anchor="middle" font-size="10" fill="#6f6555" font-family="IBM Plex Mono">C KP2L-10 VIA W4ERJ-1</text>
+      </svg>
+      <ul><li>A Pi + Direwolf, or a radio with a built-in digipeater, on 145.010 relays you both ways, even for connected packet</li>
+        <li>Your house still needs a radio that can reach it, and every frame goes out twice (about half the speed)</li></ul>
+    </div>
+  </div>
+
+  <footer>MOCKUP for review · not linked from the live site · HAMLET only lists radios and interfaces hams commonly use, with
+    rough prices; check current prices yourself.</footer>
+</main>
+<script>
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === b.dataset.p));
+  }));
+</script>
+</body>
+</html>
