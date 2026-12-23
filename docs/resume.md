@@ -5,13 +5,18 @@ Rich stopped for the night (2026-12-23). Older history is in the numbered items 
 
 ## Where we are
 
-**Released:** HAMLET **0.6.2** (2026-12-22) on PyPI and GitHub Releases (`HAMLET-0.6.2-windows-setup.exe`), CI green.
+**Released:** HAMLET **0.6.3** (2026-12-23, `5d308ab`, tag v0.6.3) on PyPI and GitHub Releases
+(`HAMLET-0.6.3-windows-setup.exe`), CI green (tests, release, windows); notes `$TMPDIR/rel063.md`. w4erj.com news post +
+Download/home links updated and deployed. Pi .227 still runs main (same code, reports 0.6.2): `hamlet upgrade` to
+0.6.3 when convenient. Note: w4erj.com sits behind a Cloudflare bot check, so `curl` gets 403 "Just a moment"; check
+the site in a real browser. Map reports go to report.w4erj.com (not challenged; working).
+
+- **0.6.3:** one Direwolf per radio, cable-missing messages, Apply only what changed, VARA any HF spot, median meters.
 
 - **0.6.2:** one Direwolf channel per radio; `direwolf.refresh_conf` at start; 🔊 listen per waterfall.
 - **0.6.1:** `CALL <call>` first version. **0.6.0:** radio first (Dashboard Radio/Mode/Band/Go), network map.
 
-**Unreleased on main (`a751936`, `4b57cb0`, `3ef02fe`; on Pi .219 only). Tests: 408 pass, 1 skipped.**
-Waiting for Rich: **publish as 0.6.3?** (asked, not answered). Contents:
+**In 0.6.3** (`a751936`, `4b57cb0`, `3ef02fe`). Tests: 408 pass, 1 skipped. Contents:
 
 - **One Direwolf process per radio** (item 42 step 2) when HAMLET runs Direwolf and there are 2+ radios:
   `direwolf.conf`/`direwolf.service` (first radio, KISS 8001/AGW 8000), `direwolf-1.conf`/`direwolf-1.service`
@@ -27,6 +32,8 @@ Waiting for Rich: **publish as 0.6.3?** (asked, not answered). Contents:
 - **Waterfall** in MHz with "dial" at the left edge; hover on the dashed lines; map legend wording; Station health
   ignores modes whose radio is on another mode. Also: Terminal connect via digipeaters (`b726ae6`).
 
+**Pi moved to 192.168.1.227 (Wi-Fi, 2026-12-23)**: it went unreachable overnight while HAMLET kept running (beacons
+all night); Wi-Fi power save was on. Rich to turn it off (NetworkManager `wifi.powersave = 2`) and reserve the address.
 **Checked on .219:** with the AIOC missing, only the TidRadio's Direwolf restart-looped; FT-991A's `direwolf-1` stayed
 up (0 restarts). After Rich's reboot (2026-12-23) the AIOC is back: both Direwolfs up, nothing missing, VARA answering
 on 3.596 (§97.221(b) segment). Pre-split Pi backup: `~/hamlet-pi-backup/2026-12-23-pre-split/`.
@@ -53,7 +60,7 @@ notice; Download points at 0.6.2.
 
 ## Next (suggested order)
 
-1. Rich's answers: publish 0.6.3? findability items on the to-do list? BBS/BPQ page draft?
+1. Rich's answers: findability items on the to-do list? BBS/BPQ page draft? (0.6.3 published 2026-12-23.)
 2. **Radios v2 + free band choice** (item 41; mockup `mockup/radios-v2/` waiting for Rich's OK). Also fixes Setup step 2
    saying "the radio isn't on any of these" when VARA is on an unlisted spot like 3.596.
 3. **Transmit audio slider + live meters** (item 46), needs Rich at the radio.
