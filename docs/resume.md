@@ -302,11 +302,17 @@ Download points at 0.6.2. Map spreads hamlets that share a grid square.
     files traffic under the mode the radio is on, via guard.inactive). Found because Direwolf 1.7 has only channels 0-5:
     the TidRadio's Packet mode was written as ADEVICE4/CHANNEL 8, silently ran on APRS, and KP2L-10 (Winlink RMS packet
     node, EM93cn, 145.010) "connected on APRS" and was hung up by the guard. One radio's modes must share a speed for
-    now (clear ConfigError). Pi backup ~/hamlet-pi-backup-20261222-1659. **Step 2 still TO DO: one Direwolf *process*
-    per sound card** Today one Direwolf runs every packet/APRS mode, so when one
-    radio's cable vanishes (the .219 AIOC failed USB enumeration, error -110) Direwolf can't start (297 restarts) and the
-    FT-991A's HF packet goes down too. Separate instances (own KISS/AGW ports) so one cable can't take the other radio off.
-43. **TO DO: say what's really wrong on the radio card** (Rich, 2026-12-22). Instead of "Direwolf not connected": "TidRadio:
+    now (clear ConfigError). Pi backup ~/hamlet-pi-backup-20261222-1659. **Step 2 BUILT (2026-12-23, `a751936`, on
+    .219): one Direwolf *process* per radio** when HAMLET runs Direwolf and there are 2+ radios (`Config.dw_instances`:
+    `direwolf.conf`/`direwolf.service` for the first, `direwolf-1.conf`/`direwolf-1.service` on KISS/AGW +10 for the
+    next; the radio is channel 0 on its own Direwolf; HAMLET's channel numbers unchanged, translated at the wire).
+    An upgraded station splits by itself at start (`refresh_direwolf`). Hand-run Direwolf and one-radio stations
+    (Greg's) unchanged. Checked on .219 with the AIOC missing: TidRadio's Direwolf restart-loops alone, FT-991A's
+    `direwolf-1` up (0 restarts). Pre-split backup ~/hamlet-pi-backup/2026-12-23-pre-split.
+43. **BUILT (2026-12-23): say what's really wrong on the radio card** (Rich, 2026-12-22). Setup step 1 and Station
+    health now say "UV-K6: the computer can't see its cable · sound card AllInOneCable and PTT port … missing. Replug;
+    if it doesn't come back, reboot" (`hostos.missing_hardware`, status `missing`/`dw_down`). Still to do: the
+    "stuck transmitting" hint. Original note: Instead of "Direwolf not connected": "TidRadio:
     the Pi can't see its cable (All-In-One-Cable)" when the configured sound card / serial port is missing; also hint
     "radio may be stuck transmitting" when receive audio flatlines or the cable resets right after a transmission.
 44. **REVIEW LATER: forwarding between modes** (Rich, 2026-12-22: "save all this for a later review and deep dive").
@@ -326,7 +332,11 @@ Download points at 0.6.2. Map spreads hamlets that share a grid square.
     power / SWR while Tune runs (attended), "ALC moving: lower the audio" hint, optional Auto step-down; saved in
     hamlet.toml and re-applied at start; per-mode offset later. **With it:** rig.py meters show the typical reading of a
     transmission, not the max (key-up spikes gave "SWR 5.0", "ALC 1.0").
-47. **TO DO (small fixes found 2026-12-22):**
+47. **Mostly BUILT 2026-12-23 (`a751936`): Apply restarts and judges only the programs whose files changed, and a
+    rollback is shown loudly with the form reset to what's in effect; XARA listens on any HF spot once VARA is the
+    radio's mode; waterfall in MHz with "dial" at the left edge and hover text on the dashed lines; map legend; SWR/ALC
+    after a transmission = median with peaks kept (`rig.tx_summary`). Left: free band choice (41), the .220 upgrade
+    click. Original list (small fixes found 2026-12-22):**
     - Apply should only verify the programs it changed (a VARA change was rolled back because Direwolf couldn't start
       for an unrelated missing cable), and a rollback must show next to the form (it looked saved). (Part of 43.)
     - XARA listening is turned off when the dial isn't on a listed frequency: with free band choice (41) any band-plan

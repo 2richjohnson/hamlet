@@ -1563,9 +1563,10 @@ function wfStrip() {
   const unread = (S.messages || []).filter(m => !m.read && (m.to_call || "").split("-")[0] === me);
   const att = ss.control === "attended", probs = [];
   dwTrouble().forEach(t => probs.push((ss.missing || {})[t.keys[0]] ? t.radio + " cable" : "Direwolf (" + t.radio + ")"));
-  if ((S.channels || []).some(c => c.kind === "js8") && !ss.js8) probs.push("JS8");
-  Object.values(ss.keyboard || {}).forEach(v => { if (!v.up) probs.push("fldigi"); });
-  Object.values(ss.vara || {}).forEach(v => { if (!v.up) probs.push("VARA"); });
+  const offNow = k => !!(ss.off || {})[k];  // a mode whose radio is on another mode isn't a problem
+  if ((S.channels || []).some(c => c.kind === "js8" && !offNow(c.key)) && !ss.js8) probs.push("JS8");
+  Object.entries(ss.keyboard || {}).forEach(([k, v]) => { if (!v.up && !offNow(k)) probs.push("fldigi"); });
+  Object.entries(ss.vara || {}).forEach(([k, v]) => { if (!v.up && !offNow(k)) probs.push("VARA"); });
   if (S.rig && !(RIG && RIG.up)) probs.push("radio control");
   const t = [
     [att ? "good" : "", "Control", att ? "Attended" : "Unattended", att ? "you're at the console: you're the control operator" : "automatic-control rules apply (Part 97)", "attend"],
