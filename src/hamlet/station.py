@@ -95,6 +95,7 @@ class Station:
         self._vara_remote: dict[str, str] = {}
         self._dw_paused: set[tuple[int, str]] = set()  # Direwolf calls unregistered while VARA has the radio
         self._kws: dict[int, asyncio.StreamWriter] = {}  # KISS connection per Direwolf instance
+        self.remote_kiss: dict[str, bool] = {}  # receive-only packet modes on another computer: KISS link up?
         self._aws: dict[int, asyncio.StreamWriter] = {}  # AGW connection per Direwolf instance
         self._tasks: list[asyncio.Task] = []
         self.outbox: dict[str, collections.deque[OutMsg]] = {}
@@ -125,7 +126,11 @@ class Station:
             last = self._last_beacon(ch.key)
             self._next_beacon[ch.key] = max(now + 60, last + every) if last and every else now + 60
         coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop(), self._calls_loop()]
-        if any(c.kind in ("aprs", "packet") for c in self.cfg.channels):
+        for c in self.cfg.channels:  # another computer's Direwolf (SDR monitor): read only
+            if c.kind in ("aprs", "packet") and c.remote:
+                self.remote_kiss[c.key] = False
+                coros.append(self._remote_kiss_loop(c))
+        if any(c.uses_direwolf for c in self.cfg.channels):
             for d in self.cfg.dw_instances():
                 self.dw_up[d.index] = {"kiss": False, "agw": False}
                 coros += [self._kiss_loop(d), self._agw_loop(d)]
@@ -218,7 +223,8 @@ class Station:
                 "terms": list(self.terms), "pages": list(self.pages), "vara": self.vara_state,
                 "keyboard": {k: {"up": l.up, "modem": l.modem, "error": l.error, "tx": l.transmitting}
                              for k, l in self.keyboards.items()},
-                "outbox": sum(len(q) for q in self.outbox.values()), "off": dict(self.guard.inactive)}
+                "outbox": sum(len(q) for q in self.outbox.values()), "off": dict(self.guard.inactive),
+                "remote_kiss": dict(self.remote_kiss)}
 
     # ---------------------------------------------------------------- KISS side
     async def _kiss_loop(self, d) -> None:
@@ -241,6 +247,28 @@ class Station:
                     self.bus.publish("link", link="kiss", up=False, dw=d.index)
                 up["kiss"] = False
                 self._kws.pop(d.index, None)
+            await asyncio.sleep(3)
+
+    async def _remote_kiss_loop(self, ch: Channel) -> None:
+        """A packet mode whose Direwolf runs on another computer: read its KISS port, never write to it."""
+        while True:
+            w = None
+            try:
+                r, w = await asyncio.wait_for(asyncio.open_connection(ch.host, ch.api_port or 8001), 10)
+                self.remote_kiss[ch.key] = True
+                self.bus.publish("link", link="kiss", up=True, channel=ch.key)
+                dec = KissDecoder()
+                while data := await r.read(4096):
+                    for _port, payload in dec.feed(data):
+                        self._on_kiss(ch.port, payload)
+            except (OSError, asyncio.TimeoutError):
+                pass
+            finally:
+                if self.remote_kiss.get(ch.key):
+                    self.bus.publish("link", link="kiss", up=False, channel=ch.key)
+                self.remote_kiss[ch.key] = False
+                if w is not None:
+                    w.close()
             await asyncio.sleep(3)
 
     def _allowed(self, ch: Channel, kind: str, payload: bytes) -> bool:
@@ -306,6 +334,8 @@ class Station:
                 self.bus.publish("heard", call=f.src, channel=ch.key)
             except Exception as e:  # never let a weird frame stop the station
                 self.bus.publish("error", text=f"heard map: {e!r} on frame from {f.src}")
+        if ch.receive_only or ch.remote:  # listening only: shown and mapped, never answered
+            return
         if ch.kind == "packet" and f.is_ui and (f.dst == "HAMLET" or base_call(f.dst) == base_call(ch.call)):
             if self._maybe_hello(ch, f.src, _txt(f.info)):
                 return

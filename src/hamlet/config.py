@@ -59,12 +59,15 @@ class Channel:
     preset: str = ""  # keyboard: which mode (psk31, olivia-8-250, rtty45...: hamlet.keyboard.MODES)
     carrier: int = 1500  # keyboard: audio offset (Hz) the mode sits at above the dial
     monitor: str = ""  # waterfall/🔊 audio from another computer: "tcp://host:port/name" (SDR monitor Pi)
+    force_remote: bool = False  # remote = true: treat as another computer's even at a local address (SSH tunnel, tests)
 
     @property
     def remote(self) -> bool:
         """Its program runs on another computer (e.g. an SDR monitor Pi): HAMLET only talks to it over the network,
         never starts it, writes its settings, or counts it as one of this station's radios."""
         from urllib.parse import urlparse
+        if self.force_remote:
+            return True
         h = (urlparse(self.url).hostname if self.url else self.host) or ""
         return h.lower() not in ("", "127.0.0.1", "localhost", "::1")
 
@@ -91,7 +94,8 @@ class Channel:
 
     @property
     def uses_direwolf(self) -> bool:
-        return self.kind in DIREWOLF_KINDS
+        """Runs in this station's own Direwolf (a remote packet mode's Direwolf is on its own computer)."""
+        return self.kind in DIREWOLF_KINDS and not self.remote
 
     @property
     def band(self) -> str:
@@ -278,7 +282,7 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      driver=c.get("driver", "js8call"), url=c.get("url", ""),
                      receive_only=bool(c.get("receive_only", False)), bw=int(c.get("bw", 2300)),
                      preset=str(c.get("preset", "")).lower(), carrier=int(c.get("carrier", 1500)),
-                     monitor=str(c.get("monitor", "")))
+                     monitor=str(c.get("monitor", "")), force_remote=bool(c.get("remote", False)))
         if ch.kind == "vara":
             if "driver" not in c:
                 ch.driver = "xara"

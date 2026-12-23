@@ -16,7 +16,7 @@ from scipy.signal import firwin, lfilter
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--center", type=float, required=True, help="SDR centre frequency, Hz (keep it out of every passband)")
-ap.add_argument("--rx", action="append", required=True, help="name=dial_Hz@subdevice")
+ap.add_argument("--rx", action="append", required=True, help="name=dial_Hz@subdevice[:lsb]")
 ap.add_argument("--rate", type=float, default=192000)
 ap.add_argument("--lna", default="4", help="RSP1A RF gain select 0-9")
 ap.add_argument("--gain", default="agc", help="'agc' or IF gain reduction dB (20-59)")
@@ -93,8 +93,11 @@ class Rx:
     def __init__(self, spec):
         name, rest = spec.split("=")
         dial, sub = rest.split("@")
+        sub, _, side = sub.partition(":")
         self.name, self.dial, self.sub = name, float(dial), int(sub)
-        self.w = -2 * np.pi * (self.dial + 1600 - a.center) / FS   # radians/sample to bring dial+1.6k to 0 Hz
+        self.lsb = side.lower() == "lsb"   # LSB: audio = dial - RF (HF packet's Net 105 is 14.105 LSB)
+        self.sgn = -1 if self.lsb else 1
+        self.w = -2 * np.pi * (self.dial + self.sgn * 1600 - a.center) / FS  # dial +-1.6 kHz -> 0 Hz
         self.ph = 0.0
         self.buf = np.zeros(0, np.complex64)
         self.zi = np.zeros(len(h_ssb) - 1, np.complex128)
@@ -102,9 +105,10 @@ class Rx:
         self.agc, self.pk = 0.05, 0.0
         self.p = subprocess.Popen(["aplay", "-q", "-D", f"hw:Loopback,0,{self.sub}", "-r", "48000", "-f", "S16_LE",
                                    "-c", "2", "-t", "raw"], stdin=subprocess.PIPE)
-        if abs(self.dial + 1600 - a.center) > FS / 2 - 8000:
+        if abs(self.dial + self.sgn * 1600 - a.center) > FS / 2 - 8000:
             sys.exit(f"{name}: {self.dial/1e6:.4f} MHz is outside the SDR span around {a.center/1e6:.4f}")
-        if self.dial - 2000 < a.center < self.dial + 3500:
+        lo, hi = (self.dial - 3500, self.dial + 2000) if self.lsb else (self.dial - 2000, self.dial + 3500)
+        if lo < a.center < hi:
             sys.exit(f"{name}: the SDR centre (DC spike) falls inside this receiver's passband")
 
     def feed(self, x):
@@ -121,7 +125,7 @@ class Rx:
         self.buf = b[len(win) * DEC:]                    # next window starts here
         z, self.zi = lfilter(h_ssb, 1.0, d, zi=self.zi)  # keep dial+50..+3150 Hz
         m = np.arange(len(z))
-        wo = 2 * np.pi * 1600 / AF
+        wo = self.sgn * 2 * np.pi * 1600 / AF  # LSB: back to -1.6 kHz, so the real part is the mirrored audio
         audio = np.real(z * np.exp(1j * (self.ph_out + wo * m)))
         self.ph_out = (self.ph_out + wo * len(z)) % (2 * np.pi)
         self.pk = float(np.percentile(np.abs(audio), 99)) if len(audio) else 0.0

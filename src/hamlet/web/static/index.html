@@ -901,7 +901,7 @@ function renderChans() {
           <button class="btn" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('Announcement queued on ${esc(c.name)}'))">Send now</button></div>
         <div class="small muted" style="margin-top:4px">Sent to @ALLCALL when you press Send now (the JS8 frequencies are outside the automatic-control segments, so announcements need you here). Keep it short: JS8 sends about 1 character a second. Callers send <span class="mono">${esc(c.call)} MENU</span> to get your menu.</div>
       </details>` : ""}
-      ${c.kind !== "js8" && c.kind !== "vara" && c.kind !== "keyboard" ? `<details><summary>Beacon</summary>
+      ${c.kind !== "js8" && c.kind !== "vara" && c.kind !== "keyboard" && !c.receive_only ? `<details><summary>Beacon</summary>
         <textarea id="bt-${c.key}" rows="2" style="margin-top:6px" oninput="bcount('${c.key}', ${c.kind === "aprs" ? 62 : 128})">${esc(btext || "")}</textarea>
         <div class="row small"><span id="bc-${c.key}" class="muted"></span><span class="spacer"></span>
           every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.kind === "aprs" ? c.status_every : c.beacon_every}" style="width:70px"> min (0 = off)</div>
@@ -964,7 +964,7 @@ async function saveBeacon(key) {
 async function markRead(id) { await api("/api/read/"+id, {method:"POST"}); refresh(); }
 function replyTo(call) { $("#mto").value = call; $("#mtext").focus(); }
 function fillPorts() {
-  const pk = S.channels.filter(c => c.kind === "packet" || c.kind === "vara");
+  const pk = S.channels.filter(c => (c.kind === "packet" || c.kind === "vara") && !c.receive_only);  // connect-out needs TX
   for (const sel of ["#tport", "#spport"]) {
     const el = $(sel); if (el.options.length) continue;
     pk.forEach(c => el.add(new Option(`${c.name} (${c.call})`, c.port)));
