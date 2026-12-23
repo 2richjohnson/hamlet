@@ -881,6 +881,7 @@ function renderChans() {
              : ks ? (ks.up ? `<span class="ok">fldigi up</span> · ${esc(ks.modem)}${ks.tx ? " · <b class='warnc'>TX</b>" : ""}`
                        : `<span class="warnc">fldigi not connected</span>${ks.error ? ": " + esc(ks.error) : ""}`)
              : c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
+                                 : c.receive_only ? "receive only (listening)"
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
     const btext = c.kind === "aprs" ? c.status : c.beacon;
     return `<div class="mline ${c.kind}"><div class="mrow"><b>${esc(oaTitle(c))}</b><span class="mono small">${esc(c.call)}${c.path.length ? " <span class='muted'>via " + esc(c.path.join(",")) + "</span>" : ""}</span>
@@ -892,7 +893,7 @@ function renderChans() {
           <button class="btn" onclick="api('/api/vara/${c.key}/id',{method:'POST'}).then(()=>toast('CW ID sent'))">Send CW ID</button></div>
         <div class="small muted" style="margin-top:4px">A VARA CQ carries only your callsign and bandwidth: VarAC users see you calling and anyone who connects gets your menu. A CW ID follows each CQ, and long sessions get one every 9 minutes. Unattended CQs only go out inside the §97.221(b) segments.</div>
       </details>` : ""}
-      ${c.kind === "js8" ? `<details><summary>Announcement</summary>
+      ${c.kind === "js8" && !c.receive_only ? `<details><summary>Announcement</summary>
         <textarea id="bt-${c.key}" rows="2" style="margin-top:6px;text-transform:uppercase" oninput="bcount('${c.key}', 80)">${esc(btext || "")}</textarea>
         <input id="be-${c.key}" type="hidden" value="0">
         <div class="row small"><span id="bc-${c.key}" class="muted"></span></div>

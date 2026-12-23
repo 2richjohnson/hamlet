@@ -72,6 +72,8 @@ def build(cfg: Config, data_dir: str | Path) -> Hamlet:
         from .audio_share import card_of
 
         def on_rig(ch, cfg=cfg) -> bool:  # the rig's channel, or another channel on the same radio (sound card)
+            if getattr(ch, "remote", False):  # its program and radio are on another computer (SDR monitor)
+                return False
             if ch.key == rig.channel or ch.kind in ("js8", "keyboard"):  # JS8/fldigi programs use the station's rig too
                 return True
             try:

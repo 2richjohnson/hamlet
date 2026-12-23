@@ -103,3 +103,11 @@ def test_jf8call_link_goes_to_the_modes_host_not_this_computer(tmp_path):
     assert link.url == "ws://192.168.1.220:2102"
     local = MessageLink(prof, lambda ev: None)
     assert local.url == "ws://127.0.0.1:2102"
+
+
+def test_remote_modes_are_not_on_the_stations_rig(tmp_path):
+    """The rig's frequency says nothing about a remote mode: it must never be judged by (or tune) the FT-991A."""
+    import inspect
+    from hamlet import app
+    src = inspect.getsource(app)
+    assert 'getattr(ch, "remote", False)' in src.split("def on_rig", 1)[1][:400]
