@@ -21,6 +21,8 @@ ap.add_argument("--rate", type=float, default=192000)
 ap.add_argument("--lna", default="4", help="RSP1A RF gain select 0-9")
 ap.add_argument("--gain", default="agc", help="'agc' or IF gain reduction dB (20-59)")
 ap.add_argument("--level", action="store_true", help="print levels to stderr every 10 s")
+ap.add_argument("--tap-port", type=int, default=0, help="serve each receiver's audio (8 kHz S16 mono) on this TCP port:"
+                " a client sends the receiver's name and a newline, then reads raw audio (HAMLET's waterfall and 🔊)")
 a = ap.parse_args()
 
 FS, DEC = a.rate, int(a.rate // 48000)
@@ -28,6 +30,63 @@ assert FS == DEC * 48000, "rate must be a multiple of 48 kHz"
 AF = 48000.0
 h_dec = firwin(31 * DEC, 6000, fs=FS).astype(np.complex64)[::-1].copy()  # anti-alias for /DEC (reversed for dot)
 h_ssb = firwin(255, 1550, fs=AF)                                         # +-1.55 kHz around dial+1.6 kHz
+
+
+class Taps:
+    """Listeners for receiver audio. Each gets its own bounded queue; a slow one loses audio, never stalls the SDR."""
+    def __init__(self):
+        import threading
+        self.lock, self.clients = threading.Lock(), []  # (name, queue)
+
+    def serve(self, port):
+        import queue, socketserver, threading
+        taps = self
+
+        class H(socketserver.BaseRequestHandler):
+            def handle(self):
+                self.request.settimeout(10)
+                name = b""
+                while not name.endswith(b"\n") and len(name) < 64:
+                    c = self.request.recv(1)
+                    if not c:
+                        return
+                    name += c
+                name = name.strip().decode(errors="replace")
+                q = queue.Queue(maxsize=50)
+                with taps.lock:
+                    taps.clients.append((name, q))
+                try:
+                    self.request.settimeout(None)
+                    while True:
+                        self.request.sendall(q.get())
+                except OSError:
+                    pass
+                finally:
+                    with taps.lock:
+                        taps.clients = [x for x in taps.clients if x[1] is not q]
+
+        class S(socketserver.ThreadingTCPServer):
+            allow_reuse_address, daemon_threads = True, True
+
+        srv = S(("0.0.0.0", port), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def wanted(self, name):
+        with self.lock:
+            return any(n == name for n, _ in self.clients)
+
+    def send(self, name, data):
+        import queue
+        with self.lock:
+            qs = [q for n, q in self.clients if n == name]
+        for q in qs:
+            try:
+                q.put_nowait(data)
+            except queue.Full:
+                pass
+
+
+TAPS = Taps()
 
 
 class Rx:
@@ -68,6 +127,10 @@ class Rx:
         self.pk = float(np.percentile(np.abs(audio), 99)) if len(audio) else 0.0
         self.agc = 0.98 * self.agc + 0.02 * max(self.pk, 1e-7)
         pcm = np.clip(audio * (0.25 / self.agc) * 32767, -32767, 32767).astype("<i2")
+        if TAPS.wanted(self.name):  # 48 kHz -> 8 kHz: the audio is already filtered below 3.2 kHz
+            self.tap_phase = getattr(self, "tap_phase", 0)
+            TAPS.send(self.name, pcm[self.tap_phase::6].tobytes())
+            self.tap_phase = (self.tap_phase - len(pcm)) % 6
         try:
             self.p.stdin.write(np.repeat(pcm, 2).tobytes())
         except BrokenPipeError:
@@ -75,6 +138,8 @@ class Rx:
 
 
 rxs = [Rx(s) for s in a.rx]
+if a.tap_port:
+    TAPS.serve(a.tap_port)
 dev = SoapySDR.Device("driver=sdrplay")
 dev.setSampleRate(SOAPY_SDR_RX, 0, FS)
 dev.setBandwidth(SOAPY_SDR_RX, 0, 200e3)

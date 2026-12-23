@@ -48,6 +48,8 @@ def device_for(ch) -> str:
 def monitor_device(cfg: Config, ch) -> str | None:
     """What the waterfall can read from without disturbing Direwolf (None = not shared)."""
     from .hostos import is_alsa_name
+    if getattr(ch, "monitor", ""):  # audio streamed from another computer (SDR monitor)
+        return ch.monitor
     if ch.kind == "js8" or not ch.audio:
         return None
     if not is_alsa_name(ch.audio):  # Windows/macOS device name: read it through PortAudio

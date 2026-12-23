@@ -58,6 +58,7 @@ class Channel:
     bw: int = 2300  # vara: HF bandwidth 500 | 2300 | 2750 (Hz)
     preset: str = ""  # keyboard: which mode (psk31, olivia-8-250, rtty45...: hamlet.keyboard.MODES)
     carrier: int = 1500  # keyboard: audio offset (Hz) the mode sits at above the dial
+    monitor: str = ""  # waterfall/🔊 audio from another computer: "tcp://host:port/name" (SDR monitor Pi)
 
     @property
     def remote(self) -> bool:
@@ -276,7 +277,8 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      host=c.get("host", "127.0.0.1"), api_port=int(c.get("api_port", 0)),
                      driver=c.get("driver", "js8call"), url=c.get("url", ""),
                      receive_only=bool(c.get("receive_only", False)), bw=int(c.get("bw", 2300)),
-                     preset=str(c.get("preset", "")).lower(), carrier=int(c.get("carrier", 1500)))
+                     preset=str(c.get("preset", "")).lower(), carrier=int(c.get("carrier", 1500)),
+                     monitor=str(c.get("monitor", "")))
         if ch.kind == "vara":
             if "driver" not in c:
                 ch.driver = "xara"

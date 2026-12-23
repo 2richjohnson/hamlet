@@ -137,6 +137,44 @@ class PortAudioTap(AudioTap):
         await super().stop()
 
 
+class TcpTap(AudioTap):
+    """Receive audio from another computer: connect to tcp://host:port/name, send the name and a newline, then read
+    8 kHz 16-bit mono (what the SDR monitor's sdrmulti.py --tap-port serves)."""
+
+    def __init__(self, url: str):
+        super().__init__([])
+        from urllib.parse import urlparse
+        u = urlparse(url)
+        self.host, self.port, self.name = u.hostname or "", u.port or 8073, (u.path or "/").strip("/")
+        self.writer = None
+
+    async def _pump(self) -> None:
+        try:
+            r, self.writer = await asyncio.wait_for(asyncio.open_connection(self.host, self.port), 5)
+            self.writer.write(self.name.encode() + b"\n")
+            await self.writer.drain()
+        except (OSError, asyncio.TimeoutError) as e:
+            self.error = f"can't reach the monitor at {self.host}:{self.port} ({e or 'timed out'})"
+            self._send(None)
+            return
+        while True:
+            try:
+                data = await r.read(CHUNK)
+            except OSError as e:
+                data, self.error = b"", f"the monitor at {self.host} dropped the audio ({e})"
+            if not data:
+                self.error = self.error or f"the monitor at {self.host} stopped sending audio"
+                self._send(None)
+                return
+            self._send(data)
+
+    async def stop(self) -> None:
+        w, self.writer = self.writer, None
+        if w is not None:
+            w.close()
+        await super().stop()
+
+
 class AudioTaps:
     def __init__(self, cmd_for=arecord_cmd):
         self.cmd_for = cmd_for
@@ -145,7 +183,8 @@ class AudioTaps:
     def tap(self, key: str, device: str) -> AudioTap:
         t = self.taps.get(key)
         if t is None:
-            t = self.taps[key] = (PortAudioTap(device[3:]) if device.startswith("sd:")
+            t = self.taps[key] = (TcpTap(device) if device.startswith("tcp://")
+                                  else PortAudioTap(device[3:]) if device.startswith("sd:")
                                   else AudioTap(self.cmd_for(device)))
         return t
 
