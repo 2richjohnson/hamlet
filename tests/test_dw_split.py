@@ -110,6 +110,8 @@ async def test_station_talks_to_each_radios_direwolf(tmp_path):
         assert h.station.dw_up[1]["kiss"] and h.station.kiss_up      # the FT-991A's carries on
         st = h.station.status()
         assert st["dw_down"] == ["aprs", "vhf"]
+        h.station.hardware_missing = lambda: {"net105": "sound card CODEC"}  # a cable gone, Direwolf still connected
+        assert h.station.dw_down() == ["aprs", "net105", "vhf"]
         assert await b.connect(0, "K4ABC", "W4ERJ-7")
         await until(lambda: "K4ABC" in h.station.sessions)
         assert h.station.sessions["K4ABC"].channel == "net105"

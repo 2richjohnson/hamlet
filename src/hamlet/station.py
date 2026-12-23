@@ -189,7 +189,12 @@ class Station:
         return bool(self.dw_up.get(self._inst_of(ch)[0], {}).get("kiss"))
 
     def dw_down(self) -> list[str]:
-        return [c.key for c in self.cfg.channels if c.uses_direwolf and not self.dw_ok(c)]
+        """Direwolf modes that are off the air: their Direwolf isn't fully connected (KISS and AGW), or the computer
+        can't see their cable (a Direwolf in a restart loop opens its KISS port for a moment before failing on the
+        missing sound card, so a connection alone doesn't prove it's working)."""
+        miss = self.hardware_missing()
+        return [c.key for c in self.cfg.channels if c.uses_direwolf and (
+            not self.dw_ok(c) or not self.dw_up.get(self._inst_of(c)[0], {}).get("agw") or c.key in miss)]
 
     def hardware_missing(self) -> dict[str, str]:
         """Per radio mode: the part of its cable the computer can't see ("sound card AllInOneCable"), if any."""
@@ -203,8 +208,9 @@ class Station:
         return out
 
     def status(self) -> dict:
+        miss = self.hardware_missing()
         return {"kiss": self.kiss_up, "agw": self.agw_up, "js8": self.js8_up, "dw_down": self.dw_down(),
-                "missing": self.hardware_missing(),
+                "missing": miss,
                 "dw": [{"index": i, **v} for i, v in sorted(self.dw_up.items())],
                 "control": self.guard.state(), "lapse_in": round(self.guard.lapse_in()),
                 "sessions": [{"call": c, "channel": s.channel, "mode": s.mode, "since": s.since}
