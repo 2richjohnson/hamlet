@@ -58,6 +58,35 @@ notice; Download points at 0.6.2.
   network you already have; it doesn't replace it."* Offered: a "How HAMLET fits with BBS/BPQ" page for w4erj.com
   (draft for review, not written). Caution recorded: HAMLET must stay small or it becomes what Rich dislikes in BPQ.
 
+## Discussed 2026-12-23 daytime (paused again)
+
+- **Pi off the network again** (.227, "No route to host", ~midday): same Wi-Fi drop pattern; HAMLET itself kept running
+  overnight. Rich to reboot and set `wifi.powersave = 2` (NetworkManager conf.d), reserve addresses in the AT&T router.
+  He may move it to Ethernet over **powerline adapters**: warned they add HF noise and can drop on HF transmit; test the
+  40 m noise floor with them unplugged/plugged and a JS8 transmission. Ethernet = a new address (reserve both).
+- **Rich ordered an Alinco DR-135** for 2 m packet: rear DB-9 data port (check the version's pinout before a cable),
+  13.8 V supply, no CAT, so a fixed radio with its own Direwolf. Will replace or join the TidRadio.
+- **"What to run" page mockup:** `docs/mockup/radio-guide/` (`6dd06c7`): station recipes, cheap options per job (tabs),
+  radio-elsewhere-on-the-property A/B/C. Waiting for Rich: prices (placeholders), radio list, where it goes on the site.
+- **Remote radio elsewhere on the property:** A) move the antenna (works), B) radio + small Pi over the LAN (item 37,
+  coming; today only if all Direwolf radios are on that host since `[tnc] host` is global), C) single-frequency
+  digipeater on 145.010 (works, halves throughput). **Managing a remote Pi over RF only:** offered (not on the to-do
+  yet): health beacons/APRS telemetry + a few fixed commands over connected packet with clear-text challenge-response
+  auth and automatic undo; no arbitrary config editing over the air.
+- **VARA FM:** HAMLET already runs XARA with `--fm narrow` for a VARA mode on a VHF frequency (never tested on air).
+  NR5P's main may lack x0rro's 0.1.3 FM "reply window" fixes (on branch `upstream-0.1.3-fixes`); check before testing.
+- **Resilience:** what's on GitHub vs only on this host, see "If this host dies" below.
+
+## If this host dies (what's where)
+
+- **On GitHub (safe):** `2richjohnson/hamlet` (code, docs, this page, mockups), `2richjohnson/w4erj.com` (site);
+  releases on PyPI/GitHub.
+- **Only on this host (back up separately):** Hermes itself (memory, skills incl. the ham-radio skill, chat history):
+  `hermes backup -o file.zip`, restore with `hermes import file.zip`; `~/hamlet-pi-backup/` (Pi config snapshots,
+  kept out of git on purpose); `~/.config/w4erj/api-config.php` (map admin token); `~/.ssh/id_ed25519` (Pi) and
+  `~/.ssh/w4erj_bluehost` (site SFTP), or just make new keys and re-authorise them; `~/w4erj-backup/`.
+- **Elsewhere:** the Pi's own state (backed up here), the map database on Bluehost (`api/`), gh CLI login (re-login).
+
 ## Next (suggested order)
 
 1. Rich's answers: findability items on the to-do list? BBS/BPQ page draft? (0.6.3 published 2026-12-23.)
