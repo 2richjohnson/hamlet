@@ -149,6 +149,11 @@ class MessageLink:
         self.p, self.on_event, self.on_state = profile, on_event, on_state
         self.host, self.port = host, port or profile.port
         self.url = url or profile.url
+        if not url and self.url and host not in ("", "127.0.0.1", "localhost", "::1"):
+            # the profile's URL is for a program on this computer: point it at the mode's own host (and port)
+            from urllib.parse import urlparse
+            u = urlparse(self.url)
+            self.url = u._replace(netloc=f"{host}:{port or u.port or profile.port}").geturl()
         self.up = False
         self._send = None
         self._task = None

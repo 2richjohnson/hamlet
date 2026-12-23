@@ -91,3 +91,15 @@ def test_remote_settings_never_written_by_apply(tmp_path, monkeypatch):
     files = Applier(parse_config(text, p), unit_dir=tmp_path / "units")._files(text)
     names = [f.name for f in files] + [f.parent.name for f in files]
     assert not any("psksdr" in n or "js8sdr" in n for n in names), names
+
+
+def test_jf8call_link_goes_to_the_modes_host_not_this_computer(tmp_path):
+    """The JF8Call profile has a built-in ws://127.0.0.1 URL; a mode with its own host must not connect here
+    (it once switched the station's own JF8Call auto-reply off)."""
+    from hamlet.links import MessageLink, load_profile
+    prof = load_profile("jf8call", [])
+    ch = cfg(tmp_path).channel("js8sdr")
+    link = MessageLink(prof, lambda ev: None, host=ch.host, port=ch.api_port, url=ch.url, receive_only=True)
+    assert link.url == "ws://192.168.1.220:2102"
+    local = MessageLink(prof, lambda ev: None)
+    assert local.url == "ws://127.0.0.1:2102"
