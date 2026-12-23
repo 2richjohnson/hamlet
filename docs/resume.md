@@ -106,6 +106,15 @@ Everything on it is **receive only**; linger is on.
   Backup before: `~/hamlet-pi-backup/2026-12-23-pre-sdr-monitor/`.
 - Verified: WWV 10/15 MHz 40-50 dB over noise, freq within 6 Hz; one JS8 decode (WJ7CA, 40 m) on the 20 m vertical;
   sensitivity limited by house RF noise. **To check tomorrow:** overnight/morning decode counts on 20 m JS8 + PSK31.
+- **HF packet (added later 2026-12-23):** receiver `pkt=14105000@2:lsb` (Net 105, 14.105 LSB, 1600/1800) ->
+  `direwolf-pkt` on .220 (receive only: no PTT, `ADEVICE sdr_pkt null`, KISS 8001/AGW 8000, `~/sdrmon/direwolf-pkt.conf`).
+  Main hamlet mode `pktsdr` (host .220, api_port 8001, receive_only, monitor tcp/pkt): read-only KISS reader
+  (`Station._remote_kiss_loop`, `remote_kiss` in status), never answers; `Channel.uses_direwolf` is False for remote
+  modes so the local Direwolf configs don't change (`a5b686a`). Loopback subdevice 2 pinned to S16/48k/2ch in
+  `.asoundrc` (startup race with Direwolf). **Waterfall/🔊:** `monitor = "tcp://host:8073/<rx>"`, served by
+  `sdrmulti.py --tap-port 8073` (`eb59f81`).
+- Rich may move the **long wire** to the SDR (the vertical is intermittent): if it's the FT-991A's antenna, put
+  HAMLET in listen-only first (VARA auto-answer and JF8Call auto-replies would transmit into no antenna).
 - Next: band picker for the monitor (only listening, so any time), VARA monitor on faster hardware, CW decoders
   (ggmorse, CW Skimmer on the Surface; record-and-replay IQ for fair comparison), HF packet once remote Direwolf exists.
 
