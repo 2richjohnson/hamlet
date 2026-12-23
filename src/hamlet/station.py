@@ -599,7 +599,7 @@ class Station:
             else:
                 route = "mail"
         if route == "js8":
-            ch = next((c for c in self.cfg.channels if c.kind == "js8"), None)
+            ch = next((c for c in self.cfg.channels if c.kind == "js8" and not c.receive_only), None)
             if not ch or not self._js8_send(ch, to, text, kind="sysop"):
                 route = "mail"
                 self.store.add_message(self.cfg.call, to, text, "console")

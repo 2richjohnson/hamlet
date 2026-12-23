@@ -60,6 +60,14 @@ class Channel:
     carrier: int = 1500  # keyboard: audio offset (Hz) the mode sits at above the dial
 
     @property
+    def remote(self) -> bool:
+        """Its program runs on another computer (e.g. an SDR monitor Pi): HAMLET only talks to it over the network,
+        never starts it, writes its settings, or counts it as one of this station's radios."""
+        from urllib.parse import urlparse
+        h = (urlparse(self.url).hostname if self.url else self.host) or ""
+        return h.lower() not in ("", "127.0.0.1", "localhost", "::1")
+
+    @property
     def freqs(self) -> list[tuple[float, str]]:
         """Every frequency this channel works on: freq may list several, e.g. "7.105 USB, 14.105 USB".
         Each is (MHz, "USB" | "LSB" | "")."""

@@ -322,7 +322,7 @@ class Applier:
             if unit:
                 files[self.unit_dir / "rigctld.service"] = unit
         if new.system.get("manage") == "systemd-user":
-            for ch in new.channels:
+            for ch in (c for c in new.channels if not c.remote):  # remote modes: nothing to write here
                 if ch.kind == "vara" and ch.driver == "xara":
                     exe = new.programs.get("xara") or "%h/bin/xara"
                     exe = exe.get("path") if isinstance(exe, dict) else exe

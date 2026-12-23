@@ -102,16 +102,17 @@ def programs_for(cfg: Config) -> list[Program]:
             if r.get("options"):
                 cmd += ["-C", str(r["options"])]
             out.append(Program("rigctld", cmd))
-    if any(c.kind == "js8" and c.driver == "jf8call" for c in cfg.channels):
+    local = [c for c in cfg.channels if not c.remote]  # remote modes' programs run on their own computer
+    if any(c.kind == "js8" and c.driver == "jf8call" for c in local):
         exe = path_of("jf8call")
         if exe:
             out.append(Program("jf8call", [exe, "--headless"]))
-    for ch in cfg.channels:
+    for ch in local:
         if ch.kind == "vara" and ch.driver == "xara":
             exe = path_of("xara")
             if exe:
                 out.append(Program(f"xara-{ch.key}", [exe, *xara_args(cfg, ch)]))
-    for ch in cfg.channels:
+    for ch in local:
         if ch.kind == "keyboard" and ch.driver == "fldigi":
             exe = path_of("fldigi")
             if exe:

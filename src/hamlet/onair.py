@@ -39,6 +39,8 @@ def band_of(mhz: float) -> str:
 
 def program_of(ch) -> str | None:
     """The service/supervisor program a channel's mode runs in (None: Direwolf, or a program HAMLET doesn't run)."""
+    if getattr(ch, "remote", False):
+        return None  # runs on another computer
     if ch.kind == "vara" and ch.driver == "xara":
         return f"xara-{ch.key}"
     if ch.kind == "keyboard" and ch.driver == "fldigi":
@@ -107,7 +109,7 @@ def radios(cfg) -> list[Radio]:
     for ch in cfg.channels:
         if ch.audio:
             k = _key_for(ch.audio)
-        elif ch.kind == "js8" and rig_key:
+        elif ch.kind == "js8" and rig_key and not ch.remote:
             k = rig_key
         else:
             k = f"ch_{ch.key}"
