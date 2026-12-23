@@ -62,6 +62,16 @@ Introduces only; doesn't carry the conversation.
     The connect greeting is the smallest and most useful: today someone who connects isn't told about his mail.
 
 2. **Live relay between modes** (a JS8 ham chatting with an APRS ham through the hamlet). Today CALL only introduces.
+   **On the deep-dive agenda** (Rich asked 2026-12-23: "do we have the ability to chat APRS to JS8?"). Points to
+   settle:
+    - **Pace:** JS8 gives one exchange every 15-30 s; APRS is near instant and acks each line. The relay needs a queue
+      per direction and must tell the fast side "sent, waiting for JS8" so it doesn't look dead.
+    - **Size:** APRS lines are 67 characters; a longer JS8 line gets split into numbered parts (1/2, 2/2).
+    - **Part 97:** relaying onto JS8 (HF, outside the §97.221(b) segments) is attended only, so the relay works only
+      while Rich is at the keyboard; unattended, the JS8 side can't send. The APRS side may answer on its own.
+    - **Who starts it:** probably `CALL W4C` first, then on a Y the hamlet offers "CHAT? Y/N" to both and joins them
+      until either sends `/EXIT` (or a quiet timeout).
+    - **Is it worth it:** CALL + messages may cover most real use. Decide after on-air testing of CALL.
 3. **Hamlet-to-hamlet forwarding.** HELLO finds hamlets; a message still stays on the hamlet where it was left.
    See [crossmode](crossmode.md) and [reach](reach.md) for the design so far (pull-style JS8 backbone).
 4. **TTL**: how long a stored message waits, and when the sender is told it wasn't picked up.

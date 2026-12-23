@@ -350,6 +350,8 @@ notice; Download points at 0.6.2.
     the Pi can't see its cable (All-In-One-Cable)" when the configured sound card / serial port is missing; also hint
     "radio may be stuck transmitting" when receive audio flatlines or the cable resets right after a transmission.
 44. **REVIEW LATER: forwarding between modes** (Rich, 2026-12-22: "save all this for a later review and deep dive").
+    Added 2026-12-23: **live APRS ↔ JS8 chat relay** (not built; pace, 67-char split, attended-only JS8, start via
+    CALL, worth it?) in [forwarding](forwarding.md) item 2.
     Notes page `forwarding.md`: what's built (one store; MSG in on 5 modes; R pull on all; push only over APRS; CALL
     introduces) and not (store-and-tell on every mode, connect greeting "1 message for you", live relay, hamlet-to-
     hamlet forwarding, TTL), with open questions.
