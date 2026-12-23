@@ -93,6 +93,16 @@
         <div class="chips"><span class="chip u">APRS</span><span class="chip u">2 m packet</span></div></div>
       <div class="note">Fine to try HAMLET. Cheap HTs get hot on long transmissions, and an AIOC can drop off USB when HF RF gets into it.</div>
     </div>
+    <div class="recipe">
+      <div class="name"><h3>Pocket messaging: phone + radio</h3><div class="cost">≈ $30–130</div></div>
+      <div><ul>
+        <li>Type on the phone, the radio just transmits. No more thumbing messages into the radio's keypad</li>
+        <li><b>Easiest:</b> a handheld with a Bluetooth TNC built in (BTech UV-Pro, Vero VR-N76/N7500, Radioddity GA-5WB) + <b>APRSdroid</b> on Android</li>
+        <li><b>Keep your radio:</b> a <b>Mobilinkd TNC4</b> + the cable for your HT or mobile; works with Android and iPhone apps</li>
+        <li><b>Tinkerers:</b> an AIOC into an Android phone's USB-C as APRSdroid's sound card</li></ul>
+        <div class="chips"><span class="chip">APRS messaging</span><span class="chip">no Pi needed</span></div></div>
+      <div class="note">Plain APRS, so it messages FT1Ds, other APRS stations and any hamlet on 144.390. iPhone support for the built-in-TNC radios varies; check your app first.</div>
+    </div>
     <div class="recipe pick">
       <div class="name"><h3>Solid 2 m node <span class="tag">recommended</span></h3><div class="cost">≈ $150–300</div></div>
       <div><ul>
@@ -136,6 +146,7 @@
       <tr><td>Alinco DR-135 Mk III</td><td>Simple, rugged 2 m mobile with a rear DB-9 data port</td><td>2 m only</td><td class="r">$100–180 used</td></tr>
       <tr><td>Kenwood TK-7180 (commercial)</td><td>Made for all-day use; rear accessory connector</td><td>Needs Kenwood's programming software and cable; no front-panel tuning</td><td class="r">$75–150 used</td></tr>
       <tr><td>Kenwood TH-D75 (handheld)</td><td>Built-in TNC over USB or Bluetooth</td><td>A handheld: fine for APRS, not a VARA FM workhorse</td><td class="r">$600+ new</td></tr>
+      <tr><td>BTech UV-Pro (and Vero VR-N76 / VR-N7500, Radioddity GA-5WB)</td><td>Handheld with a Bluetooth KISS TNC built in: pairs with APRSdroid, no cables</td><td>A handheld: messaging and APRS, not a node. iPhone app support varies</td><td class="r">$60–100</td></tr>
       <tr><td>Quansheng UV-K5/K6, TidRadio</td><td>Cheapest way to start, with an AIOC</td><td>Heat on long transmissions; AIOC USB drop-outs near HF</td><td class="r">$30–40</td></tr>
     </table></div>
   </div>
@@ -169,7 +180,7 @@
       <tr><th>Interface</th><th>For</th><th>Notes</th><th>Rough price</th></tr>
       <tr class="best"><td>Digirig</td><td>Any radio with a data port or mic/speaker jacks</td><td>Sound card + CAT/PTT serial in one small box</td><td class="r">$50–70</td></tr>
       <tr><td>AIOC (All-In-One-Cable)</td><td>Kenwood-style 2-pin handhelds</td><td>Plugs straight in; ferrite the USB lead near HF</td><td class="r">$25–35</td></tr>
-      <tr><td>Mobilinkd TNC4</td><td>Handhelds and mobiles, over Bluetooth</td><td>A hardware TNC; HAMLET support planned (to-do)</td><td class="r">$100–130</td></tr>
+      <tr><td>Mobilinkd TNC4</td><td>Handhelds and mobiles, over Bluetooth</td><td>A hardware TNC: turns any radio into phone messaging (APRSdroid, iPhone apps). HAMLET support planned</td><td class="r">$100–130</td></tr>
       <tr><td>Masters Communications DRA</td><td>Data-port radios</td><td>Sound-card boards for radios with data ports</td><td class="r">$60–100</td></tr>
       <tr><td>Built-in USB (IC-7300, FT-991A, QDX)</td><td>Those radios</td><td>Nothing extra to buy</td><td class="r">$0</td></tr>
     </table></div>
