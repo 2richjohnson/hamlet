@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""One SDR stream -> several USB receivers (receive only), each into its own ALSA loopback subdevice.
+
+    sdrmulti.py --center 14090000 --rx js8=14078000@0 --rx psk=14070000@1 --rx vara=14105000@2
+
+Each --rx is name=dial_Hz@loopback_subdevice. Every receiver is a USB radio with a ~3 kHz filter
+(dial+50 .. dial+3150 Hz), slow AGC, 48 kHz stereo S16 out (the same audio in both channels), played into
+hw:Loopback,0,<sub>; programs read it from hw:Loopback,1,<sub>. Nothing here can transmit.
+"""
+import argparse, signal, subprocess, sys, time
+import numpy as np
+import SoapySDR
+from SoapySDR import SOAPY_SDR_RX, SOAPY_SDR_CF32
+from numpy.lib.stride_tricks import sliding_window_view
+from scipy.signal import firwin, lfilter
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--center", type=float, required=True, help="SDR centre frequency, Hz (keep it out of every passband)")
+ap.add_argument("--rx", action="append", required=True, help="name=dial_Hz@subdevice")
+ap.add_argument("--rate", type=float, default=192000)
+ap.add_argument("--lna", default="4", help="RSP1A RF gain select 0-9")
+ap.add_argument("--gain", default="agc", help="'agc' or IF gain reduction dB (20-59)")
+ap.add_argument("--level", action="store_true", help="print levels to stderr every 10 s")
+a = ap.parse_args()
+
+FS, DEC = a.rate, int(a.rate // 48000)
+assert FS == DEC * 48000, "rate must be a multiple of 48 kHz"
+AF = 48000.0
+h_dec = firwin(31 * DEC, 6000, fs=FS).astype(np.complex64)[::-1].copy()  # anti-alias for /DEC (reversed for dot)
+h_ssb = firwin(255, 1550, fs=AF)                                         # +-1.55 kHz around dial+1.6 kHz
+
+
+class Rx:
+    def __init__(self, spec):
+        name, rest = spec.split("=")
+        dial, sub = rest.split("@")
+        self.name, self.dial, self.sub = name, float(dial), int(sub)
+        self.w = -2 * np.pi * (self.dial + 1600 - a.center) / FS   # radians/sample to bring dial+1.6k to 0 Hz
+        self.ph = 0.0
+        self.buf = np.zeros(0, np.complex64)
+        self.zi = np.zeros(len(h_ssb) - 1, np.complex128)
+        self.ph_out = 0.0
+        self.agc, self.pk = 0.05, 0.0
+        self.p = subprocess.Popen(["aplay", "-q", "-D", f"hw:Loopback,0,{self.sub}", "-r", "48000", "-f", "S16_LE",
+                                   "-c", "2", "-t", "raw"], stdin=subprocess.PIPE)
+        if abs(self.dial + 1600 - a.center) > FS / 2 - 8000:
+            sys.exit(f"{name}: {self.dial/1e6:.4f} MHz is outside the SDR span around {a.center/1e6:.4f}")
+        if self.dial - 2000 < a.center < self.dial + 3500:
+            sys.exit(f"{name}: the SDR centre (DC spike) falls inside this receiver's passband")
+
+    def feed(self, x):
+        n = np.arange(len(x))
+        y = x * np.exp(1j * (self.ph + self.w * n)).astype(np.complex64)
+        self.ph = (self.ph + self.w * len(x)) % (2 * np.pi)
+        b = np.concatenate([self.buf, y])
+        L = len(h_dec)
+        if len(b) < L:
+            self.buf = b
+            return
+        win = sliding_window_view(b, L)[::DEC]          # one window per output sample
+        d = win @ h_dec                                  # decimated to 48 kHz
+        self.buf = b[len(win) * DEC:]                    # next window starts here
+        z, self.zi = lfilter(h_ssb, 1.0, d, zi=self.zi)  # keep dial+50..+3150 Hz
+        m = np.arange(len(z))
+        wo = 2 * np.pi * 1600 / AF
+        audio = np.real(z * np.exp(1j * (self.ph_out + wo * m)))
+        self.ph_out = (self.ph_out + wo * len(z)) % (2 * np.pi)
+        self.pk = float(np.percentile(np.abs(audio), 99)) if len(audio) else 0.0
+        self.agc = 0.98 * self.agc + 0.02 * max(self.pk, 1e-7)
+        pcm = np.clip(audio * (0.25 / self.agc) * 32767, -32767, 32767).astype("<i2")
+        try:
+            self.p.stdin.write(np.repeat(pcm, 2).tobytes())
+        except BrokenPipeError:
+            sys.exit(f"{self.name}: aplay stopped")
+
+
+rxs = [Rx(s) for s in a.rx]
+dev = SoapySDR.Device("driver=sdrplay")
+dev.setSampleRate(SOAPY_SDR_RX, 0, FS)
+dev.setBandwidth(SOAPY_SDR_RX, 0, 200e3)
+dev.setFrequency(SOAPY_SDR_RX, 0, a.center)
+dev.writeSetting("rfgain_sel", a.lna)
+if a.gain == "agc":
+    dev.setGainMode(SOAPY_SDR_RX, 0, True)
+else:
+    dev.setGainMode(SOAPY_SDR_RX, 0, False)
+    dev.setGain(SOAPY_SDR_RX, 0, "IFGR", float(a.gain))
+st = dev.setupStream(SOAPY_SDR_RX, SOAPY_SDR_CF32)
+dev.activateStream(st)
+running = True
+signal.signal(signal.SIGTERM, lambda *_: globals().__setitem__("running", False))
+N = 16384
+buf = np.empty(N, np.complex64)
+last, got, t0 = time.time(), 0, time.time()
+BLOCK = int(FS * 0.085)          # the driver hands over ~640 samples at a time: process ~85 ms at once
+pend, npend = [], 0
+try:
+    while running:
+        r = dev.readStream(st, [buf], N, timeoutUs=1000000)
+        if r.ret <= 0:
+            continue
+        pend.append(buf[: r.ret].copy())
+        npend += r.ret
+        got += r.ret
+        if npend < BLOCK:
+            continue
+        x = np.concatenate(pend)
+        pend, npend = [], 0
+        for rx in rxs:
+            rx.feed(x)
+        if a.level and time.time() - last > 10:
+            last = time.time()
+            print(f"in {got/(last-t0)/1e3:.1f} kS/s  " + "  ".join(f"{r.name} p99 {r.pk:.1e}" for r in rxs),
+                  file=sys.stderr, flush=True)
+finally:
+    dev.deactivateStream(st)
+    dev.closeStream(st)
+    for rx in rxs:
+        rx.p.stdin.close()

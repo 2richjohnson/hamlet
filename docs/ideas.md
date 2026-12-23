@@ -48,3 +48,7 @@ Notes: separate SDR antenna (no sharing), a cheap limiter; Rich runs ~10 W on JS
 decodes while PTT is on (front-end overload). SDR covers only the bands the transceiver isn't on. VARA can't be
 monitored this way (needs a modem per band). Pi 4 too slow for a wide multi-band stream; narrow slices only.
 
+**Update 2026-12-23:** target = monitor listens to the whole digital segment of one band (one SDR stream, a decoder
+per mode: JS8, PSK31, VARA HF monitor via XARA `--monitor`, later HF packet and CW decoders), band picked in the
+console. Built: JS8 + PSK31 on 20 m (see resume "SDR monitor Pi"). VARA monitor too heavy for a Pi 4.
+

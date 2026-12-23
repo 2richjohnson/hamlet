@@ -87,6 +87,28 @@ notice; Download points at 0.6.2.
   `~/.ssh/w4erj_bluehost` (site SFTP), or just make new keys and re-authorise them; `~/w4erj-backup/`.
 - **Elsewhere:** the Pi's own state (backed up here), the map database on Bluehost (`api/`), gh CLI login (re-login).
 
+## SDR monitor Pi (built 2026-12-23 evening)
+
+Rich's second Pi **192.168.1.220** (Pi 4, 8 GB, Pi OS Lite, user rich; was a W3GJR test install: HAMLET and Direwolf
+there are **disabled**, config backed up in `~/hamlet-pi-backup/2026-12-23-pi220/`). RSP1A on a small 20 m vertical.
+Everything on it is **receive only**; linger is on.
+
+- `sdr-multi` (user unit): `~/bin/sdrmulti.py --rate 96000 --center 14090000 --rx js8=14078000@0 --rx psk=14070000@1
+  --rx vara=14105000@2`: one SoapySDR stream -> USB receivers -> `hw:Loopback,0,N`; programs read `sdr_js8` / `sdr_psk`
+  / `sdr_vara` (`~/.asoundrc`, Loopback 1,N). ~35% of one core. SoapySDRPlay3 built into `~/.local` (no sudo), needs
+  `SOAPY_SDR_PLUGIN_PATH=~/.local/lib/SoapySDR/modules0.8`. Logs `~/sdrmon/`.
+- `jf8call` (headless, tx off, auto-reply off, WS on 0.0.0.0:2102), `fldigi-psk` (xvfb, XML-RPC 0.0.0.0:7362,
+  config `~/sdrmon/fldigi-psk/`). `xara-monitor` (`--monitor`) **disabled**: XARA's 2300 Hz passive decoder can't keep
+  up on one Pi 4 core (needs a Pi 5 / faster box).
+- Main hamlet (.228): receive-only modes `js8sdr` (url ws://192.168.1.220:2102) and `psksdr` (host .220, 7362);
+  radios named "SDR · JS8", "SDR · PSK31". Code: `Channel.remote` (`238643f`, `05315c4`, `1a3af34`): remote modes are
+  their own radios, get no local program/unit/settings, aren't judged by the rig; the JS8 link uses the mode's host.
+  Backup before: `~/hamlet-pi-backup/2026-12-23-pre-sdr-monitor/`.
+- Verified: WWV 10/15 MHz 40-50 dB over noise, freq within 6 Hz; one JS8 decode (WJ7CA, 40 m) on the 20 m vertical;
+  sensitivity limited by house RF noise. **To check tomorrow:** overnight/morning decode counts on 20 m JS8 + PSK31.
+- Next: band picker for the monitor (only listening, so any time), VARA monitor on faster hardware, CW decoders
+  (ggmorse, CW Skimmer on the Surface; record-and-replay IQ for fair comparison), HF packet once remote Direwolf exists.
+
 ## Next (suggested order)
 
 1. Rich's answers: findability items on the to-do list? BBS/BPQ page draft? (0.6.3 published 2026-12-23.)
