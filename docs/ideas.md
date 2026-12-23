@@ -33,3 +33,18 @@
 Operate JS8 (or any quiet, esoteric mode) and still reach a friend who only has APRS or packet: the hamlet translates.
 His reply waits at the hamlet and comes back when you ask (`R`). That pull keeps unattended HF operation legal and stays friendly to slow modes.
 A small mode stays fun even when few people run it, because every hamlet is a station that answers and passes the word on to a person.
+
+## SDR wide listening (noodled 2026-12-23)
+
+Listen on several bands with an SDR (receive only, 24/7), transmit on the one radio.
+1. **Step 1:** receive-only JS8 mode on another band, fed by an SDR on a separate machine (Surface Pro i7 to prototype:
+   SDRplay + SDRuno/SDR++ + VB-Cable + one JS8Call per band, API opened to the LAN; HAMLET channel with that `host`,
+   `receive_only = true`). Existing wiring, untested combination. Gives a **missed-calls log**.
+2. **Step 2:** "W1ABC is calling you on 20 m JS8 — switch?" (one click, needs band presets, item 41).
+3. **Step 3:** hourly announcement round across bands, attended only, cancellable countdown per switch.
+4. Later: permanent monitor on a Pi 5 / mini-PC; more bands.
+
+Notes: separate SDR antenna (no sharing), a cheap limiter; Rich runs ~10 W on JS8 so coupling is mW-level. Ignore SDR
+decodes while PTT is on (front-end overload). SDR covers only the bands the transceiver isn't on. VARA can't be
+monitored this way (needs a modem per band). Pi 4 too slow for a wide multi-band stream; narrow slices only.
+
