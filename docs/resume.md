@@ -1,38 +1,72 @@
-# Pick Up Here (2026-12-22 night, after 0.6.2)
+# Pick Up Here (2026-12-23 night, after A+B: one Direwolf per radio)
 
 Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
-Rich paused testing for the night (2026-12-22, ~8 pm EST). Older history is in the numbered items below.
+Rich stopped for the night (2026-12-23). Older history is in the numbered items below.
 
 ## Where we are
 
 **Released:** HAMLET **0.6.2** (2026-12-22) on PyPI and GitHub Releases (`HAMLET-0.6.2-windows-setup.exe`), CI green.
 
-- **0.6.2:** one Direwolf channel per radio (a radio's packet + APRS modes share it; `Config.dw_channels/dw_port/
-  from_dw`, the station translates at the KISS/AGW wire; one radio's modes need one speed for now);
-  `direwolf.refresh_conf` rewrites a HAMLET-made direwolf.conf at start (keeps `.bak`, restarts Direwolf once with
-  `--no-block`, never touches a hand-made one); 🔊 listen per waterfall; no online lookups of garbled calls.
-- **0.6.1:** `CALL <call>` first version (`calls.py`, 12 tests).
-- **0.6.0:** radio first (Dashboard Radio/Mode/Band/Go), network map, comments page.
+- **0.6.2:** one Direwolf channel per radio; `direwolf.refresh_conf` at start; 🔊 listen per waterfall.
+- **0.6.1:** `CALL <call>` first version. **0.6.0:** radio first (Dashboard Radio/Mode/Band/Go), network map.
 
-**Unreleased on main (on Pi .219 only):** Terminal connect through digipeaters (`K1AJD-7 VIA KP2L-10`, AGW `v`,
-`b726ae6`). Tests: **399 pass**, 1 skipped.
+**Unreleased on main (`a751936`, `4b57cb0`, `3ef02fe`; on Pi .219 only). Tests: 408 pass, 1 skipped.**
+Waiting for Rich: **publish as 0.6.3?** (asked, not answered). Contents:
 
-**Website:** w4erj.com is **live** (Zensical, `tools/deploy_live.sh`, never writes into `api/` or `preview/`) with an
-"In development" notice; `/preview/` still deployed by `tools/deploy_preview.sh`. News posts for 0.6.1 and 0.6.2;
-Download points at 0.6.2. Map spreads hamlets that share a grid square.
+- **One Direwolf process per radio** (item 42 step 2) when HAMLET runs Direwolf and there are 2+ radios:
+  `direwolf.conf`/`direwolf.service` (first radio, KISS 8001/AGW 8000), `direwolf-1.conf`/`direwolf-1.service`
+  (next, 8011/8010). Upgraded stations split at start (`refresh_direwolf`); one-radio and hand-run stations unchanged.
+  Windows supervisor runs `direwolf`, `direwolf-1`; also fixed: Apply in supervisor mode used to leave the old Direwolf
+  running.
+- **Apply** restarts and judges only programs whose files changed; a rollback says so in red and reloads the form.
+- **Radio cards say what's wrong:** "UV-K6: the computer can't see its cable · sound card AllInOneCable and PTT port …
+  missing. Replug; if it doesn't come back, reboot" (`hostos.missing_hardware`, status `missing`/`dw_down`; a missing
+  cable counts as down even if its Direwolf briefly opens KISS while restart-looping).
+- **VARA listens on any HF spot once VARA is the radio's mode** (e.g. 3.596); the guard still decides unattended.
+- **Meters:** after a transmission = median SWR/ALC/watts, peaks kept (`rig.tx_summary`): no more "SWR 5.0" spikes.
+- **Waterfall** in MHz with "dial" at the left edge; hover on the dashed lines; map legend wording; Station health
+  ignores modes whose radio is on another mode. Also: Terminal connect via digipeaters (`b726ae6`).
 
-**Notes added today:** `forwarding.md` (built vs not, the JS8 → APRS-via-digi → HF packet use case, `MSG D@B` proposal),
-`mockup/radios-v2/` (tick the modes; waiting for Rich's OK).
+**Checked on .219:** with the AIOC missing, only the TidRadio's Direwolf restart-looped; FT-991A's `direwolf-1` stayed
+up (0 restarts). After Rich's reboot (2026-12-23) the AIOC is back: both Direwolfs up, nothing missing, VARA answering
+on 3.596 (§97.221(b) segment). Pre-split Pi backup: `~/hamlet-pi-backup/2026-12-23-pre-split/`.
 
-## Tonight's test session (2026-12-22): what happened
+**Website:** w4erj.com **live** (`tools/deploy_live.sh`, never writes into `api/` or `preview/`), "In development"
+notice; Download points at 0.6.2.
+
+## Discussed 2026-12-23 (answers only, nothing decided)
+
+- **Being found on VARA:** VARA has no beacon, so callers must already know you're there. Offered (awaiting Rich's OK
+  to put on the to-do list): (1) APRS status/object "HAMLET · VARA 3.596 listening" (fits item 40; also item 4 below),
+  (2) the w4erj.com map showing each hamlet's current mode + frequency ("the HAMLET directory"), (3) a regular
+  schedule. No unattended VARA CQs (Rich's rule; Part 97).
+- **Why BBS/BPQ didn't move to VARA wholesale:** closed and paid, Windows-only, one-to-one (no shared channel/digi);
+  it did win for Winlink HF and long BBS forwarding links. XARA (open) could change that: a HAMLET selling point.
+- **The pitch vs BPQ:** BPQ is network infrastructure for sysops; HAMLET is a station for operators, cross-mode,
+  guarded, browser-set-up, and a friendly front end *to* BPQ nodes (Terminal → KP2L-10, K1AJD-7). BPQ has and HAMLET
+  doesn't: NET/ROM node networking, bulletin flood/BBS forwarding (FBB/B2, NTS), RMS gateway, telnet/AXIP, APRS
+  digi/IGate, hardware TNCs/Pactor/ARDOP, chat network, decades of use. Draft pitch line:
+  *"Packet and BBS software was built for sysops running networks. HAMLET is for the rest of us: your station on
+  APRS, JS8, packet and VARA, set up in a browser, with the Part 97 rules built in. It connects to the BBS and node
+  network you already have; it doesn't replace it."* Offered: a "How HAMLET fits with BBS/BPQ" page for w4erj.com
+  (draft for review, not written). Caution recorded: HAMLET must stay small or it becomes what Rich dislikes in BPQ.
+
+## Next (suggested order)
+
+1. Rich's answers: publish 0.6.3? findability items on the to-do list? BBS/BPQ page draft?
+2. **Radios v2 + free band choice** (item 41; mockup `mockup/radios-v2/` waiting for Rich's OK). Also fixes Setup step 2
+   saying "the radio isn't on any of these" when VARA is on an unlisted spot like 3.596.
+3. **Transmit audio slider + live meters** (item 46), needs Rich at the radio.
+4. On-air checks (below), and Greg's .220 on the new build once released.
+
+## Test session 2026-12-22: what happened
 
 - **Greg's/2nd node .220** (W3GJR, sysop Greg, APRS only, AIOC 713b68ba): upgraded to 0.6.2 by me via
   `/api/update/install` (Rich's own click didn't reach the server: no upgrade-state.json; unclear why). No SSH key on
   .220 (Rich hasn't added `~/.ssh/id_ed25519.pub`).
 - **.219 TidRadio AIOC (serial 7f49404e) dropped off USB twice** (15:39 and 18:31 EST). The Pi 4 USB controller wedges
   (`WARN: invalid context state for evaluate context command`, descriptor read -110/-71); only a **reboot** clears it.
-  The 18:31 drop coincided with VARA 40 m transmissions: suspect HF RF into the AIOC/USB. **Still wedged at pause:**
-  Direwolf is restart-looping, so FT-991A HF packet is down too. Rich to reboot. Ferrites / shorter lead suggested.
+  The 18:31 drop coincided with VARA 40 m transmissions: suspect HF RF into the AIOC/USB. **Cleared by Rich's reboot 2026-12-23.** Ferrites / shorter lead suggested.
 - **KP2L-10** = Winlink RMS packet node, EM93cn, 145.010, digipeats. Rich reached K1AJD before through it.
   **K1AJD-7** = TPRFN hub (LinBPQ BBS + Winlink, Hephzibah GA, ~40 mi): VARA HF scans 80 m 00-10Z (3.586/3.587/3.593/
   3.596), 40/30/20 by day (7.1013/7.1022/7.1032/7.115, 10.147, 14.1065), also 145.010 packet. Hub directory:
@@ -51,7 +85,7 @@ Download points at 0.6.2. Map spreads hamlets that share a grid square.
 - **Pi:** a Pi 4 with 4 GB, running Debian 13. `~/hamlet-venv` runs **0.6.2 + main** (installed from the GitHub zip).
 - **User services**, all active:
     - `rigctld` (4532);
-    - `direwolf` (AGW 8000 / KISS 8001);
+    - `direwolf` (TidRadio: AGW 8000 / KISS 8001) and `direwolf-1` (FT-991A: AGW 8010 / KISS 8011), since 2026-12-23;
     - `jf8call` (WS 2102);
     - `xara-vara` (8300/8301);
     - `fldigi-fldigi` (XML-RPC 7362);
