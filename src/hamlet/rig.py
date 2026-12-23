@@ -8,6 +8,17 @@ from __future__ import annotations
 import asyncio
 import time
 
+def tx_summary(samples: list[tuple[float, float, float]]) -> dict:
+    """One transmission's meters: the typical (median) reading, plus the peaks. A reading taken as the radio keys up or
+    drops back can spike (an "SWR 5.0" or "ALC 1.0" the radio's own meter never shows), so the median is what to judge
+    the transmission by; the peaks are kept for the curious."""
+    import statistics
+    cols = list(zip(*samples)) or [(), (), ()]
+    med = [round(statistics.median(c), 2) if c else 0 for c in cols]
+    return {"ts": time.time(), "watts": med[0], "swr": med[1], "alc": med[2],
+            "swr_peak": max(cols[1], default=0), "alc_peak": max(cols[2], default=0), "samples": len(samples)}
+
+
 PRESETS = [  # (label, Hz, Hamlib mode); DATA modes keep the mic muted and the passband right
     ("Net 105 (20m pkt)", 14_105_000, "PKTLSB"),
     ("Net 40 (40m pkt)", 7_104_000, "PKTLSB"),
@@ -107,10 +118,10 @@ class Rig:
             st["watts"] = await self._level("RFPOWER_METER_WATTS")
             st["swr"] = await self._level("SWR")
             st["alc"] = await self._level("ALC")
-            peak = self.state.get("last_tx", {})
-            st["last_tx"] = {"ts": time.time(), "watts": max(st["watts"] or 0, peak.get("watts", 0) if self.state.get("ptt") else 0),
-                             "swr": max(st["swr"] or 0, peak.get("swr", 0) if self.state.get("ptt") else 0),
-                             "alc": max(st["alc"] or 0, peak.get("alc", 0) if self.state.get("ptt") else 0)}
+            if not self.state.get("ptt") or not hasattr(self, "_tx"):
+                self._tx = []  # a new transmission
+            self._tx.append((st["watts"] or 0, st["swr"] or 0, st["alc"] or 0))
+            st["last_tx"] = tx_summary(self._tx)
         elif "last_tx" in self.state:
             st["last_tx"] = self.state["last_tx"]
         return st

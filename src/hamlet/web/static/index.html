@@ -425,7 +425,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <div class="card" id="mtalkcard" style="margin:10px 0;display:none"><h3 style="margin-top:0">Talking now</h3>
     <div class="tablewrap"><table><thead><tr><th>Between</th><th>Mode</th><th>Overs</th><th>Last</th><th>Last over</th></tr></thead><tbody id="mtalks"></tbody></table></div>
     <div class="small muted" style="margin-top:6px">From what this hamlet decodes: connected packet and VARA sessions, APRS messages, JS8 directed calls, fldigi overs. Moving lines = in progress (last over within 3 min, 5 min on HF, or a session still connected); faded = finished, kept 15 minutes.</div></div>
-  <div class="small muted">Stations with no position on the air are looked up online (HamDB / callook.info, grid-square centre only) when internet is available. Solid line = heard <b>direct</b>. Dashed = heard <b>via</b> a digipeater. Dotted = known only from a node's routing table. Faded = not heard recently. Dashed ring = approximate position (same callsign, other SSID).</div>
+  <div class="small muted">Stations with no position on the air are looked up online (HamDB / callook.info, grid-square centre only) when internet is available. Solid line = heard <b>direct</b>. Dashed = heard <b>via</b> a digipeater. Dotted = known only from a node's routing table. Faded = not heard recently. Dashed ring = approximate position: looked up online (grid-square centre), or borrowed from the same callsign with another SSID.</div>
   <div class="card" style="margin-top:14px"><h3>Heard but not placed</h3>
     <div class="tablewrap"><table><thead><tr><th>Call</th><th>Type</th><th>Mode</th><th>Direct / via</th><th>Last</th><th>Set location</th></tr></thead><tbody id="munplaced"></tbody></table></div></div>
 </section>
@@ -672,7 +672,8 @@ async function refresh() {
   const up = S.update; $("#hupd").style.display = up && up.show ? "inline-block" : "none";
   if (up && up.show) $("#hupd").textContent = `● ${up.latest} available`;
   document.title = S.station.call + " · HAMLET";
-  pill("#pkiss", S.status.kiss); pill("#pagw", S.status.agw); ctlPill(S.status.control, S.status.lapse_in);
+  const dwAll = !(S.status.dw_down || []).length;  // every radio's Direwolf, not just one of them
+  pill("#pkiss", S.status.kiss && dwAll); pill("#pagw", S.status.agw && dwAll); ctlPill(S.status.control, S.status.lapse_in);
   if (S.channels.some(c => c.kind === "js8")) { $("#pjs8").style.display = ""; pill("#pjs8", S.status.js8); }
   if (S.sim_js8) $("#simjs8").style.display = "";
   if (S.sim) { $("#psim").style.display = ""; $("#tsim").style.display = ""; }
@@ -844,6 +845,23 @@ async function annClose() {
     const n = [...new Set([...((S.console && S.console.announce_never) || []), ANN.kind])];
     try { await api("/api/console", {method: "PUT", json: {announce_never: n}}); S.console.announce_never = n; toast("Won't ask again for this mode"); } catch (e) { toast(e.message); }
   }
+}
+// Direwolf trouble, per radio and in plain words: which radio, and what the computer can't see of its cable.
+function dwTrouble() {
+  const ss = S.status || {}, down = ss.dw_down || [], miss = ss.missing || {}, out = [], seen = new Set();
+  (S.channels || []).filter(c => down.includes(c.key)).forEach(c => {
+    const radio = oaTitle(c).split(" · ")[0], gone = miss[c.key];
+    if (seen.has(radio)) return; seen.add(radio);
+    out.push({radio, keys: down.filter(k => { const x = (S.channels || []).find(y => y.key === k); return x && oaTitle(x).split(" · ")[0] === radio; }),
+      title: gone ? `${radio}: the computer can't see its cable` : `${radio}: Direwolf not connected`,
+      why: gone ? `${gone} missing. Replug the cable; if it still doesn't come back, reboot (a USB port that RF has upset only clears on a reboot). Other radios carry on.`
+                : "its packet/APRS are off the air until Direwolf comes back"});
+  });
+  return out;
+}
+function dwState(key) {  // "Direwolf listening" / why not, for one mode
+  const t = dwTrouble().find(x => x.keys.includes(key));
+  return t ? [false, t.title] : [true, "Direwolf listening"];
 }
 function oaTitle(c) {  // "FT-991A · JS8" instead of the channel's name
   const r = OA && OA.radios.find(x => x.modes.some(m => m.channel === c.key));
@@ -1486,7 +1504,7 @@ function wfStep1() {
     it.push([c.receive_only || off ? "m" : tx ? "g" : "a", oaTitle(c), `${c.freq || ""}${snd} · ${c.receive_only ? "receive only" : tx ? "PTT " + ptt : "no PTT: can't transmit"}${off ? " · off now (" + off + ")" : ""}`]);
   });
   const ss = S.status || {}, bad = [], isOff = k => !!(ss.off || {})[k];
-  if (chans.some(c => c.kind === "aprs" || c.kind === "packet") && !(ss.kiss && ss.agw)) bad.push(["r", "Direwolf not connected", "APRS and packet are off the air"]);
+  dwTrouble().forEach(t => bad.push(["r", t.title, t.why]));
   if (chans.some(c => c.kind === "js8" && !isOff(c.key)) && !ss.js8) bad.push(["a", "JS8 program not connected", "JF8Call or JS8Call isn't answering"]);
   Object.entries(ss.keyboard || {}).forEach(([k, v]) => { if (!v.up && !isOff(k)) bad.push(["a", "fldigi not connected", v.error || wfChName(k)]); });
   Object.entries(ss.vara || {}).forEach(([k, v]) => { if (!v.up && !isOff(k)) bad.push(["a", "VARA modem not connected", v.why || wfChName(k)]); });
@@ -1514,7 +1532,7 @@ function wfStep2() {
     if (live.kind === "js8") { up = ss.js8; state = up ? "JS8 listening" : "JS8 program not connected"; }
     else if (live.kind === "vara") { const v = (ss.vara || {})[live.key] || {}; up = v.listening || !!v.remote; state = v.remote ? `connected to ${v.remote}` : v.listening ? "VARA listening for callers" : (v.why || "VARA not listening"); }
     else if (live.kind === "keyboard") { const v = (ss.keyboard || {})[live.key] || {}; up = v.up; state = up ? `fldigi listening · ${v.modem}` : "fldigi not connected"; }
-    else { up = ss.kiss; state = up ? "Direwolf listening" : "Direwolf not connected"; }
+    else { [up, state] = dwState(live.key); }
   }
   const lcd = RIG && RIG.up ? `${(RIG.freq / 1e6).toFixed(3)} ${RIG.mode || ""}` : "radio not answering";
   const helloBtn = live && S.hello && S.hello[live.key] ? `<button class="btn pri" onclick="helloSend('${live.key}')">Send HELLO</button>` : live && live.kind === "vara" ? `<button class="btn pri" onclick="helloVaraCq('${live.key}')">Send VARA CQ</button>` : "";
@@ -1544,7 +1562,7 @@ function wfStrip() {
   const ss = S.status || {}, me = (S.station.call || "").split("-")[0];
   const unread = (S.messages || []).filter(m => !m.read && (m.to_call || "").split("-")[0] === me);
   const att = ss.control === "attended", probs = [];
-  if ((S.channels || []).some(c => c.kind === "aprs" || c.kind === "packet") && !(ss.kiss && ss.agw)) probs.push("Direwolf");
+  dwTrouble().forEach(t => probs.push((ss.missing || {})[t.keys[0]] ? t.radio + " cable" : "Direwolf (" + t.radio + ")"));
   if ((S.channels || []).some(c => c.kind === "js8") && !ss.js8) probs.push("JS8");
   Object.values(ss.keyboard || {}).forEach(v => { if (!v.up) probs.push("fldigi"); });
   Object.values(ss.vara || {}).forEach(v => { if (!v.up) probs.push("VARA"); });
@@ -1946,15 +1964,28 @@ function wfScale() {
   const cv = $("#wfscale"); if (!cv.getContext) return; const ctx = cv.getContext("2d"); if (!ctx) return;
   cv.width = cv.clientWidth || 800; cv.height = 22; ctx.fillStyle = "#0b1520"; ctx.fillRect(0, 0, cv.width, 22);
   ctx.fillStyle = "#8aa0b4"; ctx.font = "11px monospace";
+  // MHz like the radio's display (7.1065), the left edge is the dial; without CAT, audio Hz
+  const here = wfRigHere();
+  if (here) { ctx.fillStyle = "#cfe3f5"; ctx.fillText("dial " + (RIG.freq / 1e6).toFixed(4), 3, 17); ctx.fillStyle = "#8aa0b4"; }
   for (let hz = 0; hz <= WF.maxHz; hz += 500) {
     const x = hz / WF.maxHz * cv.width; ctx.fillRect(x, 0, 1, hz % 1000 ? 4 : 7);
-    if (hz % 1000 === 0 && hz) ctx.fillText(wfRigHere() ? (wfRF(hz) / 1e3).toFixed(1) : hz + "", x + 2, 17);
+    if (hz % 1000 === 0 && hz && x < cv.width - 50) ctx.fillText(here ? (wfRF(hz) / 1e6).toFixed(4) : hz + " Hz", x + 2, 17);
   }
   ctx.fillStyle = "#f2a93b";
   wfTones().forEach(t => { const x = t / WF.maxHz * cv.width; ctx.fillRect(x, 0, 1, 22); });
+  cv.title = here ? `Left edge = the radio's dial, ${(RIG.freq / 1e6).toFixed(4)} MHz ${RIG.mode}. ${/LSB/.test(RIG.mode) ? "LSB: frequency goes down to the right." : "Frequency goes up to the right."}` : "Audio frequency (no radio control)";
   const wrap = $("#wfwrap"); wrap.querySelectorAll(".tone").forEach(e => e.remove());
+  const live = typeof wfLive === "function" ? wfLive() : null, what = wfToneWhat(live);
   wfTones().forEach(t => { const d = document.createElement("div"); d.className = "tone";
-    d.style.cssText = `position:absolute;top:0;bottom:22px;left:${t / WF.maxHz * 100}%;border-left:1px dashed #f2a93b88;pointer-events:none`; wrap.appendChild(d); });
+    d.title = what + ` · ${t} Hz audio` + (here ? ` = ${(wfRF(t) / 1e6).toFixed(4)} MHz` : "");
+    d.style.cssText = `position:absolute;top:0;bottom:22px;left:calc(${t / WF.maxHz * 100}% - 3px);width:6px;border-left:1px dashed #f2a93b88;cursor:help`; wrap.appendChild(d); });
+}
+function wfToneWhat(c) {  // what the dashed lines on a waterfall mean, for the hover text
+  if (!c) return "where the mode's signal sits";
+  if (c.kind === "vara") return `VARA HF ${c.bw || 2300} Hz: edges of the signal (centred on 1500 Hz)`;
+  if (c.kind === "js8") return "JS8: the part of the passband JS8 uses";
+  if (c.kind === "keyboard") return "fldigi: the modem's carrier";
+  return c.modem === 300 ? "HF packet: mark and space tones (1600 / 1800 Hz)" : "packet: mark and space tones";
 }
 $("#wfgo").onclick = () => { if (WF.ws) { wfStop(); mwfStop(); } else { wfStart(); mwfStart(); } };
 function wfZoom(b) { b.closest(".wft").classList.toggle("big"); setTimeout(() => { if (WF.ch) wfScale(); }, 50); }
@@ -2000,8 +2031,9 @@ function mwfHead(k) {
   const f = live.freqs[0];
   el.querySelector(".mwhat").innerHTML = `${esc(live.mode)}${f ? ` · <span class="mono">${(st && st.mhz ? +st.mhz : f.mhz).toFixed(3)} ${esc((st && st.side) || f.side || "FM")}</span>` : ""}`;
   const wrap = el.querySelector(".mwfwrap"); wrap.querySelectorAll(".tone").forEach(e => e.remove());
-  mwfTones(live).forEach(t => { const d = document.createElement("div"); d.className = "tone";
-    d.style.cssText = `position:absolute;top:0;bottom:0;left:${t / WF.maxHz * 100}%;border-left:1px dashed #f2a93b88;pointer-events:none`; wrap.appendChild(d); });
+  const c = (S.channels || []).find(x => x.key === live.channel), what = wfToneWhat(c);
+  mwfTones(live).forEach(t => { const d = document.createElement("div"); d.className = "tone"; d.title = `${what} · ${t} Hz audio`;
+    d.style.cssText = `position:absolute;top:0;bottom:0;left:calc(${t / WF.maxHz * 100}% - 3px);width:6px;border-left:1px dashed #f2a93b88;cursor:help`; wrap.appendChild(d); });
 }
 function mwfStart() {
   Object.entries(MWF).forEach(([k, m]) => {
@@ -2596,11 +2628,17 @@ $("#radreload").onclick = () => { RAD = null; loadRadios(); toast("Reloaded from
 // station callsign typed -> refresh the suggested SSIDs in the add form
 document.addEventListener("change", e => { if (e.target && e.target.id === "st-call" && RAD) { const k = $("#ad-kind"); if (k) k.onchange(); } });
 $("#radapply").onclick = async () => {
-  if (!confirm("Apply radio settings? Direwolf restarts (a few seconds off the air), then HAMLET restarts.")) return;
-  $("#radapply").disabled = true; $("#radmsg").innerHTML = `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text)">⏳ Applying: writing files, restarting Direwolf, checking it comes back…</div>`;
+  if (!confirm("Apply radio settings? Programs whose settings changed restart (a few seconds off the air), then HAMLET restarts.")) return;
+  $("#radapply").disabled = true; $("#radmsg").innerHTML = `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text)">⏳ Applying: writing files, restarting what changed, checking it comes back…</div>`;
   try {
     const r = await api("/api/radios/apply", {json: radCollect()});
-    $("#radmsg").innerHTML = `<div class="alert" style="${r.ok ? "background:#0f2a1a;border-color:var(--green);color:var(--text)" : ""}">${r.ok ? "✅" : "⛔"} ${esc(r.message)}</div>`;
+    if (r.rolled_back) {  // say so loudly and show what's really in effect: the edited form must not look saved
+      await loadRadios();
+      $("#radmsg").innerHTML = `<div class="alert"><b>⛔ Not applied: your changes were rolled back.</b> ${esc(r.message)}<br>The form now shows the settings in effect. Fix the problem (often a radio's USB sound card missing: check the Radios list), then make the change again.</div>`;
+      toast("⛔ Radio settings rolled back");
+    } else
+      $("#radmsg").innerHTML = `<div class="alert" style="${r.ok ? "background:#0f2a1a;border-color:var(--green);color:var(--text)" : ""}">${r.ok ? "✅" : "⛔"} ${esc(r.message)}</div>`;
+    $("#radmsg").scrollIntoView({block: "nearest"});
     if (r.ok && r.restart_self) setTimeout(() => location.reload(), 9000);
   } catch (e) { $("#radmsg").innerHTML = `<div class="alert">⛔ ${esc(e.message)}</div>`; }
   $("#radapply").disabled = false;

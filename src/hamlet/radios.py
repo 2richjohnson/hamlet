@@ -14,7 +14,7 @@ from pathlib import Path
 from .config import Config, ConfigError, parse_config
 from .config import _CALL
 from .config_edit import append_channel, remove_channel, set_channel_fields, set_table_fields
-from .direwolf import MODEMS, direwolf_conf
+from .direwolf import MODEMS, direwolf_conf, direwolf_confs, instance_units, stale_units
 from .rig import MODES, PRESETS
 
 BAUDS = (4800, 9600, 19200, 38400, 57600, 115200)
@@ -224,7 +224,7 @@ def apply_edit(text: str, edit: dict) -> str:
         for c in new.channels:
             if c.call.split("-")[0] == "N0CALL":
                 raise ConfigError(f"{c.name}: callsign is still {c.call}; use your own (e.g. {new.call}-{c.call.split('-')[1] if '-' in c.call else '10'})")
-    direwolf_conf(new)  # and still make a valid direwolf.conf
+    direwolf_confs(new)  # and still make valid Direwolf configs
     return text
 
 
@@ -311,7 +311,9 @@ class Applier:
         new = parse_config(new_text, self.cfg.path)
         files = {self.cfg.path: new_text}
         if new.system.get("manage") in ("systemd-user", "supervisor") and any(c.uses_direwolf for c in new.channels):
-            files[Path(new.system.get("direwolf_conf", "~/direwolf.conf")).expanduser()] = direwolf_conf(new)
+            files.update(direwolf_confs(new))  # one Direwolf, or one per radio
+            if new.system.get("manage") == "systemd-user":
+                files.update(instance_units(new, self.unit_dir))
             from .audio_share import asound_block, merge_asoundrc, shared
             if shared(new):
                 rc = Path("~/.asoundrc").expanduser()
@@ -385,15 +387,18 @@ class Applier:
                         p.unlink(missing_ok=True)
                     else:
                         p.write_text(t)
-            return {"ok": False, "message": f"{err} Nothing was kept: the previous settings were rolled back."}
+            return {"ok": False, "rolled_back": True, "message": f"{err} Nothing was kept: the previous settings were rolled back."}
         if not any(c.uses_direwolf for c in new_cfg.channels):  # no radios (yet): Direwolf has nothing to run
             await self.sys.run("systemctl", "--user", "stop", "direwolf")
+            for u in stale_units(new_cfg, self.unit_dir):
+                await self.sys.run("systemctl", "--user", "disable", "--now", u)
             return {"ok": True, "changed": True, "restart_self": True,
                     "message": "Saved. No radios yet, so Direwolf stays off. HAMLET is restarting."}
         err = await self._restart(changed)
         if err is None:
+            dw = "Direwolf is back up; " if getattr(self, "dw_restarted", True) else ""
             return {"ok": True, "changed": True, "restart_self": True,
-                    "message": "Applied. Direwolf is back up; HAMLET is restarting to load the new settings."}
+                    "message": f"Applied. {dw}HAMLET is restarting to load the new settings."}
         for p, t in backup.items():  # roll back every file we touched
             if p in changed:
                 if t is None:
@@ -401,7 +406,8 @@ class Applier:
                 else:
                     p.write_text(t)
         await self._restart(changed)
-        return {"ok": False, "message": f"{err} Nothing was kept: the previous settings were rolled back."}
+        return {"ok": False, "rolled_back": True,
+                "message": f"{err} Nothing was kept: the previous settings were rolled back."}
 
     async def _supervised_check(self, new_cfg: Config) -> str | None:
         """Supervisor mode: restart Direwolf under the new config and make sure it comes back."""
@@ -411,14 +417,25 @@ class Applier:
         progs = {p.name: p for p in programs_for(new_cfg)}
         if "direwolf" not in progs:
             return "Direwolf wasn't found (set [programs] direwolf = path to direwolf, or reinstall HAMLET)."
-        self.supervisor.programs["direwolf"] = progs["direwolf"]
-        await self.supervisor.restart("direwolf")
+        insts = new_cfg.dw_instances()
+        for name in [n for n in self.supervisor.programs if re.fullmatch(r"direwolf-\d+", n)]:
+            if name not in progs:  # a radio was removed
+                await self.supervisor.stop(name)
+                self.supervisor.programs.pop(name, None)
+        for d in insts:
+            if d.unit in self.supervisor.programs:
+                await self.supervisor.stop(d.unit)  # stop the old one before swapping in the new command line
+            self.supervisor.programs[d.unit] = progs[d.unit]
+            await self.supervisor.restart(d.unit)
         await asyncio.sleep(self.settle_s)
-        if not self.supervisor.running("direwolf") or not await self.sys.port_open(new_cfg.kiss_port):
-            log = self.supervisor.programs["direwolf"].log
-            hint = " ".join(ln for ln in log[-30:] if re.search(r"(?i)error|could not|fail|invalid", ln))[:300]
-            return f"Direwolf didn't come back up{': ' + hint if hint else ''}."
-        return None
+        bad = []
+        for d in insts:
+            if not self.supervisor.running(d.unit) or not await self.sys.port_open(d.kiss_port):
+                log = self.supervisor.programs[d.unit].log
+                hint = " ".join(ln for ln in log[-30:] if re.search(r"(?i)error|could not|fail|invalid", ln))[:300]
+                who = " + ".join(c.name for _, g in d.groups for c in g) if len(insts) > 1 else ""
+                bad.append(f"Direwolf{' for ' + who if who else ''} didn't come back up{': ' + hint if hint else ''}.")
+        return " ".join(bad) or None
 
     async def _restart(self, changed: set[Path]) -> str | None:
         xara = sorted(p.stem for p in changed if p.name.startswith(("xara-", "fldigi-")) and p.suffix == ".service")
@@ -442,15 +459,33 @@ class Applier:
             await self.sys.run("systemctl", "--user", "daemon-reload")
             await self.sys.run("systemctl", "--user", "enable", "rigctld")
             await self.sys.run("systemctl", "--user", "restart", "rigctld")
-        await self.sys.run("systemctl", "--user", "enable", "direwolf")
-        await self.sys.run("systemctl", "--user", "restart", "direwolf")
-        await asyncio.sleep(self.settle_s)
-        rc, out = await self.sys.run("systemctl", "--user", "is-active", "direwolf")
-        if rc != 0 or out != "active" or not await self.sys.port_open(self.cfg.kiss_port):
-            _, log = await self.sys.run("journalctl", "--user", "-u", "direwolf", "-n", "8", "--no-pager", "-o", "cat")
-            hint = " ".join(ln for ln in log.splitlines() if re.search(r"(?i)error|could not|fail", ln))[:300]
-            return f"Direwolf didn't come back up{': ' + hint if hint else ''}."
-        return None
+        new = parse_config(self.cfg.path.read_text(), self.cfg.path) if self.cfg.path else self.cfg
+        gone = [p.stem for p in changed if p.suffix == ".service" and p.stem.startswith("direwolf-") and not p.exists()]
+        for u in [*stale_units(new, self.unit_dir), *gone]:  # a radio was removed (or a rollback undid one): it goes
+            await self.sys.run("systemctl", "--user", "disable", "--now", u)
+        # Restart only the Direwolfs whose own files changed (all of them if the sound-card layout or rigctld did), and
+        # judge only those: e.g. a VARA bandwidth change doesn't touch Direwolf, so a radio whose cable is missing
+        # can't get it rolled back.
+        every = unit_changed or any(p.name == ".asoundrc" for p in changed)
+        todo = [d for d in new.dw_instances()
+                if every or d.conf in changed or (self.unit_dir / f"{d.unit}.service") in changed]
+        self.dw_restarted = bool(todo)
+        if any((self.unit_dir / f"{d.unit}.service") in changed for d in todo):
+            await self.sys.run("systemctl", "--user", "daemon-reload")
+        for d in todo:
+            await self.sys.run("systemctl", "--user", "enable", d.unit)
+            await self.sys.run("systemctl", "--user", "restart", d.unit)
+        if todo:
+            await asyncio.sleep(self.settle_s)
+        bad = []
+        for d in todo:
+            rc, out = await self.sys.run("systemctl", "--user", "is-active", d.unit)
+            if rc != 0 or out != "active" or not await self.sys.port_open(d.kiss_port):
+                _, log = await self.sys.run("journalctl", "--user", "-u", d.unit, "-n", "8", "--no-pager", "-o", "cat")
+                hint = " ".join(ln for ln in log.splitlines() if re.search(r"(?i)error|could not|fail", ln))[:300]
+                who = " + ".join(c.name for _, g in d.groups for c in g) if len(new.dw_instances()) > 1 else ""
+                bad.append(f"Direwolf{' for ' + who if who else ''} didn't come back up{': ' + hint if hint else ''}.")
+        return " ".join(bad) or None
 
 
 _MODELS: list[dict] | None = None

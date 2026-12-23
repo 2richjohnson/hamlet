@@ -206,6 +206,20 @@ async def test_answers_only_with_the_radio_on_its_frequency_and_sideband(st):
     await until(lambda: vara.listening)
 
 
+async def test_listens_on_any_hf_spot_once_vara_is_the_radios_mode(st):
+    h, dw, vara = st
+    await until(lambda: vara.listening)
+    for s in h.station._siblings(h.cfg.channel("vara")):
+        h.station.guard.inactive[s.key] = "the radio is on VARA HF"
+    h.station.guard.actual_mhz = lambda ch: 3.596   # a TPRFN hub's 80 m spot, not in the mode's list
+    h.station.actual_mode = lambda ch: "PKTUSB"
+    await asyncio.sleep(1.5)
+    assert vara.listening, h.station.vara_state["vara"]["why"]
+    h.station.guard.actual_mhz = lambda ch: 145.01
+    await until(lambda: not vara.listening)
+    assert "needs an HF frequency" in h.station.vara_state["vara"]["why"]
+
+
 
 def test_change_a_vara_channel_frequency_and_bandwidth():
     from hamlet.config import parse_config

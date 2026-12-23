@@ -52,20 +52,8 @@ WantedBy=default.target
 
 
 def direwolf_service(direwolf_bin: str, conf: str) -> str:
-    return f"""[Unit]
-Description=Direwolf TNC (HAMLET)
-After=sound.target rigctld.service
-Wants=rigctld.service
-
-[Service]
-ExecStartPre=/bin/mkdir -p %h/direwolf-logs
-ExecStart={direwolf_bin} -t 0 -c {conf} -l %h/direwolf-logs
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=default.target
-"""
+    from .direwolf import unit_text
+    return unit_text(direwolf_bin, conf)
 
 
 def lan_ip() -> str:
@@ -142,7 +130,12 @@ class Setup:
                 asoundrc = Path("~/.asoundrc").expanduser()
                 self._write(asoundrc, merge_asoundrc(asoundrc.read_text() if asoundrc.exists() else "",
                                                      asound_block(cfg)))
-            self._write(Path(conf).expanduser(), direwolf_conf(cfg))
+            from .direwolf import direwolf_confs, instance_units
+            for p, text in direwolf_confs(cfg):  # one, or one per radio
+                self._write(p, text)
+            extra = instance_units(cfg, self.unit_dir) if has_radios else {}
+            for p, text in extra.items():
+                self._write(p, text)
         # 3. services
         self._write(self.unit_dir / "hamlet.service", hamlet_service(self.hamlet_bin, self.data))
         self._write(self.unit_dir / "direwolf.service",
@@ -151,6 +144,8 @@ class Setup:
             self.sys.run("systemctl", "--user", "daemon-reload")
             if has_radios and dw:
                 self.sys.run("systemctl", "--user", "enable", "--now", "direwolf")
+                for p in extra:
+                    self.sys.run("systemctl", "--user", "enable", "--now", p.stem)
             else:
                 self.sys.run("systemctl", "--user", "enable", "direwolf")  # starts with the first radio you add
             self.sys.run("systemctl", "--user", "enable", "--now", "hamlet")

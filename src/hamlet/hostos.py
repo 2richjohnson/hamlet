@@ -91,6 +91,26 @@ def audio_devices() -> list[dict]:
     return portaudio_inputs()
 
 
+def missing_hardware(audio: str, ptt: str = "", cards_file: Path = Path("/proc/asound/cards")) -> str:
+    """What the Pi can't see of a radio's cable, in words ("" if it all looks present, or we can't tell).
+    Linux only: a USB sound card that dropped off the bus (an AIOC after RF got into it) vanishes from
+    /proc/asound/cards, and its serial PTT device from /dev."""
+    from .audio_share import card_of
+    gone = []
+    c = card_of(audio)
+    if c and not c[0].isdigit() and cards_file.exists():
+        try:
+            names = {m[1] for m in re.finditer(r"^\s*\d+ \[(\w+)\s*\]", cards_file.read_text(), re.M)}
+        except OSError:
+            names = None
+        if names is not None and c[0] not in names:
+            gone.append(f"sound card {c[0]}")
+    dev = (ptt or "").split()[0] if (ptt or "").startswith("/dev/") else ""
+    if dev and not Path(dev).exists():
+        gone.append(f"PTT port {Path(dev).name}")
+    return " and ".join(gone)
+
+
 def is_alsa_name(dev: str) -> bool:
     return bool(re.match(r"^(plug)?hw:|^hamlet_|^default$|^plug:", (dev or "").strip()))
 

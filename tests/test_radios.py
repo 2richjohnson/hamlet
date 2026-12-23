@@ -116,7 +116,7 @@ class FakeSys:
 
     async def run(self, *cmd):
         self.cmds.append(" ".join(cmd))
-        if cmd[-2:] == ("is-active", "direwolf"):
+        if cmd[-2] == "is-active" and cmd[-1].startswith("direwolf"):
             return 0 if self.ok else 3, "active" if self.ok else "failed"
         return 0, ""
 
@@ -138,7 +138,7 @@ async def test_apply_writes_everything_restarts_and_verifies(tmp_path):
     res = await ap.apply(e)
     assert res["ok"], res
     assert parse_config(toml.read_text()).channel("net105").name == "HF packet"
-    assert "MYCALL W4ERJ-7" in dw.read_text() and (tmp_path / "units" / "rigctld.service").exists()
+    assert "MYCALL W4ERJ-7" in (tmp_path / "direwolf-1.conf").read_text() and (tmp_path / "units" / "rigctld.service").exists()
     assert any("restart rigctld" in c for c in sysops.cmds) and any("restart direwolf" in c for c in sysops.cmds)
     assert (tmp_path / "hamlet.toml.bak").exists()
 
@@ -277,3 +277,22 @@ def test_refuses_leftover_n0call_radio_once_station_has_a_callsign():
          "add": [{"kind": "aprs", "name": "APRS", "freq": "144.390", "call": "N0CALL-10", "audio": "plughw:1,0"}]}
     with pytest.raises(ConfigError, match="N0CALL-10"):
         apply_edit(STARTER, e)
+
+
+async def test_apply_leaves_direwolf_alone_when_its_settings_didnt_change(tmp_path):
+    """A change Direwolf doesn't care about mustn't restart it, or be rolled back because Direwolf is down (a missing
+    USB sound card on another radio): that silently undid a VARA bandwidth change on air."""
+    dw = tmp_path / "direwolf.conf"
+    toml = tmp_path / "hamlet.toml"
+    toml.write_text(TOML.format(dw=dw.as_posix()))
+    cfg = parse_config(toml.read_text(), toml)
+    ap = Applier(cfg, FakeSys(ok=False), unit_dir=tmp_path / "units", settle_s=0)
+    for p, t in ap._files(toml.read_text()).items():  # everything already in place, as on a running station
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(t)
+    e = edit_of(toml.read_text())
+    e["rig"]["max_watts"] = 35  # HAMLET's own setting: Direwolf's file comes out the same
+    res = await ap.apply(e)
+    sysops = ap.sys
+    assert res["ok"], res
+    assert not any("direwolf" in c for c in sysops.cmds) and "Direwolf" not in res["message"]

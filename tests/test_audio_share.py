@@ -47,8 +47,8 @@ def test_block_and_direwolf_use_shared_devices():
     blk = asound_block(cfg, chans=lambda c: 2 if c == "CODEC" else 1)
     assert 'pcm.hamlet_net105_snoop' in blk and 'slave { pcm "hw:CODEC,0" rate 48000 channels 2' in blk
     assert 'playback.pcm "plug:hamlet_card_CODEC_out"' in blk and 'pcm "hw:AllInOneCable,0"' in blk
-    dw = direwolf_conf(cfg)
-    assert "ADEVICE0 hamlet_aprs" in dw and "ADEVICE1 hamlet_net105" in dw and dw.count("ARATE 48000") == 2
+    dw, dw1 = direwolf_conf(cfg, 0), direwolf_conf(cfg, 1)  # managed, two radios: one Direwolf each
+    assert "ADEVICE0 hamlet_aprs" in dw and "ADEVICE0 hamlet_net105" in dw1 and (dw + dw1).count("ARATE 48000") == 2
     assert monitor_device(cfg, cfg.channel("net105")) == "plug:hamlet_net105_snoop"
     unmanaged = parse_config(CFG.replace('manage = "systemd-user"', 'manage = ""'))
     assert "ADEVICE1 plughw:CODEC,0" in direwolf_conf(unmanaged) and monitor_device(unmanaged, unmanaged.channel("net105")) is None

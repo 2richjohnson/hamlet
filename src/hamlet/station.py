@@ -78,7 +78,8 @@ class Station:
         self.guard.on_audit = self._audit
         self._attended = False
         self._warned = False
-        self.kiss_up = self.agw_up = self.js8_up = False
+        self.js8_up = False
+        self.dw_up: dict[int, dict] = {}  # per Direwolf instance (one, or one per radio): {"kiss": bool, "agw": bool}
         self.links: dict[str, MessageLink] = {}  # js8-family channels, one link (program) each
         self.keyboards: dict = {}  # keyboard channels (fldigi), one KeyboardLink each
         self.vara: dict[str, VaraLink] = {}  # vara channels: the modem's host interface (XARA, VARA...)
@@ -93,8 +94,8 @@ class Station:
         self._ptt_seen: dict[str, asyncio.Event] = {}
         self._vara_remote: dict[str, str] = {}
         self._dw_paused: set[tuple[int, str]] = set()  # Direwolf calls unregistered while VARA has the radio
-        self._kw: asyncio.StreamWriter | None = None
-        self._aw: asyncio.StreamWriter | None = None
+        self._kws: dict[int, asyncio.StreamWriter] = {}  # KISS connection per Direwolf instance
+        self._aws: dict[int, asyncio.StreamWriter] = {}  # AGW connection per Direwolf instance
         self._tasks: list[asyncio.Task] = []
         self.outbox: dict[str, collections.deque[OutMsg]] = {}
         self._seen: dict[tuple, float] = {}
@@ -125,7 +126,9 @@ class Station:
             self._next_beacon[ch.key] = max(now + 60, last + every) if last and every else now + 60
         coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop(), self._calls_loop()]
         if any(c.kind in ("aprs", "packet") for c in self.cfg.channels):
-            coros += [self._kiss_loop(), self._agw_loop()]
+            for d in self.cfg.dw_instances():
+                self.dw_up[d.index] = {"kiss": False, "agw": False}
+                coros += [self._kiss_loop(d), self._agw_loop(d)]
         if any(c.kind in ("aprs", "packet", "vara") for c in self.cfg.channels):
             coros.append(self._beacon_loop())
         for c in self.cfg.channels:
@@ -151,9 +154,8 @@ class Station:
         for t in self._tasks:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await t
-        for w in (self._kw, self._aw):
-            if w:
-                w.close()
+        for w in [*self._kws.values(), *self._aws.values()]:
+            w.close()
 
     def net_of(self, key: str) -> str:
         """Where a channel's radio is now: the rig's real frequency if it has one, else the configured one."""
@@ -169,8 +171,41 @@ class Station:
             return net_label(real, self.actual_mode(ch) if callable(getattr(self, "actual_mode", None)) else None)
         return net_label(near[0] if near else None, near[1] if near else None)
 
+    # ---------------------------------------------------------------- Direwolf instances
+    @property
+    def kiss_up(self) -> bool:  # any Direwolf's KISS connected
+        return any(v["kiss"] for v in self.dw_up.values())
+
+    @property
+    def agw_up(self) -> bool:
+        return any(v["agw"] for v in self.dw_up.values())
+
+    def _inst_of(self, ch: Channel) -> tuple[int, int]:
+        """A Direwolf mode -> (its Direwolf instance, its channel number on that instance's wire)."""
+        return self.cfg.dw_wire(self.cfg.dw_port(ch))
+
+    def dw_ok(self, ch: Channel) -> bool:
+        """Is the Direwolf that runs this mode's radio connected?"""
+        return bool(self.dw_up.get(self._inst_of(ch)[0], {}).get("kiss"))
+
+    def dw_down(self) -> list[str]:
+        return [c.key for c in self.cfg.channels if c.uses_direwolf and not self.dw_ok(c)]
+
+    def hardware_missing(self) -> dict[str, str]:
+        """Per radio mode: the part of its cable the computer can't see ("sound card AllInOneCable"), if any."""
+        from .hostos import missing_hardware
+        out = {}
+        for c in self.cfg.channels:
+            if c.audio or c.ptt:
+                gone = missing_hardware(c.audio, c.ptt if c.uses_direwolf else "")
+                if gone:
+                    out[c.key] = gone
+        return out
+
     def status(self) -> dict:
-        return {"kiss": self.kiss_up, "agw": self.agw_up, "js8": self.js8_up,
+        return {"kiss": self.kiss_up, "agw": self.agw_up, "js8": self.js8_up, "dw_down": self.dw_down(),
+                "missing": self.hardware_missing(),
+                "dw": [{"index": i, **v} for i, v in sorted(self.dw_up.items())],
                 "control": self.guard.state(), "lapse_in": round(self.guard.lapse_in()),
                 "sessions": [{"call": c, "channel": s.channel, "mode": s.mode, "since": s.since}
                              for c, s in self.sessions.items()],
@@ -180,23 +215,26 @@ class Station:
                 "outbox": sum(len(q) for q in self.outbox.values()), "off": dict(self.guard.inactive)}
 
     # ---------------------------------------------------------------- KISS side
-    async def _kiss_loop(self) -> None:
+    async def _kiss_loop(self, d) -> None:
+        up = self.dw_up[d.index]
         while True:
             try:
-                r, w = await asyncio.open_connection(self.cfg.tnc_host, self.cfg.kiss_port)
-                self._kw, self.kiss_up = w, True
-                self.bus.publish("link", link="kiss", up=True)
+                r, w = await asyncio.open_connection(self.cfg.tnc_host, d.kiss_port)
+                self._kws[d.index], up["kiss"] = w, True
+                self.bus.publish("link", link="kiss", up=True, dw=d.index)
                 dec = KissDecoder()
                 while data := await r.read(4096):
                     for port, payload in dec.feed(data):
-                        ch = self.cfg.from_dw(port, self._on_air)  # Direwolf channel -> the radio's mode on the air
-                        self._on_kiss(ch.port if ch else -1 - port, payload)
+                        n = self.cfg.dw_unwire(d.index, port)  # this Direwolf's channel -> HAMLET's Direwolf channel
+                        ch = self.cfg.from_dw(n, self._on_air)  # -> the radio's mode on the air
+                        self._on_kiss(ch.port if ch else -1 - n, payload)
             except OSError:
                 pass
             finally:
-                if self.kiss_up:
-                    self.bus.publish("link", link="kiss", up=False)
-                self.kiss_up, self._kw = False, None
+                if up["kiss"]:
+                    self.bus.publish("link", link="kiss", up=False, dw=d.index)
+                up["kiss"] = False
+                self._kws.pop(d.index, None)
             await asyncio.sleep(3)
 
     def _allowed(self, ch: Channel, kind: str, payload: bytes) -> bool:
@@ -214,10 +252,12 @@ class Station:
         if not self._allowed(ch, kind, info):
             return "refused"
         f = Frame(src=ch.call, dst=dst, path=ch.path if path is None else path, info=info)
-        if not self._kw:
+        idx, local = self._inst_of(ch)
+        kw = self._kws.get(idx)
+        if not kw:
             self.bus.publish("error", text=f"TNC (KISS) not connected; dropped frame on {ch.key}")
             return "down"
-        self._kw.write(kiss_wrap(encode(f), self.cfg.dw_port(ch)))
+        kw.write(kiss_wrap(encode(f), local))
         self._monitor("tx", ch, f)
         return "sent"
 
@@ -720,7 +760,7 @@ class Station:
         if ch.kind in ("js8", "keyboard"):
             return self.operate_ready(ch)
         if ch.kind == "packet":
-            if not self.kiss_up:
+            if not self.dw_ok(ch):
                 return False, "the TNC (Direwolf) isn't connected"
             real = self.guard.actual_mhz(ch)
             near = ch.freq_near(real)
@@ -884,39 +924,54 @@ class Station:
         return True
 
     # ---------------------------------------------------------------- AGW side (connected mode)
-    async def _agw_loop(self) -> None:
+    async def _agw_loop(self, d) -> None:
+        up = self.dw_up[d.index]
         while True:
             try:
-                r, w = await asyncio.open_connection(self.cfg.tnc_host, self.cfg.agw_port)
-                self._aw, self.agw_up = w, True
+                r, w = await asyncio.open_connection(self.cfg.tnc_host, d.agw_port)
+                self._aws[d.index], up["agw"] = w, True
                 for ch in self.cfg.channels:  # registering makes Direwolf answer connects: not when listen-only
-                    if ch.kind == "packet" and not self.cfg.listen_only:
+                    if ch.kind == "packet" and not self.cfg.listen_only and self._inst_of(ch)[0] == d.index:
                         self._agw(AgwFrame("X", ch.port, ch.call))
-                self._agw(AgwFrame("m"))  # monitor on: lets us show each outgoing connect attempt
-                self.bus.publish("link", link="agw", up=True)
+                self._agw(AgwFrame("m"), inst=d.index)  # monitor on: lets us show each outgoing connect attempt
+                self.bus.publish("link", link="agw", up=True, dw=d.index)
                 dec = AgwDecoder()
                 while data := await r.read(4096):
                     for f in dec.feed(data):
-                        ch = self.cfg.from_dw(f.port, self._on_air)  # Direwolf channel -> the radio's mode on the air
-                        if ch is not None:
-                            f.port = ch.port
+                        n = self.cfg.dw_unwire(d.index, f.port)  # this Direwolf's channel -> HAMLET's Direwolf channel
+                        ch = self.cfg.from_dw(n, self._on_air)  # -> the radio's mode on the air
+                        f.port = ch.port if ch is not None else n
                         self._on_agw(f)
             except OSError:
                 pass
             finally:
-                if self.agw_up:
-                    self.bus.publish("link", link="agw", up=False)
-                self.agw_up, self._aw = False, None
-                self.sessions.clear()
-                self.terms.clear()
+                if up["agw"]:
+                    self.bus.publish("link", link="agw", up=False, dw=d.index)
+                up["agw"] = False
+                self._aws.pop(d.index, None)
+                def mine(port: int) -> bool:  # this Direwolf's sessions end (not VARA's, nor another radio's)
+                    c = self.cfg.by_port(port)
+                    return c is not None and c.uses_direwolf and self._inst_of(c)[0] == d.index
+                for k in [k for k, s in self.sessions.items() if mine(s.port)]:
+                    self.sessions.pop(k)
+                for k in [k for k, s in self.terms.items() if mine(s.port)]:
+                    self.terms.pop(k)
             await asyncio.sleep(3)
 
-    def _agw(self, f: AgwFrame) -> None:
-        if self._aw:
-            ch = self.cfg.by_port(f.port)
-            if ch is not None and ch.uses_direwolf:  # HAMLET's port for the mode -> its radio's Direwolf channel
-                f = AgwFrame(f.kind, self.cfg.dw_port(ch), f.call_from, f.call_to, f.data, f.pid)
-            self._aw.write(pack(f))
+    def _agw_inst(self, port: int) -> int:
+        ch = self.cfg.by_port(port)
+        return self._inst_of(ch)[0] if ch is not None and ch.uses_direwolf else 0
+
+    def _agw(self, f: AgwFrame, inst: int | None = None) -> None:
+        ch = self.cfg.by_port(f.port)
+        if ch is not None and ch.uses_direwolf:  # HAMLET's port for the mode -> its Direwolf and channel there
+            idx, local = self._inst_of(ch)
+            f = AgwFrame(f.kind, local, f.call_from, f.call_to, f.data, f.pid)
+        else:
+            idx = inst if inst is not None else 0
+        aw = self._aws.get(idx)
+        if aw:
+            aw.write(pack(f))
 
     def _agw_data(self, port: int, own: str, remote: str, text: str, kind: str = "reply") -> bool:
         data = (text.replace("\r\n", "\r").replace("\n", "\r") + "\r").encode("utf-8", "replace")
@@ -1025,7 +1080,7 @@ class Station:
                 await asyncio.sleep(0.5)
             link.disconnect()
             return
-        while time.time() < end and self._aw:
+        while time.time() < end and self._agw_inst(port) in self._aws:
             fut = asyncio.get_running_loop().create_future()
             self._outstanding[(port, remote)] = fut
             self._agw(AgwFrame("Y", port, own, remote))
@@ -1132,19 +1187,23 @@ class Station:
 
     def _vara_decision(self, ch: Channel) -> tuple[bool, str]:
         """May this VARA channel answer calls right now?"""
-        from .guard import mhz
         link = self.vara[ch.key]
         if not link.up:
             return False, "the VARA modem isn't running"
         real = self.guard.actual_mhz(ch)
         near = ch.freq_near(real)
-        want = near[0] if near else mhz(ch.freq)
-        if real is not None and want is not None and abs(real - want) > 0.003:
+        if real is not None and not 1.8 <= real <= 30:
+            return False, f"radio is on {real:.4f} MHz: VARA HF needs an HF frequency"
+        # Off its saved frequencies (a hub's 3.596, a VarAC working slot): fine when VARA is the radio's mode (its
+        # other modes are off, or it has none); the guard below still decides whether answering is allowed there
+        # unattended. Otherwise the radio is probably parked for another mode (JS8 on 7.078): keep quiet there.
+        off_list = real is not None and near is not None and abs(real - near[0]) > 0.003
+        chosen = all(s.key in self.guard.inactive for s in self._siblings(ch))
+        if off_list and not chosen:
             return False, f"radio is on {real:.4f} MHz, not on any of this mode's frequencies ({ch.freq})"
-        side = (near[1] if near else "") or None
         mode = (self.actual_mode(ch) or "").upper()
-        if side and mode and side not in mode:
-            return False, f"radio is in {mode}, this mode needs {side}"
+        if mode and "USB" not in mode:
+            return False, f"radio is in {mode}, VARA needs USB"
         d = self.guard.evaluate(ch, "reply")
         if not d.allow:
             return False, d.rule
@@ -1409,7 +1468,7 @@ class Station:
             now = time.time()
             for ch in self.cfg.channels:
                 every = ch.status_every or ch.beacon_every
-                ready = self.kiss_up if ch.uses_direwolf else (
+                ready = self.dw_ok(ch) if ch.uses_direwolf else (
                     ch.kind == "vara" and ch.key in self.vara and self.vara[ch.key].up and not self.vara[ch.key].connected)
                 if every and not self.cfg.listen_only and now >= self._next_beacon.get(ch.key, now) and ready:
                     await self.beacon_now(ch.key)

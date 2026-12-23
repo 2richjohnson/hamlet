@@ -91,8 +91,8 @@ def programs_for(cfg: Config) -> list[Program]:
     if any(c.kind in ("aprs", "packet") for c in cfg.channels):
         exe = path_of("direwolf")
         if exe:
-            conf = str(Path(cfg.system.get("direwolf_conf", "~/direwolf.conf")).expanduser())
-            out.append(Program("direwolf", [exe, "-t", "0", "-c", conf], cwd=str(Path(conf).parent)))
+            for d in cfg.dw_instances():  # one Direwolf, or one per radio
+                out.append(Program(d.unit, [exe, "-t", "0", "-c", str(d.conf)], cwd=str(d.conf.parent)))
     r = cfg.rig
     if r.get("model") and r.get("device"):
         exe = path_of("rigctld")

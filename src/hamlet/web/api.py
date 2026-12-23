@@ -178,16 +178,27 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             await dw.start()
             dw.listeners.append(lambda ev: h.bus.publish("sim", **ev))
         if start_station and dw is None:  # after an upgrade, Direwolf may need the newer layout (one channel per radio)
-            from ..direwolf import refresh_conf
-            got = refresh_conf(h.cfg)
-            if got == "updated":
-                h.store.log("system", "direwolf", "direwolf.conf rewritten for this version (old one: direwolf.conf.bak)")
+            from ..direwolf import refresh_direwolf
+            units = Path.home() / ".config/systemd/user"
+            got = refresh_direwolf(h.cfg, units if h.cfg.system.get("manage") == "systemd-user" else None)
+            if got["status"] == "updated":
+                h.store.log("system", "direwolf", "Direwolf files rewritten for this version (old ones: *.bak): "
+                            + ", ".join(f"{k} {', '.join(v)}" for k, v in got.items() if k != "status" and v))
                 if h.cfg.system.get("manage") == "systemd-user":
-                    with contextlib.suppress(OSError):
-                        p = await asyncio.create_subprocess_exec("systemctl", "--user", "restart", "--no-block", "direwolf")
-                        await asyncio.wait_for(p.wait(), 30)
-            elif got:
-                h.bus.publish("error", text=got)
+                    async def sc(*a):
+                        with contextlib.suppress(OSError, asyncio.TimeoutError):
+                            p = await asyncio.create_subprocess_exec("systemctl", "--user", *a)
+                            await asyncio.wait_for(p.wait(), 30)
+                    if got["new"] or got["stop"]:
+                        await sc("daemon-reload")
+                    for u in got["stop"]:
+                        await sc("disable", "--now", "--no-block", u)
+                    for u in got["new"]:
+                        await sc("enable", u)
+                    for u in dict.fromkeys(got["restart"] + got["new"]):
+                        await sc("restart", "--no-block", u)
+            elif got["status"]:
+                h.bus.publish("error", text=got["status"])
         if start_station and h.cfg.system.get("manage") == "supervisor" and dw is None:
             from ..supervisor import Supervisor, programs_for
             h.supervisor = Supervisor(programs_for(h.cfg), h.bus)

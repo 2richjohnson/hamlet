@@ -22,6 +22,18 @@ DIREWOLF_KINDS = ("aprs", "packet")  # channels Direwolf runs (the others have t
 
 
 @dataclass
+class DwInstance:
+    """One Direwolf process: its ports, its config file and service name, and HAMLET channel n -> its wire channel."""
+    index: int
+    kiss_port: int
+    agw_port: int
+    conf: Path
+    unit: str
+    local: dict[int, int]
+    groups: list  # [(HAMLET's Direwolf channel number, [the modes on it])]
+
+
+@dataclass
 class Channel:
     key: str
     name: str
@@ -180,6 +192,39 @@ class Config:
             if ch in g:
                 return n
         return ch.port
+
+    # ------------------------------------------------------------ Direwolf instances: one process per radio
+    # When HAMLET runs Direwolf (manage = systemd-user / supervisor) and there are several radios, each radio gets its
+    # own Direwolf process, so one radio's missing sound card can't take the others off the air. Inside HAMLET the
+    # Direwolf channel numbers above stay as they are; only the wire changes: instance i listens on KISS/AGW ports
+    # +10*i and calls its one radio channel 0. A hand-run Direwolf (not managed) stays one process for everything.
+    def dw_split(self) -> bool:
+        return (self.system.get("manage") in ("systemd-user", "supervisor") and len(self.dw_groups()) > 1
+                and bool(self.system.get("direwolf_per_radio", True)))
+
+    def dw_instances(self) -> list[DwInstance]:
+        base = Path(self.system.get("direwolf_conf", "~/direwolf.conf")).expanduser()
+        chans = self.dw_channels()
+        if not self.dw_split():
+            return [DwInstance(0, self.kiss_port, self.agw_port, base, "direwolf", {n: n for n, _ in chans}, chans)]
+        return [DwInstance(i, self.kiss_port + 10 * i, self.agw_port + 10 * i,
+                           base if i == 0 else base.with_name(f"{base.stem}-{i}{base.suffix}"),
+                           "direwolf" if i == 0 else f"direwolf-{i}", {n: 0}, [(n, g)])
+                for i, (n, g) in enumerate(chans)]
+
+    def dw_wire(self, n: int) -> tuple[int, int]:
+        """HAMLET's Direwolf channel n -> (instance index, the channel number on that instance's wire)."""
+        for d in self.dw_instances():
+            if n in d.local:
+                return d.index, d.local[n]
+        return 0, n
+
+    def dw_unwire(self, index: int, local: int) -> int:
+        """A channel number heard on instance `index` -> HAMLET's Direwolf channel number."""
+        for d in self.dw_instances():
+            if d.index == index:
+                return next((n for n, m in d.local.items() if m == local), local)
+        return local
 
     def from_dw(self, n: int, active=None) -> Channel | None:
         """The mode a frame on Direwolf channel n belongs to: the one its radio is on (active(ch) is True), else the

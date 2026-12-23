@@ -217,3 +217,10 @@ async def test_band_change_does_not_leave_the_wrong_sideband():
         assert (await rig.refresh())["mode"] == "PKTUSB" and st["mode"] == "PKTUSB"
     finally:
         await d.stop()
+
+
+def test_tx_summary_ignores_a_key_up_spike():
+    from hamlet.rig import tx_summary
+    s = tx_summary([(4.0, 5.0, 1.0), (43.0, 1.4, 0.1), (43.4, 1.5, 0.12), (42.9, 1.4, 0.1), (5.0, 5.0, 1.0)])
+    assert s["swr"] == 1.5 and s["alc"] == 0.12 and s["watts"] == 42.9
+    assert s["swr_peak"] == 5.0 and s["samples"] == 5

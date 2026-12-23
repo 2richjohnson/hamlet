@@ -212,8 +212,10 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(cmd_install_jf8call(data, a.check, a.log))
     elif a.cmd == "direwolf-conf":
         from .config import load_config
-        from .direwolf import direwolf_conf
-        print(direwolf_conf(load_config(data / "hamlet.toml")))
+        from .direwolf import direwolf_confs
+        confs = direwolf_confs(load_config(data / "hamlet.toml"))
+        for p, text in confs:  # one Direwolf, or (when HAMLET runs them) one per radio
+            print((f"# ===== {p}\n" if len(confs) > 1 else "") + text)
     elif a.cmd == "run" or a.sim:
         sim = a.sim or getattr(a, "sim", False)
         if a.sim and a.cmd is None and a.data is None:
