@@ -1,7 +1,28 @@
-# Pick Up Here (2026-12-23 night, after A+B: one Direwolf per radio)
+# Pick Up Here (2026-12-24 evening: Operate v2, Switchboard, Needs you)
 
 Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
-Rich stopped for the night (2026-12-23). Older history is in the numbered items below.
+Paused 2026-12-24 evening, then straight on to relay chat (to-do 53, piece 3). Older history is further down.
+
+## Now (2026-12-24)
+
+- **Released:** still **0.6.3** on PyPI. **main is well ahead** (all deployed to the main Pi): Radios v2 switches +
+  ready-made helpers (to-do 48), JF8Call auto-replies shown (50), SDR fixes (remote modes skip the audio check, CW tile
+  shows 14.060), CW as a listen-only preset, **Operate v2** (one pane per radio, APRS from Operate, layout switch),
+  **Switchboard** tab, **Needs you** queue + corner card. 472 tests pass. 0.6.4 isn't urgent (Greg away a few days);
+  Rich still to try the Radios switches.
+- **Main Pi `rich@192.168.1.228`:** HAMLET main; FT-991A on JS8 14.078 (antennas swapped 2026-12-24: the FT-991A now
+  has the intermittent 20 m **vertical**, the SDR has the **long wire**); UV-K6 on APRS 144.390. SDR modes point at
+  **.231**. Update only with `tools/pi_update.sh rich@192.168.1.228` (waits for PTT 0 / no sessions, 3 readings).
+- **Monitor Pi `rich@192.168.1.231`** (was .220; got a new DHCP address after a reboot; Rich to reserve it in the
+  router): sdr-multi `--center 14066000` with js8/psk/pkt/oli/cw receivers + `--wide cwwide=14042000` (tap only);
+  services sdr-multi, jf8call, fldigi-psk, fldigi-oli (7363), fldigi-cw (7364), direwolf-pkt. Wi-Fi power save off;
+  journald still volatile until Rich adds `/etc/systemd/journald.conf.d/50-hamlet-keep-logs.conf` (command in chat).
+  CW skimmer built in `~/src` (to-do 51; CW work paused).
+- **Backups tonight:** `~/hamlet-pi-backup/2026-12-24-pause/` (both Pis).
+- **Not verified on the air:** an APRS message sent from the new Operate pane; a real held CALL + Send; JF8Call
+  auto-reply lines; the CW skimmer in HAMLET (not built); plus the older list further down.
+- **Next:** 53 piece 3 relay chat (in progress) -> Rich tries Radios switches -> 0.6.4 -> 54 themes tab by tab.
+  Open questions for Rich: router reservations (.228, .231); journald drop-in on .231.
 
 ## Where we are
 

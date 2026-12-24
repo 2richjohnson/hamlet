@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-24 Operator console rework, SDR growth
+- JF8Call answers SNR?/INFO?/GRID?/STATUS?/HEARING? by itself; HAMLET now shows those replies (`[auto]`) and
+  heartbeat replies in plain words. Fixed `@SNR?` getting the menu card too.
+- SDR monitor: PSK31 restored, Olivia and CW added (CW listen-only), new address .231, CW skimmer test (long wire:
+  9 signals, readable copy). Pluggable decoder profiles agreed (to-do 51); CW beacon idea parked (52).
+- Console direction agreed with Rich: **Operate** = him on the air (one pane per radio), **Switchboard** = HAMLET
+  working for others with him as admin (Needs you queue, live CALLs/relays, today, settings), a corner card for
+  pending items, themes/customisation by moving all looks into named values (54). Built and deployed: Operate v2,
+  read-only Switchboard, Needs you. Next: relay chat.
+
 ## 2026-12-18
 - Sysop console spec: dashboard, live monitor, unified inbox, DMs with route choice (APRS/packet/HF), sysop chat (`CHAT` page), connect-out browser terminal, APRS chat, tiered site editor, presence, log, settings. LAN-only with a password; WebSocket live updates.
 - Iteration 1 needs **no CAT control**: set frequencies by hand (FT-991A 14.105 DATA-L). PTT through the FT-991A's USB COM RTS, or Direwolf's own `PTT RIG 1035` CAT PTT; AIOC PTT on the HTs. rigctld comes later (scheduling, SDRplay QSY).
