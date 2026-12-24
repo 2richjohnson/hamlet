@@ -344,9 +344,10 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .op-rtab.on{background:var(--panel);color:var(--text)}
 .op-dot{width:8px;height:8px;border-radius:50%;background:var(--amber)}
 .op-listen{margin-top:12px;padding:12px}
-.op-dec{display:grid;grid-template-columns:48px auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}
-.op-dec:last-child{border-bottom:0}
-@media (max-width:760px){.op-dec{grid-template-columns:48px minmax(0,1fr)}}
+.op-ro{font:700 10.5px/1.6 var(--mono);text-transform:uppercase;letter-spacing:.05em;border:1px dashed var(--muted);color:var(--muted);border-radius:5px;padding:0 6px}
+.op-ropanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:8px}
+.op-ropane{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.op-roconv{height:170px;font-size:12.5px}
 .op-empty{color:var(--muted)}
 .sb-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
 @media (max-width:980px){.sb-grid{grid-template-columns:minmax(0,1fr)}}
@@ -1388,7 +1389,7 @@ function hbAck(e, toMe) {
 }
 const opOn = () => $("#op").classList.contains("on");
 function opMon(e) {
-  const c = opChan(e.channel); if (!opKind(c)) return;
+  const c = opChan(e.channel); if (!opKind(c) && !(c && c.receive_only && opRoKinds.includes(c.kind))) return;
   if (c.kind === "aprs") {  // APRS: only messages (":ADDRESSEE:text{id"), not beacons or acks
     const m = /^:([^:]{1,9}):([\s\S]*)$/.exec(e.info || ""); if (!m) return;
     const body = m[2].replace(/\{[A-Za-z0-9}]{1,6}\s*$/, "").trim();
@@ -1409,7 +1410,7 @@ function opRx(e) {
   if (opOn()) opSoon(e.channel);
 }
 function opTx(e) { if (!e.channel) return; OP.tx[e.channel] = !!e.tx; if (opOn()) opLamp(e.channel); }
-function opSoon(k) { clearTimeout(OP.t[k]); OP.t[k] = setTimeout(() => opDraw(k), 200); }
+function opSoon(k) { clearTimeout(OP.t[k]); OP.t[k] = setTimeout(() => opIsRo(k) ? opDrawRo(k) : opDraw(k), 200); }
 function opCleanLines(raw) {  // fldigi prints noise as junk: keep lines that look like real text with a callsign
   const out = [];
   raw.split(/\r?\n/).forEach(line => {
@@ -1493,6 +1494,9 @@ function opWire(k) {
 }
 async function opLoadAll() {
   const panes = opPanes();
+  await Promise.all(opRoChans().filter(c => c.kind === "keyboard").map(async c => {  // what each listen-only decoder has printed
+    try { const r = await api("/api/operate/" + c.key); if (r.text && !(OP.raw[c.key] || "").length) OP.raw[c.key] = r.text; } catch (e) {}
+  }));
   await Promise.all(panes.map(async p => {
     try { const r = await api("/api/operate/" + p.c.key); OP.info[p.c.key] = r; if (r.text && !(OP.raw[p.c.key] || "").length) OP.raw[p.c.key] = r.text; }
     catch (e) { OP.info[p.c.key] = {ready: false, why: e.message}; }
@@ -1590,25 +1594,66 @@ async function opSend(k) {
   catch (e) { toast(e.message); opLoadAll(); }
 }
 async function opStop(k) { try { await api(`/api/operate/${k}/stop`, {method: "POST"}); toast("TX stopped"); } catch (e) { toast(e.message); } }
-// Listen-only decodes worth answering (the SDR monitor): CQs and calls to you, with the way to answer through Go
+// Listen-only modes (the SDR monitor): one small receive-only pane each, showing what its decoder prints.
+// CQs and calls to you are highlighted; Answer… goes to the Dashboard's Go on a radio that can transmit.
+const opRoKinds = ["js8", "keyboard", "packet", "aprs"];
+const opRoChans = () => (S && S.channels || []).filter(c => c.receive_only && opRoKinds.includes(c.kind));
+const opIsRo = k => { const c = opChan(k); return !!(c && c.receive_only); };
+const OP_PRESETS = {"psk31": "PSK31", "psk63": "PSK63", "olivia-8-250": "Olivia 8/250", "olivia-16-500": "Olivia 16/500", "rtty45": "RTTY 45",
+  "mfsk16": "MFSK16", "thor16": "THOR16", "cw": "CW"};
+const opModeLabel = c => c.kind === "keyboard" ? (OP_PRESETS[c.preset] || "fldigi") : c.kind === "js8" ? "JS8" : c.kind === "aprs" ? "APRS"
+  : c.kind === "packet" ? (c.modem === 300 ? "HF packet" : "Packet") : c.kind.toUpperCase();
+const opRoShow = () => !(S && S.console && S.console.op_listen === false);
+function opRoFreq(c) {
+  const f = chFreqs(c)[0]; if (!f) return "";
+  if (c.kind === "keyboard" && c.preset === "cw") return (f.mhz + (c.carrier || 700) / 1e6).toFixed(3) + " CW";  // the signal, as hams quote CW
+  return f.mhz.toFixed(3) + (f.side ? " " + f.side : "");
+}
 function opListen() {
-  const me = ((S.station && S.station.call) || "").split("-")[0], now = Date.now() / 1000;
-  const rx = (S.channels || []).filter(c => c.receive_only && opKind(c));
-  const rows = [];
-  rx.forEach(c => (OP.log[c.key] || []).forEach(e => {
-    if (e.dir !== "rx" || now - e.ts > 3 * 3600) return;
-    const t = (e.info || "").toUpperCase();
-    if (/\bCQ\b|@ALLCALL/.test(t) || (me && ((e.dst || "").split("-")[0] === me || t.includes(me)))) rows.push({e, c});
-  }));
-  rows.sort((a, b) => b.e.ts - a.e.ts);
-  const el = $("#op-listen");
+  const el = $("#op-listen"), rx = opRoChans();
   if (!rx.length) { el.style.display = "none"; return; }
   el.style.display = "";
-  el.innerHTML = `<div class="op-hd"><b>Listening only</b><span class="small muted">${esc(rx.map(c => c.name).join(" · "))}: CQs and calls to you</span></div>`
-    + (rows.length ? rows.slice(0, 8).map(({e, c}) => `<div class="op-dec"><span class="mono muted">${hhmm(e.ts)}</span><span class="op-mode">${esc(oaTitle ? oaTitle(c) : c.name)}</span>
-        <span class="mono">${esc(e.src)}: ${esc(e.info)}</span><button class="btn op-answer" title="Opens the Dashboard: pick the transmitting radio, this mode and frequency, then Go (with its usual warning)">Answer…</button></div>`).join("")
-      : `<div class="muted small">Nothing yet. A CQ or a call to you heard there shows up here, with a way to answer from a transmitting radio.</div>`);
-  el.querySelectorAll(".op-answer").forEach(b => b.onclick = () => { document.querySelector("nav button[data-t=dash]").click(); toast("Pick the transmitting radio, this mode and frequency, then Go"); });
+  const sig = rx.map(c => c.key).join(",") + "|" + opRoShow();
+  if (el.dataset.sig !== sig) {
+    el.dataset.sig = sig;
+    el.innerHTML = `<div class="op-hd"><b>Listening only</b><span class="op-ro">receive only</span>
+        <span class="small muted">${rx.length} mode${rx.length > 1 ? "s" : ""} on a receiver that can't transmit. CQs and calls to you are highlighted.</span>
+        <span class="spacer"></span><button class="btn op-rotoggle">${opRoShow() ? "Hide" : "Show"}</button></div>
+      ${opRoShow() ? `<div class="op-ropanes">${rx.map(c => `<div class="op-pane op-ropane" data-ch="${esc(c.key)}">
+        <div class="op-hd"><b class="op-radio">${esc(oaTitle ? oaTitle(c) : c.name)}</b><span class="op-mode">${esc(opModeLabel(c))}</span>
+          <span class="op-freq mono">${esc(opRoFreq(c))}</span><span class="spacer"></span>
+          ${c.kind === "keyboard" ? `<label class="small" title="Raw shows everything the decoder prints, noise included. Clean shows only lines with a callsign."><input type="checkbox" class="op-raw"> raw</label>` : ""}
+          <button class="btn op-answer" title="Answer from a radio that can transmit: opens the Dashboard (pick radio, mode, frequency, Go)">Answer…</button></div>
+        <div class="op-conv op-roconv"></div></div>`).join("")}</div>` : ""}`;
+    el.querySelector(".op-rotoggle").onclick = async () => {
+      const v = !opRoShow();
+      try { await api("/api/console", {method: "PUT", json: {op_listen: v}}); S.console = Object.assign(S.console || {}, {op_listen: v}); } catch (e) { toast(e.message); }
+      el.dataset.sig = ""; opListen();
+    };
+    el.querySelectorAll(".op-ropane").forEach(p => {
+      const k = p.dataset.ch, c = opChan(k), raw = p.querySelector(".op-raw");
+      if (raw) { if (OP.rawOn[k] === undefined) OP.rawOn[k] = c.preset === "cw"; raw.checked = OP.rawOn[k]; raw.onchange = () => { OP.rawOn[k] = raw.checked; opDrawRo(k); }; }
+      p.querySelector(".op-answer").onclick = () => { document.querySelector("nav button[data-t=dash]").click(); toast(`Pick a radio that can transmit, ${opModeLabel(c)} ${opRoFreq(c)}, then Go`); };
+    });
+  }
+  rx.forEach(c => opDrawRo(c.key));
+}
+function opDrawRo(k) {
+  const pane = document.querySelector(`#op-listen .op-ropane[data-ch="${CSS.escape(k)}"]`), c = opChan(k); if (!pane || !c) return;
+  const me = ((S.station && S.station.call) || "").split("-")[0];
+  const hot = t => /\bCQ\b|@ALLCALL/i.test(t) || (me && new RegExp("\\b" + me + "\\b", "i").test(t));
+  let lines;
+  if (c.kind === "keyboard") {
+    const raw = OP.raw[k] || "";
+    lines = OP.rawOn[k] ? raw.replace(/\r/g, "").split("\n").filter(l => l.trim()).slice(-80).map(t => ({ts: 0, txt: t}))
+      : opCleanLines(raw).map(t => ({ts: 0, txt: t}));
+  } else {
+    lines = (OP.log[k] || []).filter(e => e.dir === "rx").slice(-120).map(e => ({ts: e.ts, txt: `${e.src} → ${e.dst}: ${e.info}`}));
+  }
+  const box = pane.querySelector(".op-roconv"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.innerHTML = lines.length ? lines.map(l => `<div class="op-l ${hot(l.txt) ? "op-l-me" : "op-l-heard"}">${l.ts ? hhmm(l.ts) + " " : ""}${esc(l.txt)}</div>`).join("")
+    : `<div class="op-l op-l-heard">Nothing decoded yet.${c.kind === "keyboard" && !OP.rawOn[k] ? " Tick raw to see everything the decoder prints." : ""}${c.preset === "cw" ? " The CW decoder copies one signal at a time, at " + esc(opRoFreq(c)) + "." : ""}</div>`;
+  if (atEnd) box.scrollTop = box.scrollHeight;
 }
 document.querySelectorAll("#op-layout button").forEach(b => b.onclick = () => opSetLayout(b.dataset.lay));
 setInterval(() => { if (opOn()) { opLoadAll(); } }, 15000);

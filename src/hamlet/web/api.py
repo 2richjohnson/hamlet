@@ -81,6 +81,7 @@ class ConsoleReq(BaseModel):
     update_check: bool | None = None
     update_skip: str | None = None
     op_layout: str | None = None  # Operate: "side" (one pane per radio, side by side) or "one" (one radio at a time)
+    op_listen: bool | None = None  # Operate: show the listen-only (SDR) panes
 
 
 def _call_words(text: str) -> tuple[str, str]:
@@ -314,7 +315,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "station": {"call": c.call, "grid": c.grid, "sysop": c.sysop},
             "listen_only": c.listen_only,
             "console": {"start_tab": c.console.get("start_tab", "flow"), "announce_never": c.console.get("announce_never", []),
-                        "op_layout": c.console.get("op_layout", "side")},
+                        "op_layout": c.console.get("op_layout", "side"), "op_listen": c.console.get("op_listen", True)},
             "winlink": h.winlink.status() if h.winlink is not None else None,
             "update": h.updates.status() if h.updates is not None else None,
             "netmap": h.netmap.status() if h.netmap is not None else None,
@@ -669,6 +670,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             f["start_tab"] = req.start_tab
         if req.update_check is not None:
             f["update_check"] = req.update_check
+        if req.op_listen is not None:
+            f["op_listen"] = bool(req.op_listen)
         if req.op_layout is not None:
             if req.op_layout not in ("side", "one"):
                 raise HTTPException(400, "op_layout: side or one")

@@ -101,3 +101,6 @@ def test_operate_layout_is_a_console_setting(rig):
     assert 'op_layout = "one"' in h.cfg.path.read_text()
     assert c.get("/api/state").json()["console"]["op_layout"] == "one"
     assert c.put("/api/console", json={"op_layout": "grid"}).status_code == 400
+    assert c.get("/api/state").json()["console"]["op_listen"] is True  # listen-only panes shown by default
+    assert c.put("/api/console", json={"op_listen": False}).status_code == 200
+    assert "op_listen = false" in h.cfg.path.read_text() and c.get("/api/state").json()["console"]["op_listen"] is False
