@@ -476,3 +476,17 @@ Everything on it is **receive only**; linger is on.
 - Station ID for long sessions: **trigger a CW ID** (Rich), not end sessions.
 - Only one radio, so one band and mode at a time. Whichever channel matches the rig's real frequency and sideband is live.
 - HAMLET can't put text in VARA CQs, and VarAC's beacon/broadcast format isn't published.
+48. **TO DO: install helper programs without compiling** (Rich, 2026-12-23: "do!"). Greg's JF8Call install failed
+    on a 4 GB USB flash drive (out of space; the build was also very slow). Plan:
+    - Download a prebuilt JF8Call for Pi OS 64-bit (Debian 13 arm64) from the HAMLET GitHub release, plus only
+      the run-time libraries (libqt6core6t64 libqt6gui6 libqt6widgets6 libqt6network6 libqt6websockets6
+      libqt6sql6 libqt6dbus6 libportaudio2 libhamlib4t64). Keep compiling as the fallback for other systems.
+    - Same for XARA (an "Install XARA" button like JF8Call's; today it has to be copied to ~/bin/xara by hand).
+    - Check free space before any install and say plainly how much is needed. Recommend 32 GB media in the docs.
+    - Workaround given to Greg: copy W4ERJ's ~/bin/jf8call to ~/.local/bin/jf8call, install the run-time libraries
+      first, then purge the build packages (qt6-base-dev qt6-websockets-dev libhamlib-dev portaudio19-dev g++ cmake
+      ninja-build) and the half-built sources.
+49. **DECIDED (2026-12-23): SDR monitor = a separate receive-only computer (extra Pi or PC/Mac), all control in
+    HAMLET.** Rich leans to SDRangel (headless server, REST API). First a hand test on .220: decoders working from
+    its audio, CPU on a Pi 4, band set through the API. Fallback: give sdrmulti.py a small control API of our own.
+
