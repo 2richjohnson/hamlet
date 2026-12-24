@@ -69,8 +69,12 @@ def lan_ip() -> str:
 
 class Setup:
     def __init__(self, data: Path, unit_dir: Path | None = None, hamlet_bin: str | None = None, sysops=None,
-                 groups: set[str] | None = None, dry_run: bool = False, out=print):
+                 groups: set[str] | None = None, dry_run: bool = False, out=print, helpers: bool | None = None,
+                 tag: str | None = None):
         self.data, self.dry_run, self.out = Path(data), dry_run, out
+        # Ready-made JF8Call/XARA come with HAMLET on a Pi (helpers.py). None = when real (not with test sysops).
+        self.helpers = (sysops is None) if helpers is None else helpers
+        self.tag = tag
         self.unit_dir = unit_dir or Path.home() / ".config/systemd/user"
         self.sys = sysops or SystemOps()
         self.hamlet_bin = hamlet_bin or self.sys.which("hamlet") or os.path.abspath(sys.argv[0])
@@ -136,6 +140,9 @@ class Setup:
             extra = instance_units(cfg, self.unit_dir) if has_radios else {}
             for p, text in extra.items():
                 self._write(p, text)
+        # 2b. helper programs for JS8 and VARA HF: ready-made on a Pi, so there's no separate install later
+        if self.helpers:
+            self._helper_programs()
         # 3. services
         self._write(self.unit_dir / "hamlet.service", hamlet_service(self.hamlet_bin, self.data))
         self._write(self.unit_dir / "direwolf.service",
@@ -165,6 +172,41 @@ class Setup:
         report = "\n".join(lines)
         self.out(report)
         return report
+
+
+    def _helper_programs(self) -> None:
+        from . import helpers as H
+        from . import pkghelper as P
+        tag = self.tag if self.tag is not None else H.platform_tag()
+        need: list[str] = []
+        for name in ("jf8call", "xara"):
+            p = H.prebuilt(name, tag)
+            if p is None:
+                continue
+            have = H.find(name)
+            if have:
+                self.out(f"  have       {have}")
+            elif self.dry_run:
+                self.out(f"  would get  {name} {p.version} ({p.size / H.MB:.1f} MB, ready-made for this Pi)")
+            else:
+                try:
+                    path = H.install_prebuilt(p, self.data, log=lambda s: None)
+                    self.out(f"  got        {path} ({name} {p.version})")
+                except H.HelperError as e:
+                    self.out(f"  note: {name} wasn't downloaded ({e}); the console can try again later")
+                    continue
+            need += [x for x in H.missing_packages(p.runtime, self.sys_run) if x not in need]
+        if need:
+            self.todo.append("Libraries for JS8 and VARA HF (JF8Call and XARA):\n    " + P.sudo_command(need))
+        if not P.available(self.sys_run)["ok"] and (need or tag):
+            self.todo.append("Optional: let the console install the packages its modes need with a button "
+                             "(fldigi, libraries), so you won't need SSH for them later:\n    hamlet setup packages")
+
+    def sys_run(self, cmd, **kw):
+        """subprocess.run-shaped, through SystemOps (so tests can fake it)."""
+        import types
+        rc, out = self.sys.run(*cmd)
+        return types.SimpleNamespace(returncode=rc, stdout=out, stderr="")
 
 
 def setup_portable(data: Path, programs: Path | None = None, dry_run: bool = False, out=print) -> Path:

@@ -107,6 +107,21 @@
 .radcard{margin-bottom:14px;border-color:#2d5a80}
 .radcard h3{margin:0;font-size:19px;text-transform:none;letter-spacing:0;color:var(--text)}
 .radcard .kvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.mlist{margin-top:6px;border-top:1px solid var(--line)}
+.ml{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 2px;border-bottom:1px solid var(--line)}
+.ml.off .mln{color:var(--muted)} .ml.gone{opacity:.5}
+.mln{font-weight:650} .mlw{font-size:12.5px;color:var(--muted);margin-top:1px}
+.mlst{font-size:12px;text-align:right}
+.mlb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mlb .fq{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 7px;cursor:pointer;user-select:none;background:transparent;color:var(--muted)}
+.mlb .fq.t{border-color:var(--blue);color:var(--blue)} .mlb .fq.att{border-style:dashed}
+.msw{width:44px;height:26px;border-radius:13px;background:#29404f;border:1px solid var(--line);position:relative;cursor:pointer;padding:0;margin-top:1px}
+.msw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8aa0b4;transition:left .15s}
+.msw[aria-checked=true]{background:#1f5f8f;border-color:#2f7fb8} .msw[aria-checked=true]::after{left:21px;background:#fff}
+.msw:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.msw::after{transition:none}}
+.mlnew{background:#132e2a;border:1px solid #2f6f63;border-radius:10px;padding:8px 12px;margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@media (max-width:640px){.ml{grid-template-columns:48px minmax(0,1fr)}.mlst{grid-column:2;text-align:left}}
 @media (max-width:800px){.radcard .kvs{grid-template-columns:1fr}}
 .radcard .kv{background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-width:0}
 .radcard .kv .k{font:11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
@@ -2329,19 +2344,132 @@ async function radCards() {
     <div class="kvs"><div class="kv"><div class="k">Sound card</div><div class="v">${esc(audioLabel(r.audio))}</div></div>
       <div class="kv"><div class="k">Push-to-talk</div><div class="v">${esc(pttLabel(r.ptt))}</div></div>
       <div class="kv"><div class="k">Frequency</div><div class="v">${r.cat ? "HAMLET tunes it (Dashboard)" : "set on the radio itself"}</div></div></div>
-    <div class="small" style="margin-top:12px"><b>Modes this radio runs</b> <span class="muted">(one at a time, picked on the Dashboard)</span></div>
-    <div>${r.modes.map(m => { const gone = RAD.removes.includes(m.channel);
-      return `<div class="mrow" style="${gone ? "opacity:.45" : ""}"><b style="min-width:110px">${esc(m.mode)}</b>
-        <span class="mono small muted">${m.freqs.map(f => f.mhz.toFixed(3) + (f.side ? " " + f.side : "")).join(", ") || "no frequency set"}</span>
-        <span class="small muted">· ${esc(m.program)}${m.receive_only ? " · receive only" : ""}</span><span class="spacer"></span>
-        <button class="btn" style="padding:3px 10px" onclick="radEditMode('${m.channel}')">Details</button>
-        <button class="btn" style="padding:3px 10px" onclick="radToggleRemove('${m.channel}');radCards()">${gone ? "Undo remove" : "Remove"}</button></div>`; }).join("")}
-      ${pend.map(a => `<div class="mrow"><span class="chip">new</span><b>${esc(a.name)}</b><span class="small muted">press Apply to save</span></div>`).join("")}</div>
-    <div class="row" style="margin-top:8px"><button class="btn" onclick="radAddModeFor('${r.key}')">+ Add a mode to ${esc(r.name)}</button></div>
+    ${mlNews(r)}
+    <div class="small" style="margin-top:12px"><b>Modes</b> <span class="muted">(turn on what this radio should do; one runs at a time, picked on the Dashboard)</span></div>
+    <div class="mlist">${mlRows(r)}</div>
     ${r.cat ? `<div class="catslot" id="slot-${r.key}"></div>` : ""}</div>`; }).join("")
     || `<div class="card radcard"><b>No radios yet.</b> <span class="muted">Add one below: pick what it's for and the sound card it's plugged into.</span></div>`;
   const cat = OA.radios.find(r => r.cat);
   if (cat) $("#slot-" + cat.key).append($("#radrig"), $("#radtune"));
+  mlLoadHelp();
+}
+// Radios v2 (to-do 41/48): each radio lists the modes it can do, each with a switch. A switch on an existing mode
+// marks it for removal; on a new one it queues an add (same RAD.adds/RAD.removes and Apply as the form below), with
+// the radio's sound card, push-to-talk and the band plan's frequencies filled in. Programs come with HAMLET: Apply
+// fetches a ready-made JF8Call/XARA or installs packages first (helpers.py), or says what to run if it can't.
+const ML_HF = [["hf", "HF packet", "300 baud, Net 105 style (Direwolf)"], ["js8", "JS8", "keyboard chat and store-and-forward (JF8Call)"],
+  ["vara", "VARA HF", "connected sessions, Winlink/VarAC compatible (XARA)"], ["fldigi", "PSK31 and keyboard modes", "PSK31, Olivia, RTTY… (fldigi)"]];
+const ML_VHF = [["aprs", "APRS", "1200 baud messages, positions, the heard map (Direwolf)"], ["vhf", "VHF/UHF packet", "1200 baud node and BBS (Direwolf)"]];
+const ML_PROG = {js8: "jf8call", vara: "xara", fldigi: "fldigi"};
+let ML_RULES = {}, ML_SHOWALL = {}, ML_HELP_T = 0;
+function mlKindOf(m) { return m.kind === "packet" ? (m.freqs.some(f => f.mhz < 30) ? "hf" : "vhf") : m.kind === "keyboard" ? "fldigi" : m.kind; }
+function mlOffered(r) {
+  if (r.modes.length && r.modes.every(m => m.receive_only)) return [];  // a receiver on another computer (SDR monitor)
+  const hf = r.cat || r.modes.some(m => m.freqs.some(f => f.mhz < 30)), vhf = r.modes.some(m => m.freqs.some(f => f.mhz >= 50)) || !hf;
+  return [...(hf || ML_SHOWALL[r.key] ? ML_HF : []), ...(vhf || ML_SHOWALL[r.key] ? ML_VHF : [])];
+}
+function mlLabel(k) { return ([...ML_HF, ...ML_VHF].find(x => x[0] === k) || [k, k])[1]; }
+function mlProgState(k) {  // "" (nothing to do), "ready", "auto" (Apply installs it), "manual" (needs a command)
+  const n = ML_PROG[k], s = n && HELP[n]; if (!s || !s.can_install || (k === "js8" && RAD.platform !== "linux")) return "";
+  if (s.installed && !s.missing.length) return "ready";
+  const getOk = s.installed || s.how === "download" || s.how === "packages";
+  if (s.how === "none" || s.space) return "manual";
+  return getOk && (!s.missing.length || (s.helper && s.helper.ok)) ? "auto" : "manual";
+}
+function mlStatus(r, k, on) {
+  if (!on) return "";
+  const st = mlProgState(k), L = esc((HELP[ML_PROG[k]] || {}).label || "");
+  return st === "ready" ? `<span style="color:var(--green)">✓ ${L} ready</span>`
+    : st === "auto" ? `<span style="color:var(--amber)">${L} gets installed when you press Apply</span>`
+    : st === "manual" ? `<span style="color:var(--amber)">${L} needs one step first</span> <button class="btn" style="padding:2px 8px" onclick="mlHow('${r.key}','${k}')">How</button>` : "";
+}
+function mlHow(rk, k) { const el = $(`#mlh-${rk}-${k}`); if (!el) return; el.style.display = ""; helperStatus(ML_PROG[k], el); }
+function mlDefaults(r, k) {
+  const base = ((RAD.station && RAD.station.call) || "N0CALL").toUpperCase().replace(/-\d+$/, "");
+  const rows = ((RAD.bandplan || {})[k] || []).map(x => ({...x}));
+  const keyed = ["hf", "vara", "fldigi"].includes(k);
+  const a = {kind: k, name: `${mlLabel(k)} (${r.name})`, call: base + (k === "aprs" ? "-10" : k === "hf" || k === "vhf" ? "-7" : ""),
+             audio: r.audio, ptt: keyed && r.cat ? "RIG 2 localhost:4532" : (r.ptt || ""), path: k === "aprs" ? ["WIDE2-1"] : [],
+             bw: 2300, preset: "psk31", _radio: r.key, _rows: rows};
+  if (k === "js8") { a.driver = RAD.platform === "linux" ? "jf8call" : "js8call"; delete a.ptt; delete a.path; if (a.driver === "js8call") a.audio = ""; }
+  mlFreq(a); return a;
+}
+function mlFreq(a) { a.freq = a._rows.filter(x => x.on).map(x => (+x.mhz).toFixed(3) + (x.side ? " " + x.side : "")).join(", "); }
+function mlChips(a, i) {
+  const att = ML_RULES[a.kind] || [];
+  return `<div class="mlb">${a._rows.map((x, j) => `<button class="fq ${x.on ? "t" : ""} ${att[j] === false ? "att" : ""}" title="${att[j] === false ? "Only while you're at the console" : "Unattended OK"}"
+    onclick="mlBand(${i},${j})">${x.on ? "✓ " : ""}${(+x.mhz).toFixed(3)}${x.side ? " " + x.side : ""}</button>`).join("")}</div>
+    <div class="small muted" style="margin-top:3px">From ${esc(a.audio || "your own program")}${a.ptt ? ", keyed " + (/^RIG/.test(a.ptt) ? "by CAT" : esc(a.ptt)) : ""}.
+      ${att.includes(false) ? "Dashed: only while you're at the console." : ""} Other frequencies and settings: the form below, or Details after Apply.</div>`;
+}
+function mlBand(i, j) { const a = RAD.adds[i]; a._rows[j].on = !a._rows[j].on; mlFreq(a); radCards(); }
+function mlRows(r) {
+  const out = [], have = new Set();
+  r.modes.forEach(m => {
+    const k = mlKindOf(m), gone = RAD.removes.includes(m.channel); have.add(k);
+    out.push(`<div class="ml ${gone ? "off gone" : "on"}"><button class="msw" role="switch" aria-checked="${!gone}" aria-label="${esc(m.mode)}" onclick="mlOff('${m.channel}')"></button>
+      <div><div class="mln">${esc(m.mode)}${gone ? ' <span class="chip">removed when you press Apply</span>' : ""}</div>
+        <div class="mlw mono">${m.freqs.map(f => f.mhz.toFixed(3) + (f.side ? " " + f.side : "")).join(", ") || "no frequency set"} <span style="font-family:inherit">· ${esc(m.program)}${m.receive_only ? " · receive only" : ""}</span></div>
+        <div id="mlh-${r.key}-${k}" class="small" style="display:none;margin-top:6px"></div></div>
+      <div class="mlst">${gone ? "" : mlStatus(r, k, true)} <button class="btn" style="padding:3px 10px" onclick="radEditMode('${m.channel}')">Details</button></div></div>`);
+  });
+  RAD.adds.forEach((a, i) => {
+    if (!(a._radio === r.key || (a.audio && a.audio === r.audio))) return;
+    have.add(a.kind);
+    out.push(`<div class="ml on"><button class="msw" role="switch" aria-checked="true" aria-label="${esc(a.name)}" onclick="RAD.adds.splice(${i},1);radCards();radAddForm()"></button>
+      <div><div class="mln">${esc(mlLabel(a.kind))} <span class="chip">new: press Apply to save</span></div>
+        ${a._rows ? mlChips(a, i) : `<div class="mlw mono">${esc(a.freq || "")}</div>`}
+        <div id="mlh-${r.key}-${a.kind}" class="small" style="display:none;margin-top:6px"></div></div>
+      <div class="mlst">${mlStatus(r, a.kind, true)}</div></div>`);
+  });
+  mlOffered(r).filter(([k]) => !have.has(k)).forEach(([k, label, what]) => out.push(`<div class="ml off"><button class="msw" role="switch" aria-checked="false" aria-label="${esc(label)}" onclick="mlOn('${r.key}','${k}')"></button>
+      <div><div class="mln">${esc(label)}</div><div class="mlw">${esc(what)}</div></div><div class="mlst"></div></div>`));
+  const both = mlOffered(r).length && mlOffered(r).length < ML_HF.length + ML_VHF.length;
+  return out.join("") + (both ? `<div class="small" style="margin-top:6px"><a href="#" style="color:var(--blue)" onclick="ML_SHOWALL['${r.key}']=!ML_SHOWALL['${r.key}'];radCards();return false">${ML_SHOWALL[r.key] ? "Show only this radio's usual modes" : "This radio does other bands too: show all modes"}</a></div>` : "")
+    + (r.modes.length || out.length ? "" : `<div class="small muted" style="padding:8px 0">No modes yet.</div>`);
+}
+async function mlOn(rk, k) {
+  const r = OA.radios.find(x => x.key === rk); if (!r) return;
+  RAD.adds.push(mlDefaults(r, k)); radCards(); radAddForm();
+  if (!ML_RULES[k]) {
+    const rows = ((RAD.bandplan || {})[k] || []);
+    try { const res = await api("/api/radios/rules", {json: {kind: k, freqs: rows.map(x => x.mhz.toFixed(4) + (x.side ? " " + x.side : "")), preset: "psk31", bw: 2300}});
+          ML_RULES[k] = res.rules.map(x => x.auto); radCards(); } catch (e) { /* the tags are a hint; the guard decides */ }
+  }
+}
+function mlOff(ch) {
+  const i = RAD.removes.indexOf(ch); if (i >= 0) RAD.removes.splice(i, 1); else RAD.removes.push(ch);
+  const c = $("#rc-" + ch); if (c) { c.style.opacity = i >= 0 ? "" : ".45"; const b = c.querySelector("button"); if (b) b.textContent = i >= 0 ? "Remove" : "Undo remove"; }
+  radCards();
+}
+function mlNews(r) {
+  const sk = "hamlet.modes.seen." + (r.audio || r.name);  // the sound card stays put when radios are renamed or reordered
+  const seen = JSON.parse(localStorage.getItem(sk) || "null");
+  const off = mlOffered(r).filter(([k]) => !r.modes.some(m => mlKindOf(m) === k)).map(x => x[0]);
+  const fresh = off.filter(k => !(seen || []).includes(k));  // first look at this radio: every mode it could also do
+  return fresh.length ? `<div class="mlnew"><b style="color:var(--teal)">New</b><span class="small">Also available on this radio: ${fresh.map(mlLabel).map(esc).join(", ")}. Turn ${fresh.length > 1 ? "them" : "it"} on below.</span>
+    <span class="spacer"></span><button class="btn" onclick="localStorage.setItem(${esc(JSON.stringify(sk))}, JSON.stringify(${esc(JSON.stringify(mlOffered(r).map(x => x[0])))}));radCards()">OK</button></div>` : "";
+}
+async function mlLoadHelp() {  // the program state for the switches (cached; refreshed when the cards are drawn, at most every 20 s)
+  if (Date.now() - ML_HELP_T < 20000) return; ML_HELP_T = Date.now();
+  if (RAD.platform !== "linux") return;
+  await Promise.all(Object.values(ML_PROG).map(async n => { try { HELP[n] = await api(`/api/helpers/${n}`); } catch (e) { /* older server */ } }));
+  radCards();
+}
+async function mlEnsurePrograms(say) {  // before Apply: fetch/install what the new modes need; returns problems in words
+  const need = [...new Set(RAD.adds.map(a => ML_PROG[a.kind]).filter(Boolean))].filter(n => !(n === "jf8call" && RAD.platform !== "linux"));
+  const problems = [];
+  for (const n of need) {
+    let s; try { s = HELP[n] = await api(`/api/helpers/${n}`); } catch (e) { continue; }
+    if (!s.can_install || (s.installed && !s.missing.length)) continue;
+    const wait = async () => { for (let t = 0; t < 900; t += 2) { await new Promise(z => setTimeout(z, 2000)); s = HELP[n] = await api(`/api/helpers/${n}`);
+      if ((s.progress || {}).state !== "running" && (s.packages || {}).state !== "running") return; say(`⏳ ${s.label}: ${esc(((s.progress || {}).state === "running" ? s.progress : s.packages).step || "working")}…`); } };
+    if (!s.installed && (s.how === "download") && !s.space) { say(`⏳ Getting ${s.label} (${s.size_mb} MB)…`); try { await api(`/api/helpers/${n}/install`, {method: "POST"}); await wait(); } catch (e) { problems.push(`${s.label}: ${e.message}`); continue; } }
+    if (s.missing.length && s.helper && s.helper.ok) { say(`⏳ Installing what ${s.label} needs…`); try { await api(`/api/helpers/${n}/packages`, {method: "POST"}); await wait(); } catch (e) { problems.push(`${s.label}: ${e.message}`); continue; } }
+    if (!(s.installed && !s.missing.length)) problems.push(s.space || ((s.progress || {}).state === "failed" ? `${s.label}: ${s.progress.step}` : (s.packages || {}).state === "failed" ? `${s.label}: ${s.packages.step}`
+      : s.missing.length ? `${s.label} needs this run once over SSH: ${s.sudo}` : `${s.label} isn't installed`));
+  }
+  ML_HELP_T = 0; return problems;
 }
 async function radRename(key) {
   const r = OA.radios.find(x => x.key === key), name = prompt("Name for this radio (e.g. FT-991A, UV-K6):", r.name);
@@ -2391,7 +2519,7 @@ function radAddForm() {
      <span class="mono">${esc(a.call)}</span> <span class="muted">${esc(a.freq)} · ${esc(a.audio)}</span>
      <button class="btn" style="padding:2px 8px" onclick="RAD.adds.splice(${i},1);radAddForm()">✕</button></div>`).join("");
   const base = (($("#st-call") && $("#st-call").value) || RAD.station.call || "N0CALL").toUpperCase();
-  $("#radadd").innerHTML = `<b>Add a radio or a mode</b> <span class="small muted">(a mode on an existing radio: pick that radio's sound card)</span>
+  $("#radadd").innerHTML = `<b>Add a radio</b> <span class="small muted">(new hardware: pick what it's for and the sound card it's plugged into. For another mode on a radio above, use that radio's switches.)</span>
     ${pend ? `<div style="margin-top:8px">${pend}<div class="small muted">Pending: press Apply to save.</div></div>` : ""}
     <div class="grid" style="margin-top:6px">
       <div><label class="small" style="display:block;margin-top:8px">What is it for?<select id="ad-kind" style="display:block;width:100%;margin-top:3px">
@@ -2435,7 +2563,7 @@ function radAddForm() {
     if (k === "js8") { $("#ad-driver").value = RAD.platform === "linux" ? "jf8call" : "js8call"; js8Status(); }
     const hp = {vara: "xara", fldigi: "fldigi"}[k];
     $("#ad-helperst").style.display = hp && RAD.platform === "linux" ? "" : "none";
-    if (hp && RAD.platform === "linux") helperStatus(hp);
+    if (hp && RAD.platform === "linux") helperStatus(hp, $("#ad-helperst"));
     adJs8Fields();
     if (k === "hf" || k === "vara" || k === "fldigi") $("#ad-ptt").value = RAD.platform === "win32" ? (RAD.rig && RAD.rig.device ? `${RAD.rig.device} RTS` : "") : "RIG 2 localhost:4532";
   };
@@ -2467,21 +2595,22 @@ async function js8Status() {
   if ($("#ad-driver").value === "js8call") {
     el.innerHTML = `<span class="muted">In JS8Call: <b>File → Settings → Reporting</b>: tick <b>Enable TCP Server API</b> (port 2442) and <b>Accept TCP Requests</b>.
       Set JS8Call's radio to <b>Hamlib NET rigctl</b>, <span class="mono">127.0.0.1:4532</span>, so it shares the radio with HAMLET.</span>`; return; }
-  helperStatus("jf8call");
+  helperStatus("jf8call", $("#ad-js8st"));
 }
 // Helper programs (helpers.py): JF8Call, XARA, fldigi. A ready-made download where there is one (a Pi on Pi OS 64-bit);
 // the system packages through the package helper (`hamlet setup packages`, once) or else the command to run over SSH.
-let HELP = {}, helpT = {};
+let HELP = {}, helpT = {}, HELP_BOX = {};
 const HELPBOX = {jf8call: "#ad-js8st", xara: "#ad-helperst", fldigi: "#ad-helperst"};
 function cmdBox(c) { return `<div class="mono" style="background:#0f1b27;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:4px;user-select:all">${esc(c)}</div>`; }
 function warnBox(t) { return `<div class="alert" style="margin:4px 0">⛔ <span style="white-space:pre-wrap">${esc(t)}</span></div>`; }
 function minsSince(t) { return t ? Math.max(0, Math.round((Date.now() / 1000 - t) / 60)) : 0; }
-async function helperStatus(name) {
-  const el = $(HELPBOX[name]); if (!el) return;
+async function helperStatus(name, box) {
+  if (box) HELP_BOX[name] = box;
+  const el = box || HELP_BOX[name] || $(HELPBOX[name]); if (!el) return;
   let s; try { s = HELP[name] = await api(`/api/helpers/${name}`); } catch (e) { el.textContent = e.message; return; }
   if (name === "jf8call") JS8 = s;
   const p = s.progress || {}, k = s.packages || {}, L = esc(s.label);
-  const poll = () => { clearTimeout(helpT[name]); helpT[name] = setTimeout(() => helperStatus(name), 3000); };
+  const poll = () => { clearTimeout(helpT[name]); helpT[name] = setTimeout(() => helperStatus(name, box), 3000); };
   if (p.state === "running") {
     el.innerHTML = `⏳ ${s.how === "build" ? "Building" : "Installing"} ${L}: ${esc(p.step || "")} <span class="muted">(${minsSince(p.started)} min so far; you can keep using HAMLET)</span>`;
     poll(); return; }
@@ -2665,14 +2794,19 @@ function radCollect() {
   const g = id => { const el = $("#" + id); return el ? el.value.trim() : ""; };
   const station = {call: g("st-call") || RAD.station.call, grid: g("st-grid"), sysop: g("st-sysop"),
                    lat: g("st-lat"), lon: g("st-lon"), listen_only: !$("#st-tx").checked};
-  return {station, channels: chans.filter(c => !RAD.removes.includes(c.key)), rig, add: RAD.adds, remove: RAD.removes};
+  const add = RAD.adds.map(a => Object.fromEntries(Object.entries(a).filter(([k]) => !k.startsWith("_"))));  // _rows/_radio: the switches' own
+  return {station, channels: chans.filter(c => !RAD.removes.includes(c.key)), rig, add, remove: RAD.removes};
 }
 $("#radreload").onclick = () => { RAD = null; loadRadios(); toast("Reloaded from hamlet.toml"); };
 // station callsign typed -> refresh the suggested SSIDs in the add form
 document.addEventListener("change", e => { if (e.target && e.target.id === "st-call" && RAD) { const k = $("#ad-kind"); if (k) k.onchange(); } });
 $("#radapply").onclick = async () => {
   if (!confirm("Apply radio settings? Programs whose settings changed restart (a few seconds off the air), then HAMLET restarts.")) return;
-  $("#radapply").disabled = true; $("#radmsg").innerHTML = `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text)">⏳ Applying: writing files, restarting what changed, checking it comes back…</div>`;
+  $("#radapply").disabled = true;
+  const say = t => { $("#radmsg").innerHTML = `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text)">${t}</div>`; };
+  const probs = await mlEnsurePrograms(say);
+  if (probs.length && !confirm("Some programs for the new modes aren't ready:\n\n• " + probs.join("\n• ") + "\n\nSave the modes anyway? They show as not running until that's done.")) {
+    $("#radmsg").innerHTML = `<div class="alert">Not applied. ${probs.map(esc).join("<br>")}</div>`; $("#radapply").disabled = false; radCards(); return; } $("#radmsg").innerHTML = `<div class="alert" style="background:#132a3d;border-color:#2d5a80;color:var(--text)">⏳ Applying: writing files, restarting what changed, checking it comes back…</div>`;
   try {
     const r = await api("/api/radios/apply", {json: radCollect()});
     if (r.rolled_back) {  // say so loudly and show what's really in effect: the edited form must not look saved

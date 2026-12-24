@@ -492,6 +492,14 @@ Everything on it is **receive only**; linger is on.
     - **Still to do:** publish the `helpers-1` release (Rich's OK; not "latest"); `hamlet setup packages` on a real Pi
       (needs Rich's sudo, try .220); release 0.6.4; website install guide (32 GB, setup packages); the first install
       step's apt line could add the run-time libraries.
+    - **Part 2 BUILT 2026-12-24 (on main, not released):** Radios cards have a Modes checklist (`mlRows` etc. in
+      index.html): existing modes = switches (off = remove on Apply), offered modes from the radio's coverage (HF if
+      CAT or HF freqs; VHF otherwise; "show all modes" link; none for receive-only/remote radios); switch on = an add
+      with the radio's sound card/PTT (CAT -> RIG 2) and band-plan freqs as chips (attended dashed, via
+      /api/radios/rules); Apply first fetches JF8Call/XARA and installs packages via the helper
+      (`mlEnsurePrograms`), asks if something needs SSH. "New: also available" note per radio (localStorage by sound
+      card). Add a radio form kept, retitled for new hardware. `hamlet setup` fetches JF8Call/XARA on a Pi and lists
+      their libraries + `hamlet setup packages` in Still to do. Checked in a browser against the simulator.
     - **Part 2 (agreed 2026-12-24):** fetch JF8Call/XARA and their libraries during `hamlet setup` and Upgrade on a Pi
       (no Install buttons for them); ask about fldigi at setup; per-radio Modes checklist instead of Add a mode
       (see 41, mockups `radios-v2/` and `modes-checklist/`).

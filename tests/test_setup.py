@@ -73,3 +73,30 @@ def test_dry_run_changes_nothing(tmp_path):
     s.run()
     assert not (tmp_path / "data").exists() and not (tmp_path / "units").exists()
     assert not any("enable" in c for c in sysops.cmds)
+
+
+def test_setup_on_a_pi_fetches_the_ready_made_helpers_and_lists_their_libraries(tmp_path, monkeypatch):
+    """To-do 48 part 2: JF8Call and XARA come with HAMLET, so a new station never sees an Install button for them."""
+    from hamlet import helpers as H
+    from hamlet import pkghelper as P
+    from hamlet.setupcmd import Setup
+    got = []
+    monkeypatch.setattr(H, "find", lambda name, cfg=None: None)
+    monkeypatch.setattr(H, "install_prebuilt", lambda p, data, **kw: got.append(p.name) or f"/home/u/bin/{p.name}")
+    monkeypatch.setattr(H, "missing_packages", lambda pkgs, run=None: [x for x in pkgs if x in ("libqt6core6t64", "libasound2t64")])
+    monkeypatch.setattr(P, "available", lambda run=None: {"ok": False, "why": "not set up"})
+    s = Setup(data=tmp_path / "data", unit_dir=tmp_path / "units", hamlet_bin="/home/u/.local/bin/hamlet",
+              sysops=FakeSys(), groups={"audio", "dialout"}, out=lambda *a: None, helpers=True, tag="debian13-arm64")
+    report = s.run()
+    assert got == ["jf8call", "xara"]
+    assert "sudo apt install -y libqt6core6t64 libasound2t64" in report
+    assert "hamlet setup packages" in report
+
+
+def test_setup_elsewhere_skips_the_helpers(tmp_path, monkeypatch):
+    from hamlet import helpers as H
+    from hamlet.setupcmd import Setup
+    monkeypatch.setattr(H, "install_prebuilt", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no download")))
+    s = Setup(data=tmp_path / "data", unit_dir=tmp_path / "units", hamlet_bin="/x/hamlet", sysops=FakeSys(),
+              groups={"audio", "dialout"}, out=lambda *a: None, helpers=True, tag="")
+    assert "JF8Call" not in s.run()
