@@ -21,6 +21,12 @@ Paused 2026-12-24 night after relay chat (to-do 53 piece 3, built and deployed).
 - **Backups tonight:** `~/hamlet-pi-backup/2026-12-24-pause/` (both Pis).
 - **Not verified on the air:** an APRS message sent from the new Operate pane; a real held CALL + Send; JF8Call
   auto-reply lines; the CW skimmer in HAMLET (not built); plus the older list further down.
+- **Listen-only panes in Operate** (`c465ec9`..`b326326`): one small "RX only" pane per SDR mode (CW, PSK31, Olivia,
+  JS8, HF packet) with its decodes, CQs/calls to you highlighted, Answer… -> Go, raw/clean (CW raw by default),
+  Show/Hide = `[console] op_listen`. fldigi modes now show their recent receive window after a reconnect
+  (`text.get_rx`, display only, never answered). **CW is thin:** fldigi-cw copies one signal at 14.060 with squelch 30,
+  so mostly noise; the real CW source is the skimmer (to-do 51), which can feed the same pane. Olivia copied a real
+  N0AN/K5US QSO 2026-12-24.
 - **Relay chat** is built and on .228 but **switched off** (Switchboard → Relay chat). To try on air: switch on, an
   APRS station sends `CALL <a JS8 station heard>`; the first JS8 line needs Rich at the console (else Needs you).
 - **Next:** Rich tries the Radios switches + Operate/Switchboard on air -> 0.6.4 (lots on main since 0.6.3) ->

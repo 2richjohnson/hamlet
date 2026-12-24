@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-24 (night) Listen-only panes
+- Rich asked for CW decodes somewhere useful: Operate now has an "RX only" pane per SDR mode with its decodes.
+  The single-frequency CW decoder hears little; the skimmer is the way to real CW copy.
+
 ## 2026-12-24 Operator console rework, SDR growth
 - JF8Call answers SNR?/INFO?/GRID?/STATUS?/HEARING? by itself; HAMLET now shows those replies (`[auto]`) and
   heartbeat replies in plain words. Fixed `@SNR?` getting the menu card too.
