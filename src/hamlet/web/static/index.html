@@ -348,7 +348,9 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .op-ropanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:8px}
 .op-ropane{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;min-width:0}
 .op-roconv{height:170px;font-size:12.5px}
-.op-ropane .op-hd{flex-wrap:nowrap;min-width:0}
+.op-ropane .op-hd{flex-wrap:nowrap;min-width:0;margin-bottom:2px}
+.op-ropane .op-freq{white-space:nowrap}
+.op-rosub{display:flex;gap:6px;align-items:center;margin-bottom:6px;font-size:12px}
 .op-ropane .op-radio{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .btn.op-sm{padding:2px 9px;font-size:12px}
 .op-empty{color:var(--muted)}
@@ -1623,10 +1625,11 @@ function opListen() {
         <span class="small muted">${rx.length} mode${rx.length > 1 ? "s" : ""} on a receiver that can't transmit. CQs and calls to you are highlighted.</span>
         <span class="spacer"></span><button class="btn op-rotoggle">${opRoShow() ? "Hide" : "Show"}</button></div>
       ${opRoShow() ? `<div class="op-ropanes">${rx.map(c => `<div class="op-pane op-ropane" data-ch="${esc(c.key)}">
-        <div class="op-hd"><b class="op-radio">${esc(((OA && OA.radios || []).find(r => r.modes.some(m => m.channel === c.key)) || {}).name || c.name)}</b><span class="op-mode">${esc(opModeLabel(c))}</span>
-          <span class="op-freq mono">${esc(opRoFreq(c))}</span><span class="op-ro" title="This receiver can't transmit">RX only</span><span class="spacer"></span>
-          ${c.kind === "keyboard" ? `<label class="small" title="Raw shows everything the decoder prints, noise included. Clean shows only lines with a callsign."><input type="checkbox" class="op-raw"> raw</label>` : ""}
+        <div class="op-hd"><b class="op-radio">${esc(((OA && OA.radios || []).find(r => r.modes.some(m => m.channel === c.key)) || {}).name || c.name)}</b>
+          <span class="op-freq mono">${esc(opRoFreq(c))}</span><span class="spacer"></span>
           <button class="btn op-answer op-sm" title="Answer from a radio that can transmit: opens the Dashboard (pick radio, mode, frequency, Go)">Answer…</button></div>
+        <div class="op-rosub"><span class="op-mode">${esc(opModeLabel(c))}</span><span class="op-ro" title="This receiver can't transmit">RX only</span>
+          ${c.kind === "keyboard" ? `<label class="small" title="Raw shows everything the decoder prints, noise included. Clean shows only lines with a callsign."><input type="checkbox" class="op-raw"> raw</label>` : ""}</div>
         <div class="op-conv op-roconv"></div></div>`).join("")}</div>` : ""}`;
     el.querySelector(".op-rotoggle").onclick = async () => {
       const v = !opRoShow();
