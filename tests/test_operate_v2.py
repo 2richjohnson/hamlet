@@ -74,6 +74,9 @@ def test_call_log_lines_read_in_plain_words():
     from hamlet.web.api import _call_words
     assert _call_words("CALL KD4AAA from K4LMN-9: js8 JS8 7.078 attended (local/remote control, §97.109)") == \
         ("K4LMN-9 called KD4AAA", "asked him on JS8 7.078")
+    assert _call_words("CALL KD4AAA from K4LMN-9: js8 JS8 7.078 7.078 MHz is outside the segments")[1] == "asked him on JS8 7.078"
+    assert _call_words("CALL KD4AAA from K4LMN-9: held JS8 7.078 7.078 MHz is outside")[1] == \
+        "waiting for you (Needs you): he was heard on JS8 7.078"
     assert _call_words("CALL W2CCC from K4LMN-9: none") == ("K4LMN-9 called W2CCC", "not heard here: offered to take a message")
     assert _call_words("CALL W2CCC from K4LMN-9: here APRS 144.390") == ("K4LMN-9 called W2CCC", "on the same mode: told to call him direct")
     assert _call_words("CALL W2CCC from K4LMN-9: far JS8 7.078 not heard lately")[1] == "last heard on JS8 7.078, not lately: offered a message"

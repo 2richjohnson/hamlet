@@ -481,6 +481,12 @@ class Station:
         ok, rule = self.guard._decide(ch, "unprompted", None, self.guard.state())
         return ok, rule
 
+    def _needs_op(self, ch: Channel) -> bool:
+        """Refused now, but the guard would allow it with the operator at the station: a job for "Needs you"."""
+        if self._call_may(ch)[0]:
+            return False
+        return self.guard._decide(ch, "unprompted", None, "attended")[0]
+
     def _call_locate(self, target: str, caller_channel: str):
         from .calls import Where
         b = base_call(target)
@@ -512,7 +518,8 @@ class Station:
             ok, why = self._call_may(ch)
             if ok and ch.kind == "keyboard":
                 ok, why = self.keyboard_ready(ch)
-            return Where(ch.kind, label, seen, ok, why, key, row["call"])
+            needs = not ok and self._needs_op(ch) and (ch.kind != "keyboard" or self.keyboard_ready(ch)[0])
+            return Where(ch.kind, label, seen, ok, why, key, row["call"], needs_op=needs)
         return Where("far", label, seen, False, "no way to call him on that mode yet", key, row["call"])
 
     def _call_probe(self, w, text: str, on_fail=None) -> bool:

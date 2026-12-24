@@ -25,6 +25,7 @@ CALLS_PER_HOUR = 3
 DECLINED_S = 60 * 60          # after an N, don't ask that ham again for an hour
 WAIT_S = {"aprs": 4 * 60, "session": 3 * 60, "js8": 6 * 60, "keyboard": 6 * 60}
 OFFER_S = 10 * 60             # "Leave a message? Y/N" stays open this long
+HOLD_S = 10 * 60              # a call that needs the operator waits this long for his Send / Don't
 YES, NO = {"Y", "YES", "YEP", "OK"}, {"N", "NO", "NOPE"}
 
 
@@ -42,6 +43,7 @@ class Where:
     why: str = ""            # why we can't ask, for the log
     channel: str = ""
     dest: str = ""           # exact call heard (with SSID)
+    needs_op: bool = False   # can't ask now, but could with the operator at the station: hold it for him
 
 
 @dataclass
@@ -53,8 +55,9 @@ class Call:
     where: Where
     started: float
     deadline: float
-    state: str = "asking"    # asking | done
+    state: str = "asking"    # held (waiting for the operator) | asking | done
     events: list = field(default_factory=list)
+    text: str = ""           # what we'll send the target
 
 
 class CallDesk:
@@ -79,6 +82,10 @@ class CallDesk:
         b = self.base(target)
         return next((c for c in self.calls.values() if self.base(c.target) == b and c.state == "asking"), None)
 
+    def _busy(self, target: str) -> bool:
+        b = self.base(target)
+        return any(self.base(c.target) == b and c.state in ("asking", "held") for c in self.calls.values())
+
     def _offer(self, caller: str, target: str, channel: str, text: str) -> str:
         self.offers[caller] = {"target": target, "channel": channel, "until": self.now() + OFFER_S, "typing": False}
         return text + " Leave a message? Y/N"
@@ -94,7 +101,7 @@ class CallDesk:
             return "That's you! CALL <call> to reach someone else."
         if self.base(target) == self.base(self.mycall):
             return "That's this hamlet. ? for the menu, CHAT to page the operator."
-        if caller in self.calls and self.calls[caller].state == "asking":
+        if caller in self.calls and self.calls[caller].state in ("asking", "held"):
             return f"Still looking for {self.calls[caller].target}. Stand by."
         q = self._recent.setdefault(caller, collections.deque())
         while q and self.now() - q[0] > 3600:
@@ -104,16 +111,23 @@ class CallDesk:
         q.append(self.now())
         if self.now() - self.declined.get(self.base(target), -1e9) < DECLINED_S:
             return f"{target} can't talk right now. MSG {target} <text> to leave a message."
-        if self._by_target(target):
+        if self._busy(target):
             return f"Someone is already calling {target}. MSG {target} <text> to leave a message."
         w = self.locate(target, channel)
-        self.log(caller, target, f"CALL {target} from {caller}: {w.how} {w.label} {w.why}".strip())
+        how = "held" if (not w.can_ask and w.needs_op) else w.how  # held = waiting for the operator's Send / Don't
+        self.log(caller, target, f"CALL {target} from {caller}: {how} {w.label} {w.why}".strip())
         if w.how == "here":
             return f"{target} was heard on this mode {ago(self.now() - (w.seen or self.now()))}. Call him direct, or MSG {target} <text>."
         if w.how == "none":
             return self._offer(caller, target, channel, f"{target} not heard here.")
+        heard = ago(self.now() - (w.seen or self.now()))
+        if not w.can_ask and w.needs_op:  # only with the operator at the station: hold it for his Send / Don't
+            c = Call(caller, target, channel, self.label_of(channel), w, self.now(), self.now() + HOLD_S, state="held")
+            c.text = f"{caller} ({c.caller_label}) wants you via {self.mycall}. Y, N or SKED <when>?"
+            self.calls[caller] = c
+            return f"Looking for {target}: heard {heard} on {w.label}. Asking the operator to call him: stand by, up to {HOLD_S // 60} min."
         if not w.can_ask:
-            return self._offer(caller, target, channel, f"{target} heard {ago(self.now() - (w.seen or self.now()))} on {w.label}, "
+            return self._offer(caller, target, channel, f"{target} heard {heard} on {w.label}, "
                                                         "I can't call him from here now.")
         c = Call(caller, target, channel, self.label_of(channel), w, self.now(), self.now() + WAIT_S.get(w.how, 300))
         text = f"{caller} ({c.caller_label}) wants you via {self.mycall}. Y, N or SKED <when>?"
@@ -179,8 +193,43 @@ class CallDesk:
         self.notify(c.caller, c.channel, self._offer(c.caller, c.target, c.channel,
                                                      f"No answer from {c.target} ({c.where.label})."))
 
+    # ------------------------------------------------------------------ the operator's Send / Don't
+    def needs(self) -> list[dict]:
+        return [{"caller": c.caller, "target": c.target, "via": c.where.label, "air": c.text, "why": c.where.why,
+                 "since": c.started, "expires": c.deadline, "caller_via": c.caller_label}
+                for c in self.calls.values() if c.state == "held"]
+
+    def approve(self, caller: str) -> tuple[bool, str]:
+        c = self.calls.get(caller.upper())
+        if not c or c.state != "held" or self.now() > c.deadline:
+            return False, "nothing waiting for that caller (answered or expired)"
+        c.state, c.deadline = "asking", self.now() + WAIT_S.get(c.where.how, 300)
+        self.log(c.caller, c.target, f"the operator sent {c.caller}'s call to {c.target} ({c.where.label})")
+        if not self.probe(c.where, c.text, lambda: self._no_answer(c, "no ack")):
+            c.state = "done"
+            self.calls.pop(c.caller, None)
+            self.notify(c.caller, c.channel, self._offer(c.caller, c.target, c.channel, f"Couldn't send to {c.target}."))
+            return False, "the guard or the program refused it"
+        return True, f"asking {c.target} on {c.where.label}"
+
+    def decline(self, caller: str) -> tuple[bool, str]:
+        c = self.calls.get(caller.upper())
+        if not c or c.state != "held":
+            return False, "nothing waiting for that caller"
+        self._give_up(c, f"The operator can't call {c.target} now.", "the operator said don't")
+        return True, f"{c.caller} is offered to leave a message"
+
+    def _give_up(self, c: Call, text: str, why: str) -> None:
+        c.state = "done"
+        self.calls.pop(c.caller, None)
+        self.log(c.caller, c.target, f"{c.caller} calling {c.target}: not sent ({why})")
+        self.notify(c.caller, c.channel, self._offer(c.caller, c.target, c.channel, text))
+
     def tick(self) -> None:
         t = self.now()
+        for c in list(self.calls.values()):
+            if c.state == "held" and t > c.deadline:
+                self._give_up(c, f"Couldn't reach {c.target}: the operator isn't at the station.", "no answer from the operator")
         for c in list(self.calls.values()):
             if c.state == "asking" and t > c.deadline:
                 self._no_answer(c, "timed out")

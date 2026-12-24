@@ -89,13 +89,18 @@ def _call_words(text: str) -> tuple[str, str]:
     m = re.match(r"^CALL (\S+) from (\S+): (\w+) ?(.*)$", text)
     if m:
         target, caller, how, rest = m.groups()
-        where = (re.match(r"^(\S+(?: \S+)? [\d.]+)", rest) or re.match(r"^(\S+)", rest) or [None, ""])[1] if rest else ""
+        where = (re.match(r"^(\S+(?: [A-Za-z]\S*)? [\d.]+)", rest) or re.match(r"^(\S+)", rest) or [None, ""])[1] if rest else ""
         res = {"none": "not heard here: offered to take a message",
+               "held": f"waiting for you (Needs you): he was heard on {where}",
                "here": "on the same mode: told to call him direct",
                "far": f"last heard on {where}, not lately: offered a message"}.get(how, f"asked him on {where}" if where else "asked him")
         return f"{caller} called {target}", res
     m = re.match(r"^(.*?) \((.+)\)$", text)
     return (m.group(1), m.group(2)) if m else (text, "")
+
+
+class NeedsReq(BaseModel):
+    send: bool
 
 
 class CloseReq(BaseModel):
@@ -609,9 +614,19 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             today.append({"ts": m["ts"], "what": "Message", "detail": f"{m['frm']} left a message for {m['to_call']} ({m['via']})",
                           "result": res})
         today.sort(key=lambda t: -t["ts"])
-        return {"live": live, "offers": offers, "today": today[:100],
+        needs = [dict(n, expires_in=max(0, round(n["expires"] - now))) for n in h.station.calls.needs()]
+        return {"live": live, "offers": offers, "today": today[:100], "needs": needs,
                 "settings": {"calls_per_hour": C.CALLS_PER_HOUR, "declined_min": C.DECLINED_S // 60,
                              "offer_min": C.OFFER_S // 60, "waits_s": C.WAIT_S, "relay": False}}
+
+    @app.post("/api/switchboard/needs/{caller}", dependencies=A)
+    def switchboard_needs(caller: str, req: NeedsReq):
+        """The operator's Send / Don't on a held item. Pressing it means he's at the console."""
+        h.station.guard.activity()
+        ok, why = (h.station.calls.approve if req.send else h.station.calls.decline)(caller)
+        if not ok:
+            raise HTTPException(409, why)
+        return {"ok": True, "detail": why}
 
     START_TABS = {"flow", "dash", "map", "mon", "msg", "mail", "chat", "op", "sb", "term", "site", "radios"}
 

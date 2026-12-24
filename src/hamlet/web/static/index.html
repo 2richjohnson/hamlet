@@ -359,6 +359,21 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .sb-set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;font-size:13px}
 .sb-set .v{font-family:var(--mono);text-align:right}
 .sb-soon{color:var(--muted);font-size:12.5px}
+.sb-needhelp{margin-top:8px}
+.nd-item{border:1px solid var(--amber);background:var(--panel2);border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.nd-what{font-size:14px}
+.nd-why{font-size:12.5px;color:var(--muted);margin-top:2px}
+.nd-air{font:12.5px var(--mono);margin-top:5px;word-break:break-word}
+.nd-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+/* the corner card: on every tab except the Switchboard, like a new-mail alert */
+.nd-pop{position:fixed;right:16px;bottom:16px;width:360px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--amber);
+  border-left:4px solid var(--amber);border-radius:12px;padding:10px 12px;box-shadow:0 8px 28px #0008;z-index:30;animation:ndin .25s ease-out}
+.nd-pop .nd-hd{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.nd-pop .nd-hd b{color:var(--amber);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.nd-x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:17px;line-height:1;margin-left:auto}
+body.nd-room main{padding-bottom:220px}
+@keyframes ndin{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.nd-pop{animation:none}}
 </style>
 </head>
 <body>
@@ -391,7 +406,7 @@ button.warn{border-color:var(--amber);color:var(--amber)}
   <button data-t="mail">Mail</button>
   <button data-t="chat">Chat<span class="badge" id="bchat" style="display:none"></span></button>
   <button data-t="op">Operate</button>
-  <button data-t="sb">Switchboard</button>
+  <button data-t="sb">Switchboard<span class="badge" id="bsb" style="display:none"></span></button>
   <button data-t="term">Terminal</button>
   <button data-t="site">Site editor</button>
   <button data-t="radios">Radios</button>
@@ -563,8 +578,9 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 <section id="sb">
   <div class="sb-grid">
     <div>
-      <div class="card sb-card"><h3>Needs you</h3><div class="sb-soon">Nothing waits for you. Coming next: the sends the guard holds until you
-        say Send (a CALL asking a ham on HF, a missed-call offer), with a card in the corner of every tab.</div></div>
+      <div class="card sb-card"><h3>Needs you <span class="badge" id="sb-needn" style="display:none"></span></h3><div id="sb-needs"></div>
+        <div class="sb-soon sb-needhelp">What the guard holds until you say Send: today, a CALL asking a ham on HF while you're away.
+          Nothing here is ever sent by itself; if you don't answer in time, the caller is offered to leave a message.</div></div>
       <div class="card sb-card"><h3>Live now</h3><div id="sb-live"></div></div>
       <div class="card sb-card"><h3>Today</h3><div id="sb-today"></div></div>
     </div>
@@ -715,6 +731,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   if (b.dataset.t === "term") termQuick();
   if (b.dataset.t === "op") opShow();
   if (b.dataset.t === "sb") sbLoad();
+  ndDraw();
   if (b.dataset.t === "flow") wfRender();
   if (b.dataset.t === "radios" && !RAD) loadRadios();
 });
@@ -729,7 +746,7 @@ async function refresh() {
   $("#hgrid").textContent = S.station.grid + "  ·  v" + S.version;
   const up = S.update; $("#hupd").style.display = up && up.show ? "inline-block" : "none";
   if (up && up.show) $("#hupd").textContent = `● ${up.latest} available`;
-  document.title = S.station.call + " · HAMLET";
+  document.title = (ND.list.length ? `(${ND.list.length}) ` : "") + S.station.call + " · HAMLET";  // (n) = items waiting for you
   const dwAll = !(S.status.dw_down || []).length;  // every radio's Direwolf, not just one of them
   pill("#pkiss", S.status.kiss && dwAll); pill("#pagw", S.status.agw && dwAll); ctlPill(S.status.control, S.status.lapse_in);
   if (S.channels.some(c => c.kind === "js8")) { $("#pjs8").style.display = ""; pill("#pjs8", S.status.js8); }
@@ -1539,6 +1556,8 @@ function opDraw(k) {
   opPreview(k);
   document.querySelectorAll(`#op-tabs [data-one]`).forEach(b => b.onclick = () => { OP.one = b.dataset.one; opBuild(); });
 }
+// JS8's alphabet is A-Z 0-9 space . - + ? ! \ / (the JS8/JF8Call varicode table): what HAMLET actually sends
+const js8Safe = s => String(s || "").toUpperCase().replace(/[:,=;]/g, " ").replace(/[^A-Z0-9 .\-+?!\\/@]/g, "").replace(/\s+/g, " ").trim();
 // The exact text that goes on the air, before you press Send
 function opPreview(k) {
   const p = opPaneOf(k), pane = opEl(k); if (!p || !pane) return;
@@ -1549,7 +1568,7 @@ function opPreview(k) {
     if (!to) { out.innerHTML = `<span class="op-warn">Pick a station first: an APRS message goes to one station.</span>`; return; }
     air = `${to}: ${t}`; if (t.length > 67) note = ` · ${t.length} characters: goes as several APRS messages`;
   } else if (p.c.kind === "js8") {
-    const s = t.toUpperCase(), safe = s.replace(/[:,=;]/g, " ").replace(/[^A-Z0-9 .\-+?!\\/@]/g, "").replace(/\s+/g, " ").trim();
+    const s = t.toUpperCase(), safe = js8Safe(t);
     air = `${to || "@ALLCALL"} ${safe}`; if (safe !== s.replace(/\s+/g, " ")) note = " · JS8 can't send : , = ; and some symbols, so they're swapped or dropped";
   } else air = to ? `${to} DE ${p.c.call} ${t} K` : (t.toUpperCase().includes(p.c.call.toUpperCase()) ? t : `${t} de ${p.c.call}`);
   out.innerHTML = `<span class="muted">On the air:</span> <span class="mono">${esc(air)}</span><span class="muted">${esc(note)}</span>`;
@@ -1589,7 +1608,8 @@ setInterval(() => { if (opOn()) { opLoadAll(); } }, 15000);
 // Read-only for now; the "Needs you" queue (sends the guard holds for you) and relay chat come next.
 let SB = null;
 const sbOn = () => $("#sb").classList.contains("on");
-async function sbLoad() { try { SB = await api("/api/switchboard"); } catch (e) { SB = {error: e.message}; } sbDraw(); }
+async function sbLoad() { try { SB = await api("/api/switchboard"); } catch (e) { SB = {error: e.message}; } sbDraw();
+  if (SB && SB.needs) { ND.list = SB.needs; ndDraw(); } }
 function sbDraw() {
   if (!SB) return;
   if (SB.error) { $("#sb-live").innerHTML = `<div class="sb-soon">${esc(SB.error)}</div>`; return; }
@@ -1608,6 +1628,47 @@ function sbDraw() {
     <span>Relay chat</span><span class="v">${s.relay ? "on" : "not built yet"}</span>`;
 }
 setInterval(() => { if (sbOn()) sbLoad(); }, 20000);
+
+// --- "Needs you": sends the guard holds for the operator. Switchboard card + a corner card on every other tab.
+const ND = {list: [], hidden: new Set(), busy: false};
+async function ndLoad() {
+  try { const r = await api("/api/switchboard"); ND.list = r.needs || []; if (sbOn()) { SB = r; sbDraw(); } } catch (e) { return; }
+  ndDraw();
+}
+function ndItem(n, pop) {
+  const mins = Math.max(1, Math.round(n.expires_in / 60));
+  return `<div class="${pop ? "" : "nd-item"}"><div class="nd-what">CALL: ask <b class="mono">${esc(n.target)}</b> on ${esc(n.via)} for <b class="mono">${esc(n.caller)}</b></div>
+    <div class="nd-why">${esc(n.caller)} asked on ${esc(n.caller_via || "")}. ${esc(n.why || "Only while you're at the station")}. Waits ${mins} more min.</div>
+    <div class="nd-air"><span class="muted">On the air:</span> ${esc(/^JS8/.test(n.via) ? js8Safe(n.target + " " + n.air) : n.target + " " + n.air)}</div>
+    <div class="nd-row"><button class="btn pri" data-nd="${esc(n.caller)}" data-send="1">Send</button><button class="btn" data-nd="${esc(n.caller)}" data-send="0">Don't</button>
+      ${pop ? `<button class="btn" data-ndopen="1">Open Switchboard</button>` : ""}</div></div>`;
+}
+function ndDraw() {
+  const n = ND.list.length;
+  document.title = (n ? `(${n}) ` : "") + document.title.replace(/^\(\d+\) /, "");
+  const b = $("#bsb"); b.textContent = n || ""; b.style.display = n ? "" : "none";
+  const c = $("#sb-needn"); c.textContent = n || ""; c.style.display = n ? "" : "none";
+  $("#sb-needs").innerHTML = n ? ND.list.map(x => ndItem(x, false)).join("") : `<div class="sb-soon">Nothing waits for you.</div>`;
+  let pop = $("#nd-pop"); if (pop) pop.remove();
+  document.body.classList.remove("nd-room");
+  const first = ND.list.find(x => !ND.hidden.has(x.caller + "|" + x.since));
+  if (first && !sbOn()) {
+    pop = document.createElement("div"); pop.id = "nd-pop"; pop.className = "nd-pop"; pop.setAttribute("role", "alert");
+    pop.innerHTML = `<div class="nd-hd"><b>Needs you</b><span>${n > 1 ? `1 of ${n}` : ""}</span>
+      <button class="nd-x" title="Hide until something new arrives" data-ndhide="${esc(first.caller + "|" + first.since)}">×</button></div>` + ndItem(first, true);
+    document.body.appendChild(pop); document.body.classList.add("nd-room");
+  }
+  document.querySelectorAll("[data-nd]").forEach(x => x.onclick = () => ndAnswer(x.dataset.nd, x.dataset.send === "1"));
+  document.querySelectorAll("[data-ndopen]").forEach(x => x.onclick = () => document.querySelector("nav button[data-t=sb]").click());
+  document.querySelectorAll("[data-ndhide]").forEach(x => x.onclick = () => { ND.hidden.add(x.dataset.ndhide); ndDraw(); });
+}
+async function ndAnswer(caller, send) {
+  if (ND.busy) return; ND.busy = true;
+  try { const r = await api("/api/switchboard/needs/" + encodeURIComponent(caller), {json: {send}}); toast(send ? "Sent: " + r.detail : "Not sent: " + r.detail); }
+  catch (e) { toast(e.message); }
+  ND.busy = false; ndLoad();
+}
+setInterval(ndLoad, 30000);
 
 
 // --- the user's own fldigi / JS8Call running beside HAMLET's: say so, and offer to hand over (never automatic)
@@ -3016,7 +3077,7 @@ function onEvent(e) {
   if (e.type === "keyboard_rx") { opRx(e); return; }
   if (e.type === "monitor") opMon(e);
   if (e.type === "link" && "tx" in e) opTx(e);
-  if (e.type === "call" && sbOn()) sbLoad();
+  if (e.type === "call") ndLoad();
   if (e.type === "hello") { addActivity(e); soon(); return; }
   switch (e.type) {
     case "monitor": addMonitor(e); mapSoon(); return;
@@ -3050,6 +3111,7 @@ refresh().then(() => {
 });
 connectWS();
 oaLoad();
+ndLoad();
 setInterval(oaGlance, 5000);  // live frequency in the radio cards (the picker below is left alone)
 if (window.Notification && Notification.permission === "default") document.body.addEventListener("click", () => Notification.requestPermission(), {once:true});
 setInterval(soon, 30000);
