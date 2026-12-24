@@ -2411,7 +2411,7 @@ function mlRows(r) {
       <div><div class="mln">${esc(m.mode)}${gone ? ' <span class="chip">removed when you press Apply</span>' : ""}</div>
         <div class="mlw mono">${m.freqs.map(f => f.mhz.toFixed(3) + (f.side ? " " + f.side : "")).join(", ") || "no frequency set"} <span style="font-family:inherit">· ${esc(m.program)}${m.receive_only ? " · receive only" : ""}</span></div>
         <div id="mlh-${r.key}-${k}" class="small" style="display:none;margin-top:6px"></div></div>
-      <div class="mlst">${gone ? "" : mlStatus(r, k, true)} <button class="btn" style="padding:3px 10px" onclick="radEditMode('${m.channel}')">Details</button></div></div>`);
+      <div class="mlst">${gone || m.receive_only ? "" : mlStatus(r, k, true)} <button class="btn" style="padding:3px 10px" onclick="radEditMode('${m.channel}')">Details</button></div></div>`);
   });
   RAD.adds.forEach((a, i) => {
     if (!(a._radio === r.key || (a.audio && a.audio === r.audio))) return;
