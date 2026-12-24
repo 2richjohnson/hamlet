@@ -557,3 +557,10 @@ Everything on it is **receive only**; linger is on.
 - RETEST on the LONG WIRE (antennas swapped): 15 min, 9 signals (was 3), best 34 dB SNR (was 16); readable copy, e.g.
   "CQ W1AW/0IA CQ W1AW/0IA ... K", "UR 5NN ... BK ... 73". Callsign extraction from raw text is noisy (fragments
   like A1AW/M1AW/R1AW from W1AW): a HAMLET tile must only count calls seen repeatedly or after CQ/DE. 14.4 % CPU.
+
+51. **TO DO (agreed 2026-12-24): CW skimmer tile with pluggable decoders (profiles, settings only).** Like
+    `profiles/fldigi.toml`: (a) audio decoders on the monitor Pi = command + sample rate + output-line pattern, fed by
+    sdrmulti `--wide` (first: csdr-cwskimmer; then csdr-rttyskimmer, ggmorse); (b) one reader for DX-cluster spot
+    lines (`DX de ...`) from any computer (CW Skimmer Server, RBN Aggregator, RBN). Swap or run side by side. Callsign
+    cleanup in HAMLET (count only repeated or after CQ/DE) before anything reaches heard. Profiles never run scripts,
+    never transmit. Order: tile + csdr-cwskimmer, spot reader, then RTTY/ggmorse to prove swapping. Replaces fldigi-cw.
