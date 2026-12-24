@@ -554,3 +554,6 @@ Everything on it is **receive only**; linger is on.
   Backups `~/bin/sdrmulti.py.pre-wide`, `sdr-multi.service.pre-wide`. Known: each sdr-multi restart hits the js8
   aplay FLOAT_LE race once, then self-heals (NRestarts +1). HAMLET CW tile shows 14.060 CW (dial + carrier).
   Decision pending (Rich): build the HAMLET skimmer tile now, or wait for a better SDR antenna.
+- RETEST on the LONG WIRE (antennas swapped): 15 min, 9 signals (was 3), best 34 dB SNR (was 16); readable copy, e.g.
+  "CQ W1AW/0IA CQ W1AW/0IA ... K", "UR 5NN ... BK ... 73". Callsign extraction from raw text is noisy (fragments
+  like A1AW/M1AW/R1AW from W1AW): a HAMLET tile must only count calls seen repeatedly or after CQ/DE. 14.4 % CPU.
