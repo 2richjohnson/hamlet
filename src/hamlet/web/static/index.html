@@ -734,7 +734,8 @@ function oaRender() {
   const f = sel.freqs.find(x => x.band === OApick.band) || sel.freqs[0];
   OApick.band = f.band;
   const tg = OAtags[sel.channel + "|" + f.mhz];
-  const autos = OA.radios.filter(x => OA.state[x.key] && OA.state[x.key].auto);
+  const autos = OA.radios.filter(x => OA.state[x.key] && OA.state[x.key].auto
+    && !x.modes.every(m => m.receive_only));  // an SDR monitor "radio" listens on its one mode: nothing was picked
   const note = autos.length && !localStorage.getItem("oaNoteSeen")
     ? `<div class="alert" style="margin-bottom:10px"><div style="width:100%"><b>HAMLET now runs one mode per radio.</b> It picked:
         ${autos.map(x => { const mm = x.modes.find(y => y.channel === OA.state[x.key].channel);
