@@ -526,3 +526,8 @@ Everything on it is **receive only**; linger is on.
     monitor TX line + Operate line + store.log: `W4ERJ → K1ABC: SNR -12 dB (JF8Call auto-reply)` (SNR = what we
     measured on the query); otherwise "JF8Call transmitted (not from the console)". Rich: "especially for the
     operating tab... and for any other requests from callers". Tests first.
+    **HB (Rich, same day):** include heartbeats. Already: heard HBs show in Monitor and Operate; a HB sent from the console
+    goes through the guard and shows as TX. Add: any HB JF8Call sends itself shows like the auto-replies; HB acks
+    addressed to us are labelled as such in Operate. JF8Call doesn't ack other stations' HBs (no code for it); keep it
+    that way unattended (an ack to an automatic HB isn't a reply to a station under control, §97.221(c)); maybe an
+    "ack heartbeats while I'm attended" option later.
