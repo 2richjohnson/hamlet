@@ -550,7 +550,7 @@ Everything on it is **receive only**; linger is on.
 - WIDE LIVE TEST done (2026-12-24 afternoon): sdr-multi now `--center 14066000` (14.070 would put the DC spike in
   PSK31's passband) + `--wide cwwide=14042000` (tap-only 48 kHz, 14.0423-14.0643, runs only while a client listens).
   15 min into csdr-cwskimmer: 14.4 % of one core; 3 signals (14.045, 14.046, 14.061; SNR 11-16 dB); fragments only
-  ("TU 57N" ≈ TU 5NN), no full callsign. Pipeline works; reception (SDR ~15 dB down, long wire) is the limit.
+  ("TU 57N" ≈ TU 5NN), no full callsign. Pipeline works; reception is the limit. CORRECTION (Rich): the SDR has the intermittent 20 m VERTICAL, the long wire is on the FT-991A; Rich will swap them and retest.
   Backups `~/bin/sdrmulti.py.pre-wide`, `sdr-multi.service.pre-wide`. Known: each sdr-multi restart hits the js8
   aplay FLOAT_LE race once, then self-heals (NRestarts +1). HAMLET CW tile shows 14.060 CW (dial + carrier).
   Decision pending (Rich): build the HAMLET skimmer tile now, or wait for a better SDR antenna.
