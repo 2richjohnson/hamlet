@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET mockup: Operate (one pane per radio) + Switchboard (HAMLET working for others)</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.ribbon{background:#3a2a0c;border-bottom:1px solid var(--amber);color:#ffd99a;padding:8px 18px;font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ribbon b{color:var(--amber);letter-spacing:.06em}
+.ribbon .spacer{flex:1}
+.ribbon button{background:transparent;border:1px solid #7a5a22;color:#ffd99a;border-radius:7px;padding:3px 10px;font:inherit;cursor:pointer}
+.ribbon button.on{background:#7a5a22;color:#fff}
+header{display:flex;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:#0f1c28}
+.brand{font-weight:800;letter-spacing:.04em}.brand b{color:var(--amber)}
+.call{font-family:var(--mono);color:var(--muted)}
+.pill{font-size:12px;border-radius:999px;padding:1px 9px;border:1px solid #2f6f63;color:var(--teal);background:#132e2a}
+.pill.away{border-color:#7a5a22;color:var(--amber);background:#2a200d}
+nav{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);background:#0f1c28;overflow-x:auto}
+nav span{padding:9px 12px;color:var(--muted);white-space:nowrap;cursor:default;border-bottom:2px solid transparent}
+nav span.go{cursor:pointer;color:#c9d6e2}
+nav span.on{color:var(--text);border-bottom-color:var(--amber)}
+nav span.gone{text-decoration:line-through;opacity:.5}
+.newb{font-size:10px;background:var(--teal);color:#06201c;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:700}
+.cnt{font-size:10.5px;background:var(--amber);color:#2a1c00;border-radius:999px;padding:0 5px;margin-left:5px;font-weight:700}
+main{max-width:1320px;margin:0 auto;padding:14px}
+.spacer{flex:1}.small{font-size:12.5px}.muted{color:var(--muted)}.mono{font-family:var(--mono)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{border-color:#3a5a78}.btn.pri{background:#1f5f8f;border-color:#2f7fb8}.btn.warn{border-color:#7a3a36;color:#ffb3ad}
+.btn.sm{padding:2px 9px;font-size:12px}
+.btn:focus-visible,.chipb:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.m{display:inline-block;font:600 10.5px/1.5 var(--mono);padding:0 5px;border-radius:4px;border:1px solid;white-space:nowrap}
+.m.APRS{color:#7ee0a0;border-color:#2f6f4a;background:#12291c}
+.m.JS8{color:#8fc7ff;border-color:#2d5a80;background:#11243a}
+.m.PSK31{color:#e6b8ff;border-color:#6a4a80;background:#24163a}
+.m.SDR{color:#9fb0c0;border-color:#3a4a5a;background:#18222c;border-style:dashed}
+.ok{color:var(--green)}.held{color:var(--amber)}.bad{color:var(--red)}
+.auto{font-size:10.5px;color:#9fb0c0;border:1px solid #3a4a5a;border-radius:4px;padding:0 4px;margin-right:4px}
+/* operate */
+.panes{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}
+@media (max-width:720px){.panes{grid-template-columns:minmax(0,1fr)}}
+.pane .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.pane .hd b{font-size:14.5px}
+.txl{font:700 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:0 6px;color:var(--muted)}
+.txl.on{background:var(--red);border-color:var(--red);color:#fff}
+.verd0{font-size:12.5px;color:var(--muted);margin:-2px 0 8px}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.chipb{background:#162838;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:2px 9px;font:12px var(--mono);cursor:pointer}
+.chipb.on{background:#18304a;border-color:#2f7fb8}
+.chipb .u{background:var(--amber);color:#2a1c00;border-radius:999px;font-size:10px;font-weight:700;padding:0 5px;margin-left:4px}
+.conv{height:300px;overflow-y:auto;background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ln{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:5px 2px;border-bottom:1px dashed #1b2d3f}
+.ln:last-child{border-bottom:0}
+.ln .t{font:12px var(--mono);color:var(--muted)}
+.who{font:600 12.5px var(--mono)}
+.ln.tx .who{color:var(--amber)}
+.txt{font-family:var(--mono);font-size:13px;word-break:break-word}
+.st{font-size:11.5px;color:var(--muted);margin-top:1px}
+.also{font-size:12px;color:var(--muted);margin:6px 0 0}
+.comp{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.comp input{background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 8px;font:13px var(--mono)}
+.comp .to{width:110px;text-transform:uppercase}.comp .tx{flex:1;min-width:180px}
+.preview{font:12px var(--mono);color:#c9d6e2;background:#0b141d;border:1px dashed #2a4257;border-radius:8px;padding:5px 9px;margin-top:6px;word-break:break-word}
+.macros{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.listen{margin-top:12px}
+.dec{display:grid;grid-template-columns:44px 64px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 2px;border-bottom:1px dashed #1b2d3f;font-size:12.5px}
+.dec:last-child{border-bottom:0}
+/* switchboard */
+.sbgrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px;align-items:start}
+@media (max-width:980px){.sbgrid{grid-template-columns:minmax(0,1fr)}}
+.sbgrid > div > .card{margin-bottom:12px}
+.q{border:1px solid #7a5a22;background:#221a0b;border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.q .what{font-size:13.5px}
+.q .why{font-size:12px;color:var(--muted);margin-top:3px}
+.q .air{font:12px var(--mono);color:#ffe2b0;margin-top:5px;word-break:break-word}
+.q .row{margin-top:7px}
+.empty{color:var(--muted);font-size:13px;padding:6px 2px}
+.live{border:1px solid #2f6f63;background:#10241f;border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.live .hd{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:13px}
+.live .hd b{color:var(--teal)}
+.live .ln{border-bottom-color:#1d3a33}
+.live.call{border-color:#2d5a80;background:#10202f}
+.live.call .hd b{color:var(--blue)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;font-size:13px}
+.set .d{font-size:11.5px;color:var(--muted);grid-column:1/-1;margin:-6px 0 4px}
+.set input[type=number]{width:62px;background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:3px 5px;font:13px var(--mono)}
+.sw{width:40px;height:23px;border-radius:12px;background:#29404f;border:1px solid var(--line);position:relative;cursor:pointer;padding:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;background:#8aa0b4;transition:left .15s}
+.sw[aria-checked=true]{background:#1f5f8f;border-color:#2f7fb8}
+.sw[aria-checked=true]::after{left:20px;background:#fff}
+details{margin-top:4px}summary{cursor:pointer;color:#c9d6e2;font-size:13px}
+.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:10px}
+.scr{background:#0b1a10;border:3px solid #26352b;border-radius:14px;padding:10px;font:12px/1.5 var(--mono);color:#9fe8b0}
+.scr.js8{background:#0c1320;border-color:#25324a;color:#cfe0ff}
+.scr .cap{font:600 11px system-ui;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.scr .me{color:#ffd28a}
+.note{background:#3a330f;border:1px solid #8a7a2a;color:#ffef9e;border-radius:8px;padding:6px 9px;font-size:12px;margin-top:8px}
+body.nonotes .note{display:none}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f5f8f;color:#fff;padding:8px 14px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion: reduce){.toast,.sw::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="ribbon">
+  <b>MOCKUP · PROPOSED</b><span>Operate = you on the air · Switchboard = HAMLET working for others, you as admin</span>
+  <span class="spacer"></span>
+  <span>You are:</span><button id="r-att" class="on" onclick="setAtt(true)">at the station</button><button id="r-away" onclick="setAtt(false)">away</button>
+  <button id="r-notes" class="on" onclick="toggleNotes()">notes</button>
+</div>
+<header><span class="brand">HAM<b>LET</b></span><span class="call">W4ERJ</span><span class="pill" id="attpill">attended</span><span class="spacer"></span><span class="small muted">sample data · fictional calls</span></header>
+<nav>
+  <span>Workflow</span><span>Dashboard</span><span>Heard map</span><span>Monitor</span><span>Messages</span>
+  <span class="go on" id="t-op" onclick="tab('op')">Operate</span>
+  <span class="go" id="t-sb" onclick="tab('sb')">Switchboard<span class="newb">NEW</span><span class="cnt" id="qcount"></span></span>
+  <span class="gone" title="Gone: a visitor's CHAT lands in Operate as a thread">Chat</span>
+  <span>Mail</span><span>Terminal</span><span>Site editor</span><span>Radios</span>
+</nav>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+<script>
+let ATT = true, TAB = "op", NOTES = true;
+const SEL = {js8: "KD4AAA", aprs: "K4LMN"};
+const DONE = {};  // switchboard queue items answered
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const badge = m => `<span class="m ${m}">${m}</span>`;
+function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("show"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("show"), 2800); }
+function toggleNotes() { NOTES = !NOTES; document.body.classList.toggle("nonotes", !NOTES); $("#r-notes").classList.toggle("on", NOTES); }
+function setAtt(a) { ATT = a; $("#r-att").classList.toggle("on", a); $("#r-away").classList.toggle("on", !a);
+  const p = $("#attpill"); p.textContent = a ? "attended" : "away (automatic control)"; p.classList.toggle("away", !a); render(); }
+function tab(t) { TAB = t; $("#t-op").classList.toggle("on", t === "op"); $("#t-sb").classList.toggle("on", t === "sb"); render(); }
+
+// ---------------------------------------------------------------- Operate: one pane per radio on the air
+const PANES = [
+  {key: "js8", radio: "FT-991A", mode: "JS8", freq: "7.078 USB", tx: false, max: 80,
+   guard: () => ATT ? "✓ you're here: anything you send goes out" : "◐ away: HAMLET only answers people who call it here (HF outside the automatic segments)",
+   stations: {
+     KD4AAA: {u: 0, also: "", lines: [
+       {t: "17:40", d: "rx", w: "KD4AAA", x: "@SNR?"},
+       {t: "17:40", d: "tx", w: "W4ERJ", auto: 1, x: "SNR -12 dB", st: "JF8Call answered by itself"},
+       {t: "17:52", d: "rx", w: "KD4AAA", x: "HEARTBEAT SNR -08", st: "KD4AAA heard your heartbeat at -8 dB"},
+       {t: "17:58", d: "rx", w: "KD4AAA", x: "GE RICH, NICE SIG HERE. QTH JOHNSTON?"},
+       {t: "17:59", d: "tx", w: "W4ERJ", x: "KD4AAA GE YES JOHNSTON SC. RIG FT991A 10W", st: "✓ ACK from KD4AAA"}]},
+     N0XYZ: {u: 1, also: "Also in a relay chat right now (Switchboard).", lines: [
+       {t: "18:05", d: "rx", w: "N0XYZ", x: "W4ERJ Y"},
+       {t: "18:06", d: "rx", w: "N0XYZ", x: "W4ERJ TNX FOR THE RELAY RICH"}]},
+     "@ALLCALL": {u: 0, also: "Everything on 7.078 not addressed to one station: CQs, @ALLCALL, heartbeats.", lines: [
+       {t: "17:31", d: "rx", w: "W5ZZZ", x: "@ALLCALL CQ CQ EM12"},
+       {t: "17:44", d: "rx", w: "KB2QRM", x: "@HB HEARTBEAT FN20"}]}},
+   macros: ["CQ", "HB", "SNR?", "HAMLET HELLO", "73"]},
+  {key: "aprs", radio: "UV-K6", mode: "APRS", freq: "144.390", tx: false, max: 67,
+   guard: () => "✓ any time: VHF, automatic control is fine",
+   stations: {
+     K4LMN: {u: 2, also: "Heard on APRS 4 min ago, 2.1 mi NW (mobile).", lines: [
+       {t: "18:10", d: "rx", w: "K4LMN-9", x: "Rich, you around? Coffee Sat?"},
+       {t: "18:11", d: "tx", w: "W4ERJ-10", x: "Here. Sat 0800 at the usual?", st: "✓ acked by his radio"},
+       {t: "18:12", d: "rx", w: "K4LMN-9", x: "FB see you then"}]},
+     KC3BBB: {u: 0, also: "His CALL for W2CCC is on the Switchboard.", lines: [
+       {t: "18:14", d: "rx", w: "KC3BBB-7", x: "CHAT", st: "paged you: answer here to chat with him"}]}},
+   macros: ["QRV?", "73"]},
+];
+const LISTEN = [
+  {t: "17:46", m: "PSK31", f: "14.070", w: "W9QQQ", x: "CQ CQ CQ DE W9QQQ W9QQQ PSE K", act: "Answer: FT-991A → PSK31 14.070"},
+  {t: "18:01", m: "JS8", f: "14.078", w: "VE3QQQ", x: "@ALLCALL CQ CQ FN03", act: "Answer: FT-991A → JS8 14.078"},
+];
+function onair(p, to, text) {
+  const s = (text || "").toUpperCase();
+  if (p.mode === "APRS") return `:${(to || "").padEnd(9)}:${text}`;
+  const safe = s.replace(/[:,=;]/g, " ").replace(/[^A-Z0-9 .\-+?!\\/@]/g, "").replace(/\s+/g, " ").trim();
+  return (to && to !== "@ALLCALL" ? to + " " : to === "@ALLCALL" ? "@ALLCALL " : "") + safe;
+}
+function pane(p) {
+  const sel = SEL[p.key], s = p.stations[sel];
+  const chips = Object.entries(p.stations).map(([c, v]) => `<button class="chipb ${c === sel ? "on" : ""}" onclick="SEL['${p.key}']='${c}';render()">${c === "@ALLCALL" ? (p.mode === "JS8" ? "everyone on " + p.freq.split(" ")[0] : c) : c}${v.u ? `<span class="u">${v.u}</span>` : ""}</button>`).join("");
+  const lines = s.lines.map(l => `<div class="ln ${l.d}"><span class="t">${l.t}</span><div><div class="who">${l.auto ? '<span class="auto">auto</span>' : ""}${esc(l.w)}</div>
+    <div class="txt">${esc(l.x)}</div>${l.st ? `<div class="st">${esc(l.st)}</div>` : ""}</div></div>`).join("");
+  const to = sel === "@ALLCALL" ? "@ALLCALL" : sel, draft = p.key === "js8" ? (sel === "KD4AAA" ? "TNX FER THE QSO, 73" : "") : "";
+  return `<div class="card pane"><div class="hd"><b>${p.radio}</b>${badge(p.mode)}<span class="mono">${p.freq}</span><span class="txl" id="txl-${p.key}">TX</span>
+      <span class="spacer"></span><button class="btn sm" onclick="toast('Change mode/frequency: the Dashboard Go, with its usual warning')">Change…</button>
+      <button class="btn warn sm" onclick="toast('STOP TX on the ${p.radio}: aborts the program and drops PTT')">■ STOP TX</button></div>
+    <div class="verd0">${p.guard()}</div>
+    <div class="chips">${chips}</div>
+    <div class="conv">${lines}</div>
+    ${s.also ? `<div class="also">${esc(s.also)}</div>` : ""}
+    <div class="comp"><input class="to" value="${esc(to)}" readonly title="Click a station above to change"><input class="tx" id="tx-${p.key}" value="${esc(draft)}" placeholder="Type and press Enter" oninput="prev('${p.key}')">
+      <button class="btn pri" onclick="sendp('${p.key}')">Send</button></div>
+    <div class="preview" id="pv-${p.key}"></div>
+    <div class="macros">${p.macros.map(m => `<button class="btn sm" onclick="toast('Macro ${m} on ${p.radio} ${p.mode}')">${m}</button>`).join("")}</div></div>`;
+}
+function prev(k) {
+  const p = PANES.find(x => x.key === k), t = $("#tx-" + k).value, sel = SEL[k];
+  const n = t.length, over = n > p.max;
+  $("#pv-" + k).innerHTML = `On the air: ${t.trim() ? esc(onair(p, sel, t)) : "<span class='muted'>(nothing typed)</span>"} <span class="${over ? "bad" : "muted"}">· ${n}/${p.max}${over && p.mode === "APRS" ? " · too long for one APRS message" : ""}</span>`;
+}
+function sendp(k) { const p = PANES.find(x => x.key === k); const l = $("#txl-" + k); l.classList.add("on"); setTimeout(() => l.classList.remove("on"), 1500); toast(`Sent on ${p.radio} ${p.mode} (you're operating, so it counts as attended)`); }
+function operate() {
+  return `<div class="panes">${PANES.map(pane).join("")}</div>
+    <div class="note">One pane per radio that's on the air, each with its own stations, conversation, macros and STOP TX. A third transceiver adds a third pane. Each pane works the mode its radio is on: to move a radio, <b>Change…</b> goes through the Dashboard's Go. A visitor's <b>CHAT</b> page shows up here as a station chip (KC3BBB on the UV-K6), so the old Chat tab goes away.</div>
+    <div class="card listen"><div class="row"><h3 style="margin:0">Listening only</h3><span class="small muted">SDR monitor · 20 m · decodes that mention CQ or your call</span></div>
+      ${LISTEN.map(d => `<div class="dec"><span class="mono muted">${d.t}</span><span>${badge("SDR")} ${badge(d.m)}</span><span class="mono">${esc(d.w)}: ${esc(d.x)}</span>
+        <button class="btn sm" onclick="toast('Opens Go for the FT-991A (${d.m} ${d.f}) with its usual warning; the JS8 pane then follows the radio')">${esc(d.act)}</button></div>`).join("")}
+      <div class="note">The SDR can't transmit, so it gets no pane of its own: its interesting decodes sit here, with a button that moves the transmitting radio there through Go (never automatically).</div></div>`;
+}
+
+// ---------------------------------------------------------------- Switchboard: HAMLET working for others
+const QUEUE = [
+  {id: "q1", what: "CALL: ask <b>KQ4XYZ</b> on JS8 7.078 for <b>WA4DEF</b>", why: "WA4DEF (APRS) sent CALL KQ4XYZ. Asking KQ4XYZ is a new transmission on HF outside the automatic segments, so it needs you here. If he says Y, it becomes a relay chat (different radios).",
+   air: "KQ4XYZ WA4DEF ON APRS WANTS YOU VIA W4ERJ. Y N OR SKED?", radio: "FT-991A"},
+  {id: "q2", what: "Missed call: <b>W5ZZZ</b> called <b>KB2QRM</b> 3 times on JS8 in 25 min, no answer heard", why: "Offering to take a message is unprompted, so it waits for you. KB2QRM was heard on APRS 1 h ago.",
+   air: "W5ZZZ KB2QRM NOT HEARD HERE. MSG FOR HIM? SEND W4ERJ MSG KB2QRM YOUR TEXT", radio: "FT-991A"},
+];
+function queue() {
+  const open = QUEUE.filter(q => !DONE[q.id]);
+  if (!open.length) return `<div class="empty">Nothing is waiting for you.</div>`;
+  return open.map(q => `<div class="q"><div class="what">${q.what}</div><div class="why">${q.why}</div><div class="air">On the air (${q.radio}): ${esc(q.air)}</div>
+    <div class="row">${ATT ? `<button class="btn pri sm" onclick="answer('${q.id}',1)">Send</button>` : `<span class="small held">◐ you're away: it waits here, the caller has been told "stand by"</span>`}
+    <button class="btn sm" onclick="answer('${q.id}',0)">Don't</button><span class="spacer"></span><span class="small muted">expires in 9 min</span></div></div>`).join("");
+}
+function answer(id, yes) { DONE[id] = yes ? "sent" : "declined"; toast(yes ? "Sent: it's on its way, the result shows under Live now" : "Not sent: the caller is told it couldn't be done, and offered a message"); render(); }
+function live() {
+  const relay = `<div class="live"><div class="hd"><b>Relay chat</b>${badge("APRS")}<span class="mono">K1ABC</span><span>⇄</span>${badge("JS8")}<span class="mono">N0XYZ</span>
+      <span class="spacer"></span><span class="small muted">4 of 10 lines · 6 min left</span><button class="btn sm" onclick="toast('Ends it: both hams get RELAY ENDED BY W4ERJ')">End</button></div>
+    ${[["18:05", "K1ABC → N0XYZ", "GE BOB HERE. SKED 40M TONITE?", "✓ relayed on JS8, ACK"], ["18:07", "N0XYZ → K1ABC", "QSL SKED 1900Z 7.078", "✓ relayed on APRS, acked"], ["18:08", "K1ABC → N0XYZ", "FB 73", "◐ waiting for the next JS8 slot"]]
+      .map(r => `<div class="ln"><span class="t">${r[0]}</span><div><div class="who">${r[1]}</div><div class="txt">${esc(r[2])}</div><div class="st">${r[3]}</div></div></div>`).join("")}</div>`;
+  const call = `<div class="live call"><div class="hd"><b>CALL</b>${badge("APRS")}<span class="mono">KC3BBB</span><span>→</span><span class="mono">W2CCC</span>
+      <span class="spacer"></span><span class="small muted">asking W2CCC on APRS · 2 min left</span><button class="btn sm" onclick="toast('Cancels the call: KC3BBB is offered to leave a message')">Cancel</button></div>
+    <div class="st" style="margin-top:4px">W2CCC was heard on APRS 7 min ago. KC3BBB was told: LOOKING FOR W2CCC. STBY ~2 MIN.</div></div>`;
+  return relay + call;
+}
+function recent() {
+  const R = [["17:58", "Mail", "KD4AAA left a message for you", "held · Messages"], ["17:40", "Auto-reply", "SNR -12 dB to KD4AAA on JS8", "JF8Call, unattended OK"],
+    ["16:20", "CALL", "K4LMN → W4ERJ (you)", "you answered on APRS"], ["15:05", "Relay", "W4GHI (APRS) ⇄ KQ4XYZ (JS8), 7 lines", "ended by BYE"], ["14:12", "Mail", "message for N0XYZ delivered live on APRS", "acked"]];
+  return `<table><tr><th>Time</th><th>What</th><th>Detail</th><th>Result</th></tr>${R.map(r => `<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td>${esc(r[2])}</td><td class="muted">${esc(r[3])}</td></tr>`).join("")}</table>`;
+}
+const SETS = [["Relay chat", true, "Lets two hams who share no mode or radio chat through HAMLET after a CALL is answered Y."], ["Relay on HF modes", true, "Off = relay only between VHF modes (all automatic)."],
+  ["Take messages when a call fails", true, ""], ["Quiet hours 2200-0700", false, "Only takes messages during these hours: no CALLs, no relays."]];
+function settings() {
+  return `<div class="set">${SETS.map((s, i) => `<span>${s[0]}</span><button class="sw" role="switch" aria-checked="${s[1]}" onclick="SETS[${i}][1]=!SETS[${i}][1];render()"></button>${s[2] ? `<span class="d">${s[2]}</span>` : ""}`).join("")}
+    <span>Characters per relayed line</span><input type="number" value="60">
+    <span>Lines per relay</span><input type="number" value="10">
+    <span>Minutes per relay</span><input type="number" value="10">
+    <span>Relays per hour</span><input type="number" value="2">
+    <span>Third-party traffic</span><span class="small muted">US + agreement countries</span>
+    <span>Blocked calls</span><span class="mono small">none</span></div>
+    <div class="note">These are the knobs that matter for running the service. Everything else (the guard's rules, one mode per radio) stays where it is today.</div>`;
+}
+function theySee() {
+  return `<details><summary>What the two hams see on their own radios</summary><div class="screens">
+    <div class="scr"><div class="cap">K1ABC · APRS handheld</div><div class="me">&gt; W4ERJ-10: CALL N0XYZ</div><div>W4ERJ-10: LOOKING FOR N0XYZ. HEARD 9 MIN AGO ON JS8 7.078. STBY ~2 MIN</div>
+      <div>W4ERJ-10: N0XYZ SAYS Y. TYPE TO CHAT, BYE TO END</div><div class="me">&gt; W4ERJ-10: GE BOB HERE. SKED 40M TONITE?</div><div>W4ERJ-10: N0XYZ (JS8): QSL SKED 1900Z 7.078</div></div>
+    <div class="scr js8"><div class="cap">N0XYZ · JS8 program</div><div>W4ERJ: N0XYZ K1ABC ON APRS WANTS YOU VIA W4ERJ. Y N OR SKED?</div><div class="me">N0XYZ: W4ERJ Y</div>
+      <div>W4ERJ: N0XYZ FM K1ABC APRS - GE BOB HERE. SKED 40M TONITE?</div><div class="me">N0XYZ: W4ERJ QSL SKED 1900Z 7.078</div></div></div>
+    <div class="note">No new commands for visitors: CALL, then Y, then just type; BYE ends it. JS8 can't send ":" or "(", so the label there is FM K1ABC APRS -.</div></details>`;
+}
+function switchboard() {
+  const n = QUEUE.filter(q => !DONE[q.id]).length;
+  return `<div class="sbgrid"><div>
+      <div class="card"><div class="row"><h3 style="margin:0">Needs you</h3>${n ? `<span class="cnt">${n}</span>` : ""}<span class="spacer"></span><span class="small muted">what the guard holds until you say Send</span></div><div style="margin-top:8px">${queue()}</div>
+        <div class="note">One queue for every "only while you're here" send: the first HF line of a relay, missed-call offers, and later the CW beacon. Away, items wait and expire; the caller hears "stand by", then is offered a message. Nothing here sends by itself.</div></div>
+      <div class="card"><h3>Live now</h3>${live()}${theySee()}</div>
+      <div class="card"><h3>Today</h3>${recent()}<div class="note">What your hamlet did for others while you were busy or away, auto-replies included.</div></div>
+    </div>
+    <div><div class="card"><h3>Running the switchboard</h3>${settings()}</div></div></div>`;
+}
+function render() {
+  const n = QUEUE.filter(q => !DONE[q.id]).length;
+  $("#qcount").textContent = n || ""; $("#qcount").style.display = n ? "" : "none";
+  $("#main").innerHTML = TAB === "op" ? operate() : switchboard();
+  if (TAB === "op") PANES.forEach(p => prev(p.key));
+}
+render();
+</script>
+</body>
+</html>

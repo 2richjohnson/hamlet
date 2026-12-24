@@ -580,3 +580,10 @@ Everything on it is **receive only**; linger is on.
     `N0XYZ (JS8): …` on APRS, `FM K1ABC APRS - …` on JS8 (no `:`/`(` on JS8); first unprompted HF line attended;
     §97.115 US/agreement countries. Waiting for Rich's review. Cross-checks with other goals: see the reply of the day
     (0.6.4 first; missed-call assistant, sysop bridge, hamlet-to-hamlet MSG, skimmer/CW beacon, HAMLET client, spec).
+    **REVISED same day (Rich: Operate = his own operating, chat/relay = HAMLET's service he administers):** new mockup
+    `docs/mockup/operate-switchboard/`. Operate: one pane per radio on the air (stations, conversation, macros, STOP
+    TX, guard line, on-air preview; visitor CHAT lands here; Chat tab goes), "Listening only" SDR decodes with an
+    Answer button through Go. Switchboard (new tab): *Needs you* queue (every attended-only send: CALL probes, first HF
+    relay line, missed-call offers, later the CW beacon; Send/Don't, expire; away = caller told "stand by"), Live now
+    (relay chats + CALLs, End/Cancel), Today, settings (relay on/off, HF relay, take messages, quiet hours, limits
+    60 chars/10 lines/10 min/2 per hour, third-party US+agreement, blocked calls). 0.6.4 not urgent (Greg away a few days).

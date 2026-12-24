@@ -50,6 +50,12 @@ mode badges, Reply on the mode he was last heard on (with the guard's reason for
 and short **relay chat** as an extension of CALL (two radios, ≤60 characters a line, 10 lines or 10 minutes, BYE ends).
 Switch "at the station" / "away" at the top. [**Open the conversations mockup →**](mockup/conversations/index.html){ target=_blank }
 
+**Operate + Switchboard (PROPOSED, replaces the conversations mockup):** Operate is you on the air, one pane per radio
+that's on the air (its stations, conversation, macros, STOP TX; a visitor's CHAT lands here), plus SDR decodes worth
+answering. The Switchboard is HAMLET working for others with you as admin: a *Needs you* queue of sends the guard holds
+for you, CALLs and relay chats in progress (End/Cancel), today's activity, and the relay settings.
+[**Open the Operate + Switchboard mockup →**](mockup/operate-switchboard/index.html){ target=_blank }
+
 ### Network map (proposed)
 
 w4erj.com/map shows every hamlet that opts in: up, quiet or down; modes and frequencies; how to visit. The console has a
