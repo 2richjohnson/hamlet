@@ -489,8 +489,10 @@ Everything on it is **receive only**; linger is on.
     - `pkghelper.py` + `hamlet setup packages [--remove]`: root-owned `/usr/local/sbin/hamlet-pkg` (fixed bundles
       jf8call / jf8call-build / xara / fldigi) + `/etc/sudoers.d/hamlet-pkg` (that script only, NOPASSWD).
     - Console: one box for JF8Call (JS8), XARA (VARA) and fldigi in Add a radio; `/api/helpers/{name}[/install|/packages]`.
-    - **Still to do:** publish the `helpers-1` release (Rich's OK; not "latest"); `hamlet setup packages` on a real Pi
-      (needs Rich's sudo, try .220); release 0.6.4; website install guide (32 GB, setup packages); the first install
+    - **Done 2026-12-24:** `helpers-1` release PUBLISHED (not latest; real download + SHA check verified on .220);
+      `hamlet setup packages` run by Rich on .220 (helper works without a password, refuses other args); main
+      (`eee1c5a`) on the main Pi .228 (backup `~/hamlet-pi-backup/2026-12-24-pre-radios-v2/`, configs unchanged).
+    - **Still to do:** Rich tries the switches on .228; release 0.6.4; website install guide (32 GB, setup packages); the first install
       step's apt line could add the run-time libraries.
     - **Part 2 BUILT 2026-12-24 (on main, not released):** Radios cards have a Modes checklist (`mlRows` etc. in
       index.html): existing modes = switches (off = remove on Apply), offered modes from the radio's coverage (HF if
