@@ -1,7 +1,7 @@
 # Pick Up Here (2026-12-24 evening: Operate v2, Switchboard, Needs you)
 
 Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
-Paused 2026-12-24 evening, then straight on to relay chat (to-do 53, piece 3). Older history is further down.
+Paused 2026-12-24 night after relay chat (to-do 53 piece 3, built and deployed). Older history is further down.
 
 ## Now (2026-12-24)
 
@@ -21,7 +21,10 @@ Paused 2026-12-24 evening, then straight on to relay chat (to-do 53, piece 3). O
 - **Backups tonight:** `~/hamlet-pi-backup/2026-12-24-pause/` (both Pis).
 - **Not verified on the air:** an APRS message sent from the new Operate pane; a real held CALL + Send; JF8Call
   auto-reply lines; the CW skimmer in HAMLET (not built); plus the older list further down.
-- **Next:** 53 piece 3 relay chat (in progress) -> Rich tries Radios switches -> 0.6.4 -> 54 themes tab by tab.
+- **Relay chat** is built and on .228 but **switched off** (Switchboard → Relay chat). To try on air: switch on, an
+  APRS station sends `CALL <a JS8 station heard>`; the first JS8 line needs Rich at the console (else Needs you).
+- **Next:** Rich tries the Radios switches + Operate/Switchboard on air -> 0.6.4 (lots on main since 0.6.3) ->
+  54 themes tab by tab -> Chat tab folds into Operate. Later on 53: agreement-country list, editable limits.
   Open questions for Rich: router reservations (.228, .231); journald drop-in on .231.
 
 ## Where we are
