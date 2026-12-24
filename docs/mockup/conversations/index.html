@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET mockup: Conversations (one thread per station, every mode, relay chat)</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff; --violet:#b48ead;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.ribbon{background:#3a2a0c;border-bottom:1px solid var(--amber);color:#ffd99a;padding:8px 18px;font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ribbon b{color:var(--amber);letter-spacing:.06em}
+.ribbon .spacer{flex:1}
+.ribbon button{background:transparent;border:1px solid #7a5a22;color:#ffd99a;border-radius:7px;padding:3px 10px;font:inherit;cursor:pointer}
+.ribbon button.on{background:#7a5a22;color:#fff}
+header{display:flex;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:#0f1c28}
+.brand{font-weight:800;letter-spacing:.04em}.brand b{color:var(--amber)}
+.call{font-family:var(--mono);color:var(--muted)}
+.pill{font-size:12px;border-radius:999px;padding:1px 9px;border:1px solid #2f6f63;color:var(--teal);background:#132e2a}
+.pill.away{border-color:#7a5a22;color:var(--amber);background:#2a200d}
+nav{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);background:#0f1c28;overflow-x:auto}
+nav span{padding:9px 12px;color:var(--muted);white-space:nowrap;cursor:default;border-bottom:2px solid transparent}
+nav span.on{color:var(--text);border-bottom-color:var(--amber)}
+nav span.gone{text-decoration:line-through;opacity:.5}
+.newb{font-size:10px;background:var(--teal);color:#06201c;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:700}
+main{max-width:1320px;margin:0 auto;padding:14px}
+.spacer{flex:1}.small{font-size:12.5px}.muted{color:var(--muted)}.mono{font-family:var(--mono)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{border-color:#3a5a78}.btn.pri{background:#1f5f8f;border-color:#2f7fb8}.btn.warn{border-color:#7a3a36;color:#ffb3ad}
+.btn:focus-visible,.th:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.grid{display:grid;grid-template-columns:270px minmax(0,1fr) 290px;gap:12px;align-items:start}
+@media (max-width:1100px){.grid{grid-template-columns:240px minmax(0,1fr)}.side{grid-column:1/-1}}
+@media (max-width:720px){.grid{grid-template-columns:minmax(0,1fr)}}
+/* mode badges */
+.m{display:inline-block;font:600 10.5px/1.5 var(--mono);padding:0 5px;border-radius:4px;border:1px solid;white-space:nowrap}
+.m.APRS{color:#7ee0a0;border-color:#2f6f4a;background:#12291c}
+.m.JS8{color:#8fc7ff;border-color:#2d5a80;background:#11243a}
+.m.PSK31{color:#e6b8ff;border-color:#6a4a80;background:#24163a}
+.m.PKT{color:#ffd28a;border-color:#7a5a22;background:#2a200d}
+.m.SDR{color:#9fb0c0;border-color:#3a4a5a;background:#18222c;border-style:dashed}
+.m.VARA{color:#ff9e9e;border-color:#7a3a36;background:#2a1414}
+/* thread list */
+.th{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;padding:8px 9px;color:inherit;font:inherit;cursor:pointer;margin-bottom:4px}
+.th:hover{background:#162838}.th.on{background:#18304a;border-color:#2d5a80}
+.th .top{display:flex;gap:6px;align-items:center}
+.th .c{font-family:var(--mono);font-weight:700}
+.th .u{margin-left:auto;background:var(--amber);color:#2a1c00;border-radius:999px;font-size:11px;font-weight:700;padding:0 6px}
+.th .last{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th .ms{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}
+.sect{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:10px 4px 6px}
+/* conversation */
+.conv{height:430px;overflow-y:auto;background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:10px}
+.ln{display:grid;grid-template-columns:44px 58px minmax(0,1fr);gap:8px;padding:5px 2px;align-items:start;border-bottom:1px dashed #1b2d3f}
+.ln:last-child{border-bottom:0}
+.ln .t{font:12px var(--mono);color:var(--muted)}
+.ln .x{min-width:0}
+.ln .who{font:600 12.5px var(--mono)}
+.ln.tx .who{color:var(--amber)}
+.ln .txt{font-family:var(--mono);font-size:13px;word-break:break-word}
+.ln .st{font-size:11.5px;color:var(--muted);margin-top:1px}
+.ok{color:var(--green)}.held{color:var(--amber)}.bad{color:var(--red)}
+.auto{font-size:10.5px;color:#9fb0c0;border:1px solid #3a4a5a;border-radius:4px;padding:0 4px;margin-right:4px}
+.relayblk{border:1px solid #2f6f63;background:#10241f;border-radius:10px;padding:8px 10px;margin:8px 0}
+.relayblk .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;margin-bottom:4px}
+.relayblk .hd b{color:var(--teal)}
+.relayblk .ln{grid-template-columns:44px minmax(0,1fr);border-bottom-color:#1d3a33}
+.arrow{color:var(--muted)}
+.sys{font-size:12.5px;color:var(--muted);text-align:center;padding:6px;font-style:italic}
+/* composer */
+.comp{margin-top:10px}
+.comp textarea{width:100%;min-height:54px;resize:vertical;background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px;font:13px var(--mono)}
+select{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 8px;font:inherit;font-size:13px}
+.verdict{font-size:12.5px;margin-top:6px;padding:6px 9px;border-radius:8px;background:#122434;border:1px solid var(--line)}
+.preview{font:12px var(--mono);color:#c9d6e2;background:#0b141d;border:1px dashed #2a4257;border-radius:8px;padding:6px 9px;margin-top:6px;word-break:break-word}
+.count{font:12px var(--mono)}
+/* side */
+.side .card{margin-bottom:12px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:12.5px}
+.kv .k{color:var(--muted)}
+.heard div{display:flex;gap:6px;align-items:center;font-size:12.5px;margin:3px 0}
+.acts .btn{width:100%;margin-top:6px;text-align:left}
+.leg{border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin-top:6px;font-size:12.5px}
+/* what they see */
+.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.scr{background:#0b1a10;border:3px solid #26352b;border-radius:14px;padding:10px;font:12.5px/1.5 var(--mono);color:#9fe8b0;min-height:150px}
+.scr.js8{background:#0c1320;border-color:#25324a;color:#cfe0ff}
+.scr .cap{font:600 11px system-ui;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.scr .me{color:#ffd28a}
+/* notes */
+.note{background:#3a330f;border:1px solid #8a7a2a;color:#ffef9e;border-radius:8px;padding:6px 9px;font-size:12px;margin-top:8px}
+body.nonotes .note{display:none}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f5f8f;color:#fff;padding:8px 14px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="ribbon">
+  <b>MOCKUP · PROPOSED</b><span>Conversations: one thread per station, whatever the mode, plus short relay chat.</span>
+  <span class="spacer"></span>
+  <span>You are:</span><button id="r-att" class="on" onclick="setAtt(true)">at the station</button><button id="r-away" onclick="setAtt(false)">away</button>
+  <button id="r-notes" class="on" onclick="toggleNotes()">notes</button>
+</div>
+<header><span class="brand">HAM<b>LET</b></span><span class="call">W4ERJ</span><span class="pill" id="attpill">attended</span><span class="spacer"></span><span class="small muted">sample data · fictional calls</span></header>
+<nav>
+  <span>Workflow</span><span>Dashboard</span><span>Heard map</span><span>Monitor</span><span>Messages</span>
+  <span class="on">Conversations<span class="newb">NEW</span></span>
+  <span class="gone" title="Merged into Conversations">Chat</span><span class="gone" title="Merged into Conversations">Operate</span>
+  <span>Mail</span><span>Terminal</span><span>Site editor</span><span>Radios</span>
+</nav>
+<main>
+  <div class="grid">
+    <div class="card" style="padding:8px">
+      <div class="row" style="padding:2px 4px 6px"><h3 style="margin:0">Stations</h3><span class="spacer"></span><span class="small muted">newest first</span></div>
+      <div id="threads"></div>
+      <div class="note">One thread per <b>callsign</b>, not per mode: K1ABC on APRS and on JS8 is one conversation. Badges show where each station has been heard. Today's Chat and Operate tabs fold in here; Monitor stays the raw feed of everything.</div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="row" style="margin-bottom:8px"><b class="mono" id="ctitle"></b><span id="csub" class="small muted"></span><span class="spacer"></span>
+          <button class="btn warn" onclick="toast('STOP TX: aborts the program and drops PTT at the radio (same as today)')">■ STOP TX</button></div>
+        <div class="conv" id="conv"></div>
+        <div class="comp" id="comp"></div>
+      </div>
+      <div class="card" style="margin-top:12px" id="theysee"></div>
+    </div>
+    <div class="side" id="side"></div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const MODES = {
+  APRS: {lab: "APRS 144.390", radio: "UV-K6", max: 67},
+  JS8: {lab: "JS8 7.078", radio: "FT-991A", max: 80},
+  PSK31: {lab: "PSK31 14.070", radio: "SDR monitor (listen only)", max: 0},
+  PKT: {lab: "Packet 145.010", radio: "UV-K6", max: 200},
+};
+let ATT = true, CUR = "K1ABC";
+const T = [
+  {call: "K1ABC", name: "Bob", grid: "EM95", heard: [["APRS", "3 min ago", "UV-K6"], ["JS8", "2 h ago", "FT-991A"]], unread: 2,
+   last: "relay: N0XYZ says QSL, sked 1900Z", lines: [
+    {t: "18:02", m: "APRS", d: "rx", w: "K1ABC", x: "CALL N0XYZ"},
+    {t: "18:02", m: "APRS", d: "tx", w: "W4ERJ-10", x: "LOOKING FOR N0XYZ. HEARD 9 MIN AGO ON JS8 7.078. STBY ~2 MIN", s: "ok", sn: "acked by his radio"},
+    {t: "18:03", m: "JS8", d: "tx", w: "W4ERJ", to: "N0XYZ", x: "K1ABC ON APRS WANTS YOU VIA W4ERJ. Y N OR SKED?", s: "ok", sn: "sent (you are attending: first line to him)"},
+    {t: "18:05", m: "JS8", d: "rx", w: "N0XYZ", x: "Y"},
+    {relay: true, a: ["K1ABC", "APRS"], b: ["N0XYZ", "JS8"], n: 4, lines: [
+      {t: "18:05", f: "K1ABC", fm: "APRS", to: "N0XYZ", tm: "JS8", x: "GE BOB HERE. SKED 40M TONITE?", s: "ok", sn: "relayed on JS8, ACK from N0XYZ"},
+      {t: "18:07", f: "N0XYZ", fm: "JS8", to: "K1ABC", tm: "APRS", x: "QSL SKED 1900Z 7.078", s: "ok", sn: "relayed on APRS, acked"},
+      {t: "18:08", f: "K1ABC", fm: "APRS", to: "N0XYZ", tm: "JS8", x: "FB 73", s: "held", sn: "waiting for the next JS8 slot"},
+    ]},
+  ]},
+  {call: "KD4AAA", name: "", grid: "EM93", heard: [["JS8", "6 min ago", "FT-991A"]], unread: 0,
+   last: "[auto] SNR -12 dB", lines: [
+    {t: "17:40", m: "JS8", d: "rx", w: "KD4AAA", x: "@SNR?"},
+    {t: "17:40", m: "JS8", d: "tx", w: "W4ERJ", to: "KD4AAA", auto: true, x: "SNR -12 dB", s: "ok", sn: "JF8Call answered by itself (HAMLET's reconstruction)"},
+    {t: "17:52", m: "JS8", d: "rx", w: "KD4AAA", x: "HEARTBEAT SNR -08", hb: true},
+    {t: "17:58", m: "JS8", d: "rx", w: "KD4AAA", x: "MSG HI RICH, TRY PSK31 LATER?"},
+    {t: "17:58", m: "JS8", d: "tx", w: "W4ERJ", to: "KD4AAA", x: "MSG FOR W4ERJ HELD. R TO READ YOURS.", s: "ok", sn: "ACK from KD4AAA"},
+  ]},
+  {call: "N0XYZ", name: "Ann", grid: "EN34", heard: [["JS8", "1 min ago", "FT-991A"], ["PSK31", "yesterday", "SDR"]], unread: 0,
+   last: "in a relay with K1ABC", lines: [
+    {t: "18:03", m: "JS8", d: "tx", w: "W4ERJ", to: "N0XYZ", x: "K1ABC ON APRS WANTS YOU VIA W4ERJ. Y N OR SKED?", s: "ok", sn: "sent"},
+    {t: "18:05", m: "JS8", d: "rx", w: "N0XYZ", x: "Y"},
+    {sys: "Relay chat with K1ABC (APRS) is shown in K1ABC's thread."},
+  ]},
+  {call: "W9QQQ", name: "", grid: "", heard: [["PSK31", "12 min ago", "SDR"]], unread: 1,
+   last: "CQ CQ DE W9QQQ", lines: [
+    {t: "17:46", m: "PSK31", d: "rx", w: "W9QQQ", x: "CQ CQ CQ DE W9QQQ W9QQQ PSE K", sdr: true},
+  ]},
+];
+const OPEN = [["JS8", "JS8 7.078 · everyone", "@ALLCALL / CQ / heartbeats"], ["APRS", "APRS 144.390 · bulletins", "BLN and status"]];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const badge = m => `<span class="m ${m === "PSK31" ? "PSK31" : m}">${m === "PKT" ? "PACKET" : m}</span>`;
+function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("show"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("show"), 2600); }
+function toggleNotes() { document.body.classList.toggle("nonotes"); $("#r-notes").classList.toggle("on"); }
+function setAtt(a) { ATT = a; $("#r-att").classList.toggle("on", a); $("#r-away").classList.toggle("on", !a);
+  const p = $("#attpill"); p.textContent = a ? "attended" : "away (automatic control)"; p.classList.toggle("away", !a); render(); }
+
+function threads() {
+  $("#threads").innerHTML = T.map(t => `<button class="th ${t.call === CUR ? "on" : ""}" onclick="CUR='${t.call}';render()">
+    <div class="top"><span class="c">${t.call}</span>${t.name ? `<span class="small muted">${esc(t.name)}</span>` : ""}${t.unread ? `<span class="u">${t.unread}</span>` : ""}</div>
+    <div class="last">${esc(t.last)}</div>
+    <div class="ms">${t.heard.map(h => badge(h[2] === "SDR" ? "SDR" : h[0]) + `<span class="small muted">${h[2] === "SDR" ? h[0] + " " : ""}${h[1]}</span>`).join(" ")}</div></button>`).join("")
+    + `<div class="sect">Open channels</div>` + OPEN.map(o => `<button class="th" onclick="toast('Opens the ${o[1]} channel: everything not addressed to one station')">
+      <div class="top">${badge(o[0])}<span class="small">${o[1]}</span></div><div class="last">${o[2]}</div></button>`).join("");
+}
+function line(l) {
+  if (l.sys) return `<div class="sys">${esc(l.sys)}</div>`;
+  if (l.relay) return relay(l);
+  const st = l.s ? `<div class="st"><span class="${l.s}">${l.s === "ok" ? "✓" : "◐"}</span> ${esc(l.sn)}</div>` : "";
+  const hb = l.hb ? `<div class="st">KD4AAA heard your heartbeat at -8 dB</div>` : "";
+  const sdr = l.sdr ? `<div class="st">heard on the SDR monitor (listen only)</div>` : "";
+  return `<div class="ln ${l.d}"><span class="t">${l.t}</span><span>${badge(l.sdr ? "SDR" : l.m)}</span><div class="x">
+    <div class="who">${l.auto ? '<span class="auto">auto</span>' : ""}${esc(l.w)}${l.to ? ` <span class="arrow">→</span> ${esc(l.to)}` : ""}</div>
+    <div class="txt">${esc(l.x)}</div>${st}${hb}${sdr}</div></div>`;
+}
+function relay(r) {
+  const left = 10 - r.n;
+  return `<div class="relayblk"><div class="hd"><b>Relay chat</b>${badge(r.a[1])}<span class="mono">${r.a[0]}</span><span class="arrow">⇄</span>${badge(r.b[1])}<span class="mono">${r.b[0]}</span>
+    <span class="spacer"></span><span class="small muted">${r.n} of 10 lines · 6 min left · either side sends BYE</span>
+    <button class="btn" style="padding:2px 9px" onclick="toast('Ends the relay: both hams get \\'RELAY ENDED BY W4ERJ\\'')">End relay</button></div>
+    ${r.lines.map(l => `<div class="ln"><span class="t">${l.t}</span><div class="x"><div class="who">${esc(l.f)} ${badge(l.fm)} <span class="arrow">→</span> ${esc(l.to)} ${badge(l.tm)}</div>
+      <div class="txt">${esc(l.x)}</div><div class="st"><span class="${l.s}">${l.s === "ok" ? "✓" : "◐"}</span> ${esc(l.sn)}</div></div></div>`).join("")}
+    <div class="note">The two legs are on <b>different radios</b> (UV-K6 on APRS, FT-991A on JS8): a relay is offered only then, because one radio can't be on both modes. Same mode or same radio means <b>introduce</b> instead ("call him direct on JS8 7.078").</div></div>`;
+}
+function via(t) {
+  // which modes we could answer him on, best first, with the guard's verdict for the current attended state
+  return t.heard.map(([m, ago, radio]) => {
+    if (radio === "SDR") return {m, ok: false, why: `heard on the SDR monitor, which only listens. To answer, the FT-991A would have to Go to ${MODES[m].lab}: that switches the radio, so you press Go.`};
+    if (m === "APRS") return {m, ok: true, why: "✓ any time: VHF, automatic control is fine"};
+    if (m === "JS8") return ATT ? {m, ok: true, why: "✓ you're here: HAMLET may send"}
+      : {m, ok: t.call === "KD4AAA", why: t.call === "KD4AAA" ? "✓ a reply: he just sent you a message (§97.221(c), JS8 is ~50 Hz)" : "◐ only while you're here: it would be a new transmission on HF outside the automatic segments. HAMLET holds it until you're back."};
+    return {m, ok: true, why: ""};
+  });
+}
+function onair(m, text, to) {
+  const s = (text || "").toUpperCase();
+  if (m === "APRS") return `:${to.padEnd(9)}:${text}`;
+  if (m === "JS8") { const safe = s.replace(/[:,=;]/g, " ").replace(/[^A-Z0-9 .\-+?!\\/]/g, "").replace(/\s+/g, " ");
+    return `${to} ${safe}` + (safe !== s.replace(/\s+/g, " ") ? "   (JS8 can't send : , = ; so HAMLET swaps or drops them)" : ""); }
+  return text;
+}
+function composer(t) {
+  const opts = via(t), first = opts.find(o => o.ok) || opts[0];
+  const sel = `<select id="via" onchange="verdict()">${opts.map(o => `<option value="${o.m}" ${o === first ? "selected" : ""}>${MODES[o.m].lab}${o.ok ? "" : " (can't now)"}</option>`).join("")}</select>`;
+  $("#comp").innerHTML = `<div class="row small"><span class="muted">Reply to</span><b class="mono">${t.call}</b><span class="muted">via</span>${sel}
+      <span class="muted">(where he was heard last that we can send on)</span></div>
+    <textarea id="txt" oninput="verdict()" placeholder="Type, Enter to send">${t.call === "K1ABC" ? "Thanks for trying the relay: 73 de Rich" : ""}</textarea>
+    <div class="row"><span class="count" id="cnt"></span><span class="spacer"></span>
+      <button class="btn" onclick="toast('Opens CALL for this station: HAMLET finds him and asks Y, N or SKED')">CALL…</button>
+      <button class="btn pri" id="sendb" onclick="send()">Send</button></div>
+    <div class="verdict" id="verd"></div><div class="preview" id="prev"></div>
+    <div class="note">The reply goes where he was <b>last heard on a mode we can send on</b>, and the dropdown says why the others aren't offered. Nothing here switches a radio: a mode on another frequency goes through Go with its usual warning. The grey box is the exact text that goes on the air.</div>`;
+  verdict();
+}
+function verdict() {
+  const t = T.find(x => x.call === CUR), m = $("#via").value, o = via(t).find(x => x.m === m), txt = $("#txt").value;
+  const max = MODES[m].max, n = txt.length;
+  $("#cnt").innerHTML = max ? `<span class="${n > max ? "bad" : "muted"}">${n} / ${max} characters${n > max && m === "APRS" ? " · too long for one APRS message: it'll be held as mail, with a notice" : ""}</span>` : "";
+  $("#verd").innerHTML = o.why;
+  $("#verd").style.borderColor = o.ok ? "#2f6f4a" : "#7a5a22";
+  $("#prev").textContent = o.ok ? "On the air: " + onair(m, txt, t.call) : "Nothing will be sent.";
+  $("#sendb").disabled = !o.ok; $("#sendb").style.opacity = o.ok ? 1 : .5;
+}
+function send() { const m = $("#via").value; toast(`Sent on ${MODES[m].lab}. Status shows sent → acked → delivered.`); }
+function side(t) {
+  const relayOn = t.call === "K1ABC";
+  $("#side").innerHTML = `<div class="card"><h3>${t.call}${t.name ? " · " + esc(t.name) : ""}</h3>
+      <div class="kv"><span class="k">Grid</span><span class="mono">${t.grid || "not sent"}</span>
+      <span class="k">Mail held</span><span>${t.call === "K1ABC" ? "none" : t.call === "KD4AAA" ? "1 for W4ERJ (you)" : "none"}</span></div>
+      <div class="sect" style="margin-left:0">Heard on</div>
+      <div class="heard">${t.heard.map(h => `<div>${badge(h[2] === "SDR" ? "SDR" : h[0])}<span>${MODES[h[0]].lab}</span><span class="muted">${h[1]}</span></div>`).join("")}</div>
+      <div class="acts"><button class="btn" onclick="toast('CALL ${t.call}: find him and ask Y, N or SKED')">Call him (CALL)</button>
+      <button class="btn" onclick="toast('Leave a message: held for him, he reads it with R on any mode')">Leave a message</button>
+      <button class="btn" onclick="toast('Look up ${t.call} (QRZ/HamQTH, as today)')">Look up</button></div></div>
+    <div class="card"><h3>Relay chat</h3>${relayOn ? `
+      <div class="small">K1ABC ${badge("APRS")} ⇄ N0XYZ ${badge("JS8")}</div>
+      <div class="leg"><b>APRS leg</b> (UV-K6): <span class="ok">✓ any time</span></div>
+      <div class="leg"><b>JS8 leg</b> (FT-991A): first line to N0XYZ ${ATT ? '<span class="ok">✓ sent while you were here</span>' : '<span class="held">◐ needs you here</span>'}; his answers are replies, fine either way.</div>
+      <div class="leg">Different radios <span class="ok">✓</span> · both US calls <span class="ok">✓</span> (third-party traffic, §97.115)</div>
+      <div class="leg">Each line ≤ 60 characters · 10 lines or 10 minutes · BYE from either side ends it</div>`
+      : `<div class="small muted">Starts when a caller's CALL is answered Y and the two hams share no mode or radio. Otherwise HAMLET introduces them.</div>`}
+      <div class="note">No new command: a caller sends CALL, the other ham answers Y, then they just type. That keeps the visitor's command list at ?, CALL, MSG, R, WHERE, 73.</div></div>`;
+}
+function theySee(t) {
+  if (t.call !== "K1ABC") { $("#theysee").innerHTML = `<h3>What they see</h3><div class="small muted">Pick K1ABC to see the relay from both hams' radios.</div>`; return; }
+  $("#theysee").innerHTML = `<h3>What they see on their own radios</h3>
+    <div class="screens">
+      <div class="scr"><div class="cap">K1ABC · APRS handheld, messages</div>
+        <div class="me">&gt; W4ERJ-10: CALL N0XYZ</div>
+        <div>W4ERJ-10: LOOKING FOR N0XYZ. HEARD 9 MIN AGO ON JS8 7.078. STBY ~2 MIN</div>
+        <div>W4ERJ-10: N0XYZ SAYS Y. TYPE TO CHAT, BYE TO END</div>
+        <div class="me">&gt; W4ERJ-10: GE BOB HERE. SKED 40M TONITE?</div>
+        <div>W4ERJ-10: N0XYZ (JS8): QSL SKED 1900Z 7.078</div>
+        <div class="me">&gt; W4ERJ-10: FB 73</div></div>
+      <div class="scr js8"><div class="cap">N0XYZ · JS8 program, directed to her</div>
+        <div>W4ERJ: N0XYZ K1ABC ON APRS WANTS YOU VIA W4ERJ. Y N OR SKED?</div>
+        <div class="me">N0XYZ: W4ERJ Y</div>
+        <div>W4ERJ: N0XYZ FM K1ABC APRS - GE BOB HERE. SKED 40M TONITE?</div>
+        <div class="me">N0XYZ: W4ERJ QSL SKED 1900Z 7.078</div>
+        <div class="muted">(next slot) W4ERJ: N0XYZ FM K1ABC APRS - FB 73</div></div>
+    </div>
+    <div class="note">On JS8 the label is <span class="mono">FM K1ABC APRS -</span> because JS8 can't send ":" or "(". On APRS it reads <span class="mono">N0XYZ (JS8): …</span>. Labels cost characters: APRS leaves about 50 for the text, so lines are capped near 60 before the label.</div>`;
+}
+function render() {
+  const t = T.find(x => x.call === CUR);
+  threads();
+  $("#ctitle").textContent = t.call;
+  $("#csub").innerHTML = " · " + t.heard.map(h => badge(h[2] === "SDR" ? "SDR" : h[0])).join(" ") + (t.unread ? ` · ${t.unread} new` : "");
+  $("#conv").innerHTML = t.lines.map(line).join("");
+  $("#conv").scrollTop = 1e6;
+  composer(t); side(t); theySee(t);
+}
+render();
+</script>
+</body>
+</html>

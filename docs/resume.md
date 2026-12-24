@@ -571,3 +571,12 @@ Everything on it is **receive only**; linger is on.
     signal check 30-60 s on the beacon freq (FT-991A audio or SDR) + `QRL?`; busy -> retry, then skip the slot. §97.203:
     HF beacons need the operator attending (auto only 28.2-28.3 MHz and VHF+; don't fill the 10 m beacon band). Key
     via rigctld/CAT (FT-991A KY), no audio. Quiet frequency, never 14.060. Mockup of messages first.
+
+53. **MOCKUP (2026-12-24): Conversations tab + short cross-mode relay chat** (`docs/mockup/conversations/`). One
+    thread per callsign across modes (Chat + Operate merge; Monitor stays raw; Messages stays the mailbox), mode badges,
+    Reply on the last-heard mode we can send on (guard reason for the rest, never switches a radio: Go), exact on-air
+    preview (JS8 sanitizer, APRS 67), `[auto]` lines, HB acks in words, SDR-heard lines receive-only. Relay = CALL
+    extension after `Y`, only across two radios (else introduce), ≤60 chars, 10 lines/10 min, BYE; labels
+    `N0XYZ (JS8): …` on APRS, `FM K1ABC APRS - …` on JS8 (no `:`/`(` on JS8); first unprompted HF line attended;
+    §97.115 US/agreement countries. Waiting for Rich's review. Cross-checks with other goals: see the reply of the day
+    (0.6.4 first; missed-call assistant, sysop bridge, hamlet-to-hamlet MSG, skimmer/CW beacon, HAMLET client, spec).

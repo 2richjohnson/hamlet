@@ -45,6 +45,11 @@ installer on Windows. Switch between a Pi, Windows, up to date and no internet a
 which modes each may run), then pick radio → band → mode → frequency → Go on the Dashboard. One mode per radio.
 [**Open the radio-first mockup →**](mockup/radio-first/index.html){ target=_blank }
 
+**Conversations (PROPOSED, 2026-12-24):** one thread per station whatever the mode (Chat and Operate fold in),
+mode badges, Reply on the mode he was last heard on (with the guard's reason for the others), the exact on-air text,
+and short **relay chat** as an extension of CALL (two radios, ≤60 characters a line, 10 lines or 10 minutes, BYE ends).
+Switch "at the station" / "away" at the top. [**Open the conversations mockup →**](mockup/conversations/index.html){ target=_blank }
+
 ### Network map (proposed)
 
 w4erj.com/map shows every hamlet that opts in: up, quiet or down; modes and frequencies; how to visit. The console has a
