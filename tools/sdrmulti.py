@@ -21,6 +21,8 @@ ap.add_argument("--rate", type=float, default=192000)
 ap.add_argument("--lna", default="4", help="RSP1A RF gain select 0-9")
 ap.add_argument("--gain", default="agc", help="'agc' or IF gain reduction dB (20-59)")
 ap.add_argument("--level", action="store_true", help="print levels to stderr every 10 s")
+ap.add_argument("--wide", action="append", default=[], help="name=dial_Hz: a ~22 kHz wide USB receiver (dial+300 .."
+                " dial+22300 Hz) for skimmers, served only on the tap port as 48 kHz S16 mono (no loopback)")
 ap.add_argument("--tap-port", type=int, default=0, help="serve each receiver's audio (8 kHz S16 mono) on this TCP port:"
                 " a client sends the receiver's name and a newline, then reads raw audio (HAMLET's waterfall and 🔊)")
 a = ap.parse_args()
@@ -141,7 +143,50 @@ class Rx:
             sys.exit(f"{self.name}: aplay stopped")
 
 
-rxs = [Rx(s) for s in a.rx]
+class WideRx:
+    """A wide USB receiver (e.g. the whole CW segment) for a skimmer: dial+300 .. dial+22300 Hz as 48 kHz real audio.
+    Only fed to tap clients that asked for it, so it costs nothing when nobody listens."""
+    SPAN = 22000.0
+    h = firwin(127 * DEC // 2 * 2 + 1, SPAN / 2 + 300, fs=FS).astype(np.complex64)[::-1].copy()
+
+    def __init__(self, spec):
+        name, dial = spec.split("=")
+        self.name, self.dial = name, float(dial)
+        mid = self.dial + 300 + self.SPAN / 2
+        self.w = -2 * np.pi * (mid - a.center) / FS          # middle of the slice -> 0 Hz
+        self.wo = 2 * np.pi * (300 + self.SPAN / 2) / AF     # back up to audio dial+300 .. dial+22300
+        self.ph = self.ph_out = 0.0
+        self.buf = np.zeros(0, np.complex64)
+        self.agc, self.pk = 0.05, 0.0
+        lo, hi = self.dial, self.dial + 300 + self.SPAN + 300
+        if not (a.center < lo or a.center > hi):
+            sys.exit(f"{name}: the SDR centre (DC spike) falls inside this wide receiver")
+        if max(abs(lo - a.center), abs(hi - a.center)) > FS / 2 - 2000:
+            sys.exit(f"{name}: {lo/1e6:.4f}-{hi/1e6:.4f} MHz is outside the SDR span around {a.center/1e6:.4f}")
+
+    def feed(self, x):
+        if not TAPS.wanted(self.name):
+            return
+        n = np.arange(len(x))
+        y = x * np.exp(1j * (self.ph + self.w * n)).astype(np.complex64)
+        self.ph = (self.ph + self.w * len(x)) % (2 * np.pi)
+        b = np.concatenate([self.buf, y])
+        L = len(self.h)
+        if len(b) < L:
+            self.buf = b
+            return
+        win = sliding_window_view(b, L)[::DEC]
+        d = win @ self.h
+        self.buf = b[len(win) * DEC:]
+        m = np.arange(len(d))
+        audio = np.real(d * np.exp(1j * (self.ph_out + self.wo * m)))
+        self.ph_out = (self.ph_out + self.wo * len(d)) % (2 * np.pi)
+        self.pk = float(np.percentile(np.abs(audio), 99)) if len(audio) else 0.0
+        self.agc = 0.995 * self.agc + 0.005 * max(self.pk, 1e-7)  # slow: one loud CW signal mustn't pump the rest
+        TAPS.send(self.name, np.clip(audio * (0.2 / self.agc) * 32767, -32767, 32767).astype("<i2").tobytes())
+
+
+rxs = [Rx(s) for s in a.rx] + [WideRx(s) for s in a.wide]
 if a.tap_port:
     TAPS.serve(a.tap_port)
 dev = SoapySDR.Device("driver=sdrplay")
@@ -185,4 +230,5 @@ finally:
     dev.deactivateStream(st)
     dev.closeStream(st)
     for rx in rxs:
-        rx.p.stdin.close()
+        if hasattr(rx, "p"):
+            rx.p.stdin.close()

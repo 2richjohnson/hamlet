@@ -2053,10 +2053,13 @@ function mwfTones(ch) {
 function mwfHead(k) {
   const m = MWF[k], el = $("#mwf-" + k); if (!m || !el) return;
   const st = OA.state[k], live = (st && m.r.modes.find(x => x.channel === st.channel)) || m.ch;
-  const f = live.freqs[0];
-  el.querySelector(".mwhat").innerHTML = `${esc(live.mode)}${f ? ` · <span class="mono">${(st && st.mhz ? +st.mhz : f.mhz).toFixed(3)} ${esc((st && st.side) || f.side || "FM")}</span>` : ""}`;
+  const f = live.freqs[0], c = (S.channels || []).find(x => x.key === live.channel), what = wfToneWhat(c);
+  const dial = st && st.mhz ? +st.mhz : f && f.mhz;
+  // CW is named by the signal's own frequency (dial + the decoder's audio offset), as hams quote it: 14.060, not 14.059
+  const cw = c && c.kind === "keyboard" && c.preset === "cw";
+  el.querySelector(".mwhat").innerHTML = `${esc(live.mode)}${f ? ` · <span class="mono">${cw ? (dial + (c.carrier || 700) / 1e6).toFixed(3) + " CW"
+    : dial.toFixed(3) + " " + esc((st && st.side) || f.side || "FM")}</span>` : ""}`;
   const wrap = el.querySelector(".mwfwrap"); wrap.querySelectorAll(".tone").forEach(e => e.remove());
-  const c = (S.channels || []).find(x => x.key === live.channel), what = wfToneWhat(c);
   mwfTones(live).forEach(t => { const d = document.createElement("div"); d.className = "tone"; d.title = `${what} · ${t} Hz audio`;
     d.style.cssText = `position:absolute;top:0;bottom:0;left:calc(${t / WF.maxHz * 100}% - 3px);width:6px;border-left:1px dashed #f2a93b88;cursor:help`; wrap.appendChild(d); });
 }
