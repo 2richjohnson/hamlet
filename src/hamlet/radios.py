@@ -54,7 +54,7 @@ def radios_view(cfg: Config) -> dict:
 
 def _keyboard_modes() -> list[dict]:
     from .keyboard import MODES as KM
-    return [{"key": k, "label": m.label, "bw": m.bw} for k, m in KM.items()]
+    return [{"key": k, "label": m.label, "bw": m.bw} for k, m in KM.items() if not m.rx_only]
 
 
 def apply_edit(text: str, edit: dict) -> str:

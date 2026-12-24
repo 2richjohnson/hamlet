@@ -36,6 +36,7 @@ class Mode:
     bw: int  # occupied bandwidth (Hz), for the guard
     tier: str  # how much text a reply gets: "menu" (fast modes) or "aprs" (short card, slow modes)
     cps: float  # roughly how many characters a second it sends (for TX timeouts)
+    rx_only: bool = False  # HAMLET only listens on it (an SDR monitor): never offered or accepted for sending
 
 
 # The presets HAMLET offers. Bandwidths are the commonly quoted occupied widths.
@@ -47,6 +48,7 @@ MODES = {
     "rtty45": Mode("RTTY 45", 250, "menu", 6),
     "mfsk16": Mode("MFSK16", 320, "menu", 5),
     "thor16": Mode("THOR16", 360, "menu", 5),
+    "cw": Mode("CW", 150, "menu", 4, rx_only=True),  # decode only: one signal at the carrier, fldigi's CW decoder
 }
 OVER_END = r"(?:K|KN|BK|SK|AR|<KN>|<SK>|<AR>)"
 CALL = r"[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,3}[A-Z](?:/[A-Z0-9]{1,4})?"

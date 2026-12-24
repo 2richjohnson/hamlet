@@ -296,6 +296,9 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                 ch.api_port = 7362
             if ch.preset not in MODES:
                 raise ConfigError(f"channel {ch.key}: preset must be one of {', '.join(MODES)}")
+            if MODES[ch.preset].rx_only and not ch.receive_only:
+                raise ConfigError(f"channel {ch.key}: {MODES[ch.preset].label} is listen-only in HAMLET "
+                                  f"(set receive_only = true)")
             if not 200 <= ch.carrier <= 2800:
                 raise ConfigError(f"channel {ch.key}: carrier (audio offset) must be 200-2800 Hz")
         if ch.kind not in KINDS:
