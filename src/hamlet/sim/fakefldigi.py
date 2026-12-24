@@ -23,6 +23,7 @@ class FakeFldigi:
         self.modem, self.carrier, self.rsid, self.txid, self.squelch = "BPSK31", 1000, True, True, False
         self.afc = False
         self.rx_queue = ""
+        self.window = ""  # fldigi's receive window (all text so far), for text.get_rx
         self.tx_buffer = ""
         self.sent: list[str] = []  # each completed transmission's text
         self.state = "RX"
@@ -41,6 +42,8 @@ class FakeFldigi:
         reg(self._setter("squelch"), "main.set_squelch")
         reg(self._setter("afc"), "main.set_afc")
         reg(self._rx, "rx.get_data")
+        reg(lambda: len(self.window), "text.get_rx_length")
+        reg(lambda start, n: xmlrpc.client.Binary(self.window[start:start + n].encode()), "text.get_rx")
         reg(self._clear_tx, "text.clear_tx")
         reg(self._add_tx, "text.add_tx")
         reg(self._tx, "main.tx")
@@ -65,6 +68,7 @@ class FakeFldigi:
     def hear(self, text: str) -> None:
         with self._lock:
             self.rx_queue += text
+            self.window += text
 
     # --- XML-RPC methods
     def _setter(self, attr):

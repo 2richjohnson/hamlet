@@ -10,6 +10,8 @@ end_tx = "^r"                  # fldigi goes back to receive when it reaches ^r 
 
 [methods]
 rx = "rx.get_data"             # everything received since the last call
+rx_length = "text.get_rx_length"   # the receive window: shown on connect, never answered
+rx_text = "text.get_rx"
 add_tx = "text.add_tx"
 clear_tx = "text.clear_tx"
 tx = "main.tx"

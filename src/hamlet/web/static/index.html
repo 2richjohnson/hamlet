@@ -1620,7 +1620,7 @@ function opListen() {
         <span class="small muted">${rx.length} mode${rx.length > 1 ? "s" : ""} on a receiver that can't transmit. CQs and calls to you are highlighted.</span>
         <span class="spacer"></span><button class="btn op-rotoggle">${opRoShow() ? "Hide" : "Show"}</button></div>
       ${opRoShow() ? `<div class="op-ropanes">${rx.map(c => `<div class="op-pane op-ropane" data-ch="${esc(c.key)}">
-        <div class="op-hd"><b class="op-radio">${esc(oaTitle ? oaTitle(c) : c.name)}</b><span class="op-mode">${esc(opModeLabel(c))}</span>
+        <div class="op-hd"><b class="op-radio">${esc(((OA && OA.radios || []).find(r => r.modes.some(m => m.channel === c.key)) || {}).name || c.name)}</b><span class="op-mode">${esc(opModeLabel(c))}</span>
           <span class="op-freq mono">${esc(opRoFreq(c))}</span><span class="spacer"></span>
           ${c.kind === "keyboard" ? `<label class="small" title="Raw shows everything the decoder prints, noise included. Clean shows only lines with a callsign."><input type="checkbox" class="op-raw"> raw</label>` : ""}
           <button class="btn op-answer" title="Answer from a radio that can transmit: opens the Dashboard (pick radio, mode, frequency, Go)">Answer…</button></div>

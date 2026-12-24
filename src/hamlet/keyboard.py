@@ -163,12 +163,13 @@ class KeyboardLink:
 
     def __init__(self, profile: KeyboardProfile, preset: str, mycall: str, on_over, url: str = "",
                  carrier: int = 1500, on_state=None, on_rx=None, poll_s: float = 0.5, idle_s: float = 6.0,
-                 proxy_factory=None):
+                 proxy_factory=None, on_backlog=None):
         if preset not in MODES:
             raise ValueError(f"unknown keyboard preset {preset!r} (one of {', '.join(MODES)})")
         self.p, self.preset, self.carrier = profile, preset, carrier
         self.url = url or profile.url
         self.on_over, self.on_state, self.on_rx = on_over, on_state, on_rx
+        self.on_backlog = on_backlog  # gets fldigi's recent receive window on connect: for display only
         self.poll_s = poll_s
         self.framer = Framer(mycall, idle_s)
         self.up = False
@@ -202,6 +203,12 @@ class KeyboardLink:
             if name in self.p.methods:
                 with contextlib.suppress(Exception):
                     await self.call(name, *args)
+        if self.on_backlog and {"rx_length", "rx_text"} <= set(self.p.methods):
+            with contextlib.suppress(Exception):  # display only: never framed into overs, never answered
+                n = int(await self.call("rx_length"))
+                b = await self.call("rx_text", max(0, n - 4000), min(n, 4000))
+                b = getattr(b, "data", b)
+                self.on_backlog(b.decode("utf-8", "replace") if isinstance(b, bytes) else str(b))
         await self.call("rx")  # throw away whatever was received before we were here
         self.modem, self.error = modem, ""
         self._state(True)

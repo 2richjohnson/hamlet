@@ -859,7 +859,7 @@ class Station:
 
         return KeyboardLink(prof, ch.preset, ch.call, lambda o: self._on_over(ch, o),
                             url=ch.url or f"http://{ch.host}:{ch.api_port}/", carrier=ch.carrier,
-                            on_state=state, on_rx=rx)
+                            on_state=state, on_rx=rx, on_backlog=lambda t: self.kb_text.setdefault(ch.key, t[-8000:]))
 
     def _on_over(self, ch: Channel, over) -> None:
         """A whole over addressed to us on a keyboard mode: `W4ERJ DE K1ABC <text> K`."""

@@ -137,3 +137,22 @@ async def test_fldigi_without_the_mode_reports_why(fake):
         assert not link.up and "psk31" in link.error
     finally:
         await link.stop()
+
+
+
+async def test_what_fldigi_heard_before_we_connected_is_shown_but_never_answered(fake):
+    """fldigi keeps its receive window: show its recent part (Operate's listen-only panes after a HAMLET restart),
+    but never treat it as overs: an old 'W4ERJ DE K1ABC MENU K' must not get an answer now."""
+    fake.window = "Read macros from x\nW4ERJ DE K1ABC MENU K \nCQ CQ DE N0AN N0AN K \n"
+    fake.hear("W4ERJ DE K1ABC MENU K ")  # also still unread in rx.get_data
+    overs, backlog = [], []
+    link = KeyboardLink(load_profile("fldigi"), "olivia-8-250", "W4ERJ", overs.append, url=fake.url, poll_s=0.05,
+                        on_backlog=backlog.append)
+    link.start()
+    try:
+        await until(lambda: link.up and backlog)
+        assert "CQ CQ DE N0AN" in backlog[0]
+        await asyncio.sleep(0.4)
+        assert overs == []
+    finally:
+        await link.stop()
