@@ -476,7 +476,18 @@ Everything on it is **receive only**; linger is on.
 - Station ID for long sessions: **trigger a CW ID** (Rich), not end sessions.
 - Only one radio, so one band and mode at a time. Whichever channel matches the rig's real frequency and sideband is live.
 - HAMLET can't put text in VARA CQs, and VarAC's beacon/broadcast format isn't published.
-48. **TO DO: install helper programs without compiling** (Rich, 2026-12-23: "do!"). Greg's JF8Call install failed
+48. **PART 1 BUILT 2026-12-24 (`4c1e41a`, on main, not released): install helper programs without compiling**
+    - `helpers.py`: catalog of ready-made JF8Call 0.6.6-ALPHA / XARA 0.1.2 for `debian13-arm64`, SHA-256 pinned,
+      from GitHub release **`helpers-1`** (files in `~/hamlet-helpers/helpers-1/`, incl. JF8Call source tarball for
+      GPL; packed from .228's tested binaries). Free-space checks (download ~80 MB; build 1500 MB). `status()` drives
+      the console box. Verified on .220: both install via the real code, run, no missing libs.
+    - `pkghelper.py` + `hamlet setup packages [--remove]`: root-owned `/usr/local/sbin/hamlet-pkg` (fixed bundles
+      jf8call / jf8call-build / xara / fldigi) + `/etc/sudoers.d/hamlet-pkg` (that script only, NOPASSWD).
+    - Console: one box for JF8Call (JS8), XARA (VARA) and fldigi in Add a radio; `/api/helpers/{name}[/install|/packages]`.
+    - **Still to do:** publish the `helpers-1` release (Rich's OK; not "latest"); `hamlet setup packages` on a real Pi
+      (needs Rich's sudo, try .220); release 0.6.4; website install guide (32 GB, setup packages); the first install
+      step's apt line could add the run-time libraries.
+    - Original note: **TO DO: install helper programs without compiling** (Rich, 2026-12-23: "do!"). Greg's JF8Call install failed
     on a 4 GB USB flash drive (out of space; the build was also very slow). Plan:
     - Download a prebuilt JF8Call for Pi OS 64-bit (Debian 13 arm64) from the HAMLET GitHub release, plus only
       the run-time libraries (libqt6core6t64 libqt6gui6 libqt6widgets6 libqt6network6 libqt6websockets6
