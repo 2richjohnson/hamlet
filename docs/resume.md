@@ -610,3 +610,10 @@ Everything on it is **receive only**; linger is on.
     tab (read-only): `/api/switchboard` live CALLs + offers, today (CALL lines in plain words via `_call_words`,
     auto-replies, messages), built-in limits. New CSS is op-/sb- classes on named values. Chat tab still there (goes
     when a visitor's CHAT lands in Operate). 466 tests. NEXT: piece 2 = Needs-you queue + corner card.
+    **PIECE 2 BUILT + DEPLOYED (`4e8967e`):** "Needs you". `Where.needs_op` (station `_needs_op`: refused now, allowed if
+    attended) -> CallDesk holds the call (`state="held"`, `HOLD_S` 10 min, caller told "Asking the operator to call
+    him: stand by, up to 10 min"); `needs()/approve()/decline()`; expiry or Don't -> caller offered a message. API
+    `/api/switchboard` `needs` + `POST /api/switchboard/needs/{caller} {send}` (marks attended). Console: Switchboard
+    card, corner card on every other tab (× hides until a new item), Switchboard tab badge, `(n)` in the page title,
+    JS8 on-air preview through `js8Safe`. Verified end to end in the sim (away -> held -> Send -> probe on JS8 -> live).
+    Missed-call offers and the CW beacon will feed the same queue later. NEXT: piece 3 = relay chat.
