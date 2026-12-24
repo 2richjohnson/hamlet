@@ -65,6 +65,25 @@ def _txt(b: bytes) -> str:
 
 AUTO_REPLIED = {"SNR?", "INFO?", "GRID?", "STATUS?", "HEARING?"}  # JF8Call/JS8Call answer these themselves
 
+
+US_CALL = __import__("re").compile(r"^(?:[KNW][A-Z]{0,2}|A[A-L][A-Z]?)[0-9][A-Z]{1,3}$")
+
+
+def relay_text(kind: str, frm: str, label: str, text: str) -> str:
+    """A relayed line as it goes out on the other ham's mode: who it's from and his mode, in that mode's own style.
+    JS8 can't send ':' or '(' (its alphabet), so there it reads 'FM K1ABC APRS - text'."""
+    from .hello import js8_safe
+    mode = label.split()[0] if label else ""
+    if kind == "js8":
+        return js8_safe(f"FM {frm} {mode} - {text}" if frm else text)
+    if not frm:
+        return text
+    if kind == "aprs":
+        return f"{frm} ({mode}): {text}"
+    if kind in ("packet", "vara"):
+        return f"*** {frm} ({mode}): {text}"
+    return f"FM {frm} ({mode}): {text}"
+
 class Station:
     def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus, heard=None, guard: Guard | None = None):
         self.cfg, self.engine, self.store, self.bus = cfg, engine, store, bus
@@ -123,6 +142,7 @@ class Station:
                                                                       self.bus.publish("call", caller=a, target=b, text=text)))
         self.calls.locate, self.calls.probe, self.calls.notify = self._call_locate, self._call_probe, self._call_notify
         self.calls.label_of = self._call_label
+        self.calls.relay_ok, self.calls.relay_send = self._relay_ok, self._relay_send
         engine.calls = self.calls
 
     # ---------------------------------------------------------------- lifecycle
@@ -374,7 +394,7 @@ class Station:
             return
         self.bus.publish("aprs_in", call=m.src, text=m.text, channel=ch.key)
         r = self.engine.handle(m.src, m.text, tier="aprs", channel=ch.key)
-        for part in aprs.chunk(r.text):
+        for part in aprs.chunk(r.text) if r.text else []:  # empty = nothing to say back (e.g. a relayed line)
             self.queue_aprs(ch, m.src, part)
         self._events(r, m.src, ch)
 
@@ -480,6 +500,39 @@ class Station:
         """Would the guard let us start a transmission (kind 'unprompted') on this mode right now? No log entry."""
         ok, rule = self.guard._decide(ch, "unprompted", None, self.guard.state())
         return ok, rule
+
+    def _relay_ok(self, c) -> tuple[bool, str]:
+        """May this answered CALL become a relay chat? (Otherwise HAMLET introduces them.)"""
+        from .onair import radios
+        if not self.cfg.switchboard.get("relay", False):
+            return False, "relay chat is off (Switchboard)"
+        radio_of = {ch.key: r.key for r in radios(self.cfg) for ch in r.channels}
+        if radio_of.get(c.channel) is None or radio_of.get(c.channel) == radio_of.get(c.where.channel):
+            return False, "both on the same radio: introduced instead"
+        if not all(US_CALL.match(base_call(x)) for x in (c.caller, c.where.dest or c.target)):
+            return False, "third-party traffic only between US stations for now (§97.115)"
+        return True, ""
+
+    def _relay_send(self, dest: str, key: str, frm: str, label: str, text: str) -> bool:
+        """One relayed line (or the relay's closing words) to a ham on his mode. A reply: he's in a chat he accepted."""
+        try:
+            ch = self.cfg.channel(key)
+        except KeyError:
+            return False
+        body = relay_text(ch.kind, frm, label, text)
+        if dest in self.sessions:
+            s = self.sessions[dest]
+            return self._say(s.port, s.own, dest, body if frm else "*** " + body, kind="reply")
+        if ch.kind == "aprs":
+            for p in aprs.chunk(body):
+                self.queue_aprs(ch, dest, p, kind="reply")
+            return True
+        if ch.kind == "js8":
+            return self._js8_send(ch, dest, body, kind="reply")
+        if ch.kind == "keyboard":
+            asyncio.get_running_loop().create_task(self.keyboard_send(ch, dest, body, kind="reply"))
+            return True
+        return False
 
     def _needs_op(self, ch: Channel) -> bool:
         """Refused now, but the guard would allow it with the operator at the station: a job for "Needs you"."""
@@ -773,7 +826,10 @@ class Station:
             if link and not link.p.app_acks_msg and self._rate_ok(ev.frm, time.time()):
                 self._js8_send(ch, ev.frm, "ACK MSG STORED")
             return
-        if ev.cmd:  # SNR?, GRID?, HEARTBEAT, ACK...: the program's own business
+        text = ev.text
+        if ev.cmd and ev.cmd not in AUTO_REPLIED and self.calls.waiting_on(ev.frm, ch.key):
+            text = info  # "QSL 1900Z", "NO", "73" from a ham we're waiting on (his CALL answer, a relay): ours, whole line
+        elif ev.cmd:  # SNR?, GRID?, HEARTBEAT, ACK...: the program's own business
             if ev.cmd in AUTO_REPLIED:  # ... which it answers by itself: remember, to show its reply (to-do 50)
                 q = self._js8_asked.setdefault(ch.key, [])
                 q.append((time.time(), ev.frm, ev.cmd, ev.snr))
@@ -782,8 +838,9 @@ class Station:
         if not self._rate_ok(ev.frm, time.time()):
             return
         # Part 97 §97.221(c): on 14.078 we only ever *reply* to a human-initiated directed query.
-        r = self.engine.handle(ev.frm, ev.text, tier="aprs", channel=ch.key)
-        self._js8_send(ch, ev.frm, r.text)
+        r = self.engine.handle(ev.frm, text, tier="aprs", channel=ch.key)
+        if r.text:
+            self._js8_send(ch, ev.frm, r.text)
         self._events(r, ev.frm, ch)
 
     # ---------------------------------------------------------------- keyboard modes (fldigi)
@@ -818,7 +875,8 @@ class Station:
             return
         r = self.engine.handle(frm, text, tier=ch.tier, channel=ch.key)
         self._events(r, frm, ch)
-        asyncio.get_running_loop().create_task(self.keyboard_send(ch, frm, r.text))
+        if r.text:
+            asyncio.get_running_loop().create_task(self.keyboard_send(ch, frm, r.text))
 
     def keyboard_ready(self, ch: Channel) -> tuple[bool, str]:
         """Is the radio where this keyboard channel needs it (frequency and sideband)?"""
@@ -1164,7 +1222,8 @@ class Station:
             return
         ch = self.cfg.channel(s.channel) if s.channel in {c.key for c in self.cfg.channels} else None
         r = self.engine.handle(remote, line, tier="menu", channel=s.channel)
-        self._say(s.port, s.own, remote, r.text)
+        if r.text:
+            self._say(s.port, s.own, remote, r.text)
         if ch:
             self._events(r, remote, ch)
         if r.bye:

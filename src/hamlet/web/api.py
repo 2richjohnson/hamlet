@@ -99,6 +99,10 @@ def _call_words(text: str) -> tuple[str, str]:
     return (m.group(1), m.group(2)) if m else (text, "")
 
 
+class SwitchboardReq(BaseModel):
+    relay: bool | None = None
+
+
 class NeedsReq(BaseModel):
     send: bool
 
@@ -615,9 +619,34 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                           "result": res})
         today.sort(key=lambda t: -t["ts"])
         needs = [dict(n, expires_in=max(0, round(n["expires"] - now))) for n in h.station.calls.needs()]
-        return {"live": live, "offers": offers, "today": today[:100], "needs": needs,
+        return {"live": live, "offers": offers, "today": today[:100], "needs": needs, "relays": h.station.calls.relays(),
                 "settings": {"calls_per_hour": C.CALLS_PER_HOUR, "declined_min": C.DECLINED_S // 60,
-                             "offer_min": C.OFFER_S // 60, "waits_s": C.WAIT_S, "relay": False}}
+                             "offer_min": C.OFFER_S // 60, "waits_s": C.WAIT_S, "relay": bool(h.cfg.switchboard.get("relay", False)),
+                             "relay_lines": C.RELAY_LINES, "relay_min": C.RELAY_S // 60, "relay_chars": C.RELAY_CHARS}}
+
+    @app.put("/api/switchboard/settings", dependencies=A)
+    def switchboard_settings(req: SwitchboardReq):
+        """Switchboard settings kept in hamlet.toml [switchboard]."""
+        f = {}
+        if req.relay is not None:
+            f["relay"] = bool(req.relay)
+        if not f:
+            raise HTTPException(400, "nothing to change")
+        if h.cfg.path is not None:
+            from ..config_edit import set_table_fields
+            new = set_table_fields(h.cfg.path.read_text(encoding="utf-8"), "switchboard", f)
+            tmp = h.cfg.path.with_suffix(".tmp")
+            tmp.write_text(new, encoding="utf-8")
+            tmp.replace(h.cfg.path)
+        h.cfg.switchboard.update(f)
+        return {"ok": True, "settings": dict(h.cfg.switchboard)}
+
+    @app.post("/api/switchboard/relay/{caller}/end", dependencies=A)
+    def switchboard_relay_end(caller: str):
+        ok, why = h.station.calls.end_relay(caller)
+        if not ok:
+            raise HTTPException(409, why)
+        return {"ok": True}
 
     @app.post("/api/switchboard/needs/{caller}", dependencies=A)
     def switchboard_needs(caller: str, req: NeedsReq):

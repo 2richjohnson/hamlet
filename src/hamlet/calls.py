@@ -26,6 +26,10 @@ DECLINED_S = 60 * 60          # after an N, don't ask that ham again for an hour
 WAIT_S = {"aprs": 4 * 60, "session": 3 * 60, "js8": 6 * 60, "keyboard": 6 * 60}
 OFFER_S = 10 * 60             # "Leave a message? Y/N" stays open this long
 HOLD_S = 10 * 60              # a call that needs the operator waits this long for his Send / Don't
+RELAY_LINES = 10              # relay chat: lines (both ways together) ...
+RELAY_S = 10 * 60             # ... or minutes, whichever comes first
+RELAY_CHARS = 60              # longest line it passes (before the label), so one APRS message / ~one JS8 frame
+BYE = {"BYE", "73", "QRT", "SK", "END"}
 YES, NO = {"Y", "YES", "YEP", "OK"}, {"N", "NO", "NOPE"}
 
 
@@ -60,6 +64,19 @@ class Call:
     text: str = ""           # what we'll send the target
 
 
+@dataclass
+class Relay:
+    a: str                   # the caller
+    a_ch: str
+    a_label: str
+    b: str                   # the target (exact call heard)
+    b_ch: str
+    b_label: str
+    started: float
+    until: float
+    lines: int = 0
+
+
 class CallDesk:
     def __init__(self, store, mycall: str, now=time.time, log=None):
         self.store, self.mycall, self.now = store, mycall.upper(), now
@@ -68,6 +85,9 @@ class CallDesk:
         self.probe = lambda where, text, on_fail=None: False
         self.notify = lambda caller, channel, text: None
         self.label_of = lambda channel: channel
+        self.relay_ok = lambda call: (False, "relay chat is off")         # station: setting, two radios, §97.115
+        self.relay_send = lambda dest, channel, frm, label, text: False   # station: a labelled line, kind "reply"
+        self._relays: dict[str, Relay] = {}                               # by caller; one at a time
         self.calls: dict[str, Call] = {}                  # by caller
         self.offers: dict[str, dict] = {}                 # caller -> {"target", "channel", "until", "typing"}
         self.declined: dict[str, float] = {}              # target -> when he said N
@@ -142,6 +162,9 @@ class CallDesk:
         """Called for every line before the normal commands. Returns (reply, events) when it's ours."""
         who = who.upper()
         up = raw.strip().upper()
+        r = self._relay_of(who, channel)
+        if r is not None:
+            return self._relay_line(r, who, raw.strip(), up), []
         o = self.offers.get(who)
         if o and self.now() > o["until"]:
             self.offers.pop(who, None)
@@ -171,6 +194,14 @@ class CallDesk:
         c.state = "done"
         self.calls.pop(c.caller, None)
         if up in YES:
+            ok, why = self.relay_ok(c) if not self._relays else (False, "another relay is running")
+            if ok:
+                t = self.now()
+                self._relays[c.caller] = Relay(c.caller, c.channel, c.caller_label, c.where.dest or c.target, c.where.channel,
+                                               c.where.label, t, t + RELAY_S)
+                self.log(c.caller, c.target, f"relay chat {c.caller} <-> {c.target} started ({c.caller_label} / {c.where.label})")
+                self.notify(c.caller, c.channel, f"{c.target} says YES: relay open. Type to chat, BYE to end.")
+                return f"Connected to {c.caller} ({c.caller_label}). Type to chat, BYE to end. {RELAY_LINES} lines, {RELAY_S // 60} min."
             self.notify(c.caller, c.channel, f"{c.target} says YES. He's on {c.where.label}: meet him there.")
             self.log(c.caller, c.target, f"{c.target} said yes to {c.caller}")
             return f"Thanks. {c.caller} is on {c.caller_label}. 73"
@@ -192,6 +223,58 @@ class CallDesk:
         self.log(c.caller, c.target, f"no answer from {c.target} for {c.caller} ({why})")
         self.notify(c.caller, c.channel, self._offer(c.caller, c.target, c.channel,
                                                      f"No answer from {c.target} ({c.where.label})."))
+
+    # ------------------------------------------------------------------ relay chat
+    def waiting_on(self, who: str, channel: str) -> bool:
+        """Is HAMLET waiting for a line from this ham on this mode (his answer to a CALL, or a relay he's in)?"""
+        if self._relay_of(who, channel) is not None:
+            return True
+        c = self._by_target(who)
+        return c is not None and c.where.channel == channel
+
+    def _relay_of(self, who: str, channel: str):
+        b = self.base(who)
+        for r in self._relays.values():
+            if (self.base(r.a) == b and channel == r.a_ch) or (self.base(r.b) == b and channel == r.b_ch):
+                return r
+        return None
+
+    def _relay_line(self, r: Relay, who: str, text: str, up: str) -> str:
+        from_a = self.base(who) == self.base(r.a)
+        if up in BYE:
+            self._end_relay(r, f"Relay ended by {who}. 73", to_a=not from_a, to_b=from_a, why=f"{up} from {who}")
+            return "Relay ended. 73"
+        if len(text) > RELAY_CHARS:
+            return f"Too long for the relay ({RELAY_CHARS} characters max). Not sent."
+        ok = (self.relay_send(r.b, r.b_ch, r.a, r.a_label, text) if from_a
+              else self.relay_send(r.a, r.a_ch, r.b, r.b_label, text))
+        r.lines += 1
+        if not ok:
+            self._end_relay(r, "Relay ended: a line couldn't be passed on. 73", why="send refused")
+            return ""
+        if r.lines >= RELAY_LINES:
+            self._end_relay(r, f"Relay ended: {RELAY_LINES} lines reached. 73", why=f"{RELAY_LINES} lines")
+        return ""  # passed on quietly: the other ham's answer is the confirmation
+
+    def _end_relay(self, r: Relay, text: str, to_a: bool = True, to_b: bool = True, why: str = "") -> None:
+        if self._relays.pop(r.a, None) is None:
+            return
+        self.log(r.a, r.b, f"relay chat {r.a} <-> {r.b} ended ({why}, {r.lines} lines)")
+        if to_a:
+            self.notify(r.a, r.a_ch, text)
+        if to_b:
+            self.relay_send(r.b, r.b_ch, "", "", text)
+
+    def relays(self) -> list[dict]:
+        return [{"a": r.a, "a_label": r.a_label, "b": r.b, "b_label": r.b_label, "lines": r.lines, "max_lines": RELAY_LINES,
+                 "started": r.started, "until": r.until} for r in self._relays.values()]
+
+    def end_relay(self, caller: str) -> tuple[bool, str]:
+        r = self._relays.get(caller.upper())
+        if r is None:
+            return False, "no relay for that caller"
+        self._end_relay(r, "Relay ended by the operator. 73", why="the operator")
+        return True, "ended"
 
     # ------------------------------------------------------------------ the operator's Send / Don't
     def needs(self) -> list[dict]:
@@ -227,6 +310,9 @@ class CallDesk:
 
     def tick(self) -> None:
         t = self.now()
+        for r in list(self._relays.values()):
+            if t > r.until:
+                self._end_relay(r, f"Relay ended: {RELAY_S // 60} min are up. 73", why="time")
         for c in list(self.calls.values()):
             if c.state == "held" and t > c.deadline:
                 self._give_up(c, f"Couldn't reach {c.target}: the operator isn't at the station.", "no answer from the operator")

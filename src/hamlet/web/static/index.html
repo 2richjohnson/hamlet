@@ -353,11 +353,20 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .sb-card{margin-bottom:12px}
 .sb-live{border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:9px;padding:8px 10px;margin-bottom:8px}
 .sb-offer{border-left-color:var(--amber)}
+.sb-relay{border-left-color:var(--teal);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sb-end{margin-left:auto;padding:2px 10px}
+.sb-d{grid-column:1/-1;font-size:12px;color:var(--muted);margin:-3px 0 4px}
+.sb-sw{width:42px;height:24px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);position:relative;cursor:pointer;padding:0;justify-self:end}
+.sb-sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:left .15s}
+.sb-sw[aria-checked=true]{background:var(--sel);border-color:var(--selb)}
+.sb-sw[aria-checked=true]::after{left:21px;background:var(--text)}
+@media (prefers-reduced-motion: reduce){.sb-sw::after{transition:none}}
 .sb-table{width:100%;border-collapse:collapse;font-size:13px}
 .sb-table td,.sb-table th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .sb-table th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
 .sb-set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;font-size:13px}
-.sb-set .v{font-family:var(--mono);text-align:right}
+.sb-set .v{font-family:var(--mono);text-align:right;white-space:nowrap}
+.sb-set .sb-d.v{text-align:left;white-space:normal}
 .sb-soon{color:var(--muted);font-size:12.5px}
 .sb-needhelp{margin-top:8px}
 .nd-item{border:1px solid var(--amber);background:var(--panel2);border-radius:10px;padding:9px 11px;margin-bottom:8px}
@@ -585,7 +594,7 @@ body.nd-room main{padding-bottom:220px}
       <div class="card sb-card"><h3>Today</h3><div id="sb-today"></div></div>
     </div>
     <div><div class="card sb-card"><h3>Running the switchboard</h3><div class="sb-set" id="sb-set"></div>
-      <div class="sb-soon" style="margin-top:8px">Read-only for now: these are HAMLET's built-in limits.</div></div></div>
+      <div class="sb-soon" style="margin-top:8px">The limits are HAMLET's built-in ones for now; relay chat is your switch.</div></div></div>
   </div>
 </section>
 
@@ -1613,9 +1622,13 @@ async function sbLoad() { try { SB = await api("/api/switchboard"); } catch (e) 
 function sbDraw() {
   if (!SB) return;
   if (SB.error) { $("#sb-live").innerHTML = `<div class="sb-soon">${esc(SB.error)}</div>`; return; }
-  $("#sb-live").innerHTML = (SB.live.length ? SB.live.map(c => `<div class="sb-live"><b class="mono">${esc(c.caller)}</b> → <b class="mono">${esc(c.target)}</b>
+  const relays = (SB.relays || []).map(r => `<div class="sb-live sb-relay"><b>Relay chat</b> <b class="mono">${esc(r.a)}</b> <span class="muted small">(${esc(r.a_label)})</span>
+      ⇄ <b class="mono">${esc(r.b)}</b> <span class="muted small">(${esc(r.b_label)})</span>
+      <span class="muted small">· ${r.lines} of ${r.max_lines} lines · ${Math.max(0, Math.round((r.until - Date.now() / 1000) / 60))} min left</span>
+      <button class="btn sb-end" data-end="${esc(r.a)}">End</button></div>`).join("");
+  $("#sb-live").innerHTML = relays + (SB.live.length ? SB.live.map(c => `<div class="sb-live"><b class="mono">${esc(c.caller)}</b> → <b class="mono">${esc(c.target)}</b>
       <span class="muted small">· asking ${esc(c.via || "")} · ${Math.max(1, Math.round(c.waited / 60))} min so far</span></div>`).join("")
-    : `<div class="sb-soon">No CALL in progress. When a visitor sends CALL &lt;call&gt;, HAMLET looks for that ham and asks him; it shows here while it waits for his answer.</div>`)
+    : relays ? "" : `<div class="sb-soon">No CALL in progress. When a visitor sends CALL &lt;call&gt;, HAMLET looks for that ham and asks him; it shows here while it waits for his answer.</div>`)
     + (SB.offers.length ? SB.offers.map(o => `<div class="sb-live sb-offer"><b class="mono">${esc(o.caller)}</b> <span class="muted small">was offered to leave a message for</span> <b class="mono">${esc(o.target)}</b></div>`).join("") : "");
   $("#sb-today").innerHTML = SB.today.length ? `<table class="sb-table"><tr><th>Time</th><th>What</th><th>Detail</th><th>Result</th></tr>${SB.today.map(t =>
       `<tr><td class="mono">${hhmm(t.ts)}</td><td>${esc(t.what)}</td><td>${esc(t.detail)}</td><td class="muted">${esc(t.result)}</td></tr>`).join("")}</table>`
@@ -1624,8 +1637,19 @@ function sbDraw() {
   $("#sb-set").innerHTML = `<span>CALLs per caller per hour</span><span class="v">${s.calls_per_hour}</span>
     <span>After a ham says N, don't ask him again for</span><span class="v">${s.declined_min} min</span>
     <span>"Leave a message?" stays open</span><span class="v">${s.offer_min} min</span>
-    <span>Wait for an answer</span><span class="v">${Object.entries(w).map(([k, v]) => `${k === "keyboard" ? "PSK31/Olivia" : k === "session" ? "connected" : k.toUpperCase()} ${Math.round(v / 60)} min`).join(", ")}</span>
-    <span>Relay chat</span><span class="v">${s.relay ? "on" : "not built yet"}</span>`;
+    <span>Wait for an answer</span><span></span><span class="sb-d v">${Object.entries(w).map(([k, v]) => `${k === "keyboard" ? "PSK31/Olivia" : k === "session" ? "connected" : k.toUpperCase()} ${Math.round(v / 60)} min`).join(" · ")}</span>
+    <span>Relay chat</span><button class="sb-sw" role="switch" id="sb-relay" aria-checked="${s.relay ? "true" : "false"}" title="Let two hams who share no radio chat through HAMLET after a CALL is answered Y"></button>
+    <span class="sb-d">After a CALL is answered Y, pass short lines between the two hams when they're on different radios
+      (US calls only, §97.115). Otherwise HAMLET introduces them. ${s.relay_chars} characters a line, ${s.relay_lines} lines or ${s.relay_min} min, BYE ends it.</span>`;
+  $("#sb-relay").onclick = async () => {
+    try { await api("/api/switchboard/settings", {method: "PUT", json: {relay: !s.relay}}); toast(!s.relay ? "Relay chat on" : "Relay chat off"); } catch (e) { toast(e.message); }
+    sbLoad();
+  };
+  document.querySelectorAll("#sb-live [data-end]").forEach(b => b.onclick = async () => {
+    if (!confirm(`End the relay chat for ${b.dataset.end}? Both hams are told it ended.`)) return;
+    try { await api(`/api/switchboard/relay/${encodeURIComponent(b.dataset.end)}/end`, {method: "POST"}); } catch (e) { toast(e.message); }
+    sbLoad();
+  });
 }
 setInterval(() => { if (sbOn()) sbLoad(); }, 20000);
 

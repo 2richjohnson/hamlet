@@ -153,6 +153,7 @@ class Config:
     rig: dict = field(default_factory=dict)
     system: dict = field(default_factory=dict)
     console: dict = field(default_factory=dict)
+    switchboard: dict = field(default_factory=dict)  # [switchboard] relay = true|false (relay chat; off by default)
     radios: dict = field(default_factory=dict)  # [radios.<key>] name = "...": what the console calls each radio (onair.py)
     map: dict = field(default_factory=dict)  # [map]: the w4erj.com network map (netmap.py): enabled, grid6
     winlink: dict = field(default_factory=dict)  # [winlink]: the last hop to the sysop through Pat (winlink.py)  # [console]: start_tab = "flow" (Workflow; the tab the console opens on)
@@ -266,7 +267,7 @@ def parse_config(text: str, path: Path | None = None) -> Config:
         attend_minutes=float(web.get("attend_minutes", 10)),
         lookup_auto=bool(d.get("lookup", {}).get("auto", True)), mail_aprs=d.get("mail", {}).get("aprs", "live"),
         rig=dict(d.get("rig", {})), system=dict(d.get("system", {})),
-        programs=dict(d.get("programs", {})), console=dict(d.get("console", {})), winlink=dict(d.get("winlink", {})), map=dict(d.get("map", {})), radios=dict(d.get("radios", {})))
+        programs=dict(d.get("programs", {})), console=dict(d.get("console", {})), switchboard=dict(d.get("switchboard", {})), winlink=dict(d.get("winlink", {})), map=dict(d.get("map", {})), radios=dict(d.get("radios", {})))
     if cfg.mail_aprs not in ("live", "notice", "off"):
         raise ConfigError('[mail] aprs must be "live", "notice" or "off"')
     seen = set()
