@@ -296,3 +296,41 @@ async def test_apply_leaves_direwolf_alone_when_its_settings_didnt_change(tmp_pa
     sysops = ap.sys
     assert res["ok"], res
     assert not any("direwolf" in c for c in sysops.cmds) and "Direwolf" not in res["message"]
+
+
+REMOTE = """
+[[channel]]
+key = "pktsdr"
+name = "HF packet 20 m (SDR monitor)"
+kind = "packet"
+port = 16
+call = "W4ERJ-7"
+freq = "14.105 LSB"
+modem = 300
+host = "192.168.1.220"
+api_port = 8001
+receive_only = true
+
+[[channel]]
+key = "psksdr"
+name = "PSK31 20 m (SDR monitor)"
+kind = "keyboard"
+port = 14
+driver = "fldigi"
+preset = "psk31"
+host = "192.168.1.220"
+api_port = 7362
+receive_only = true
+"""
+
+
+def test_apply_with_sdr_monitor_modes_doesnt_ask_them_for_a_sound_card():
+    """Their sound card is on the monitor computer: an Apply of anything else mustn't fail on them."""
+    text = TOML.format(dw="/x") + REMOTE
+    e = edit_of(text)
+    e["channels"][0]["name"] = "APRS (UV-K6)"
+    cfg = parse_config(apply_edit(text, e))
+    assert cfg.channel("aprs").name == "APRS (UV-K6)" and cfg.channel("pktsdr").audio == ""
+    e["channels"][0]["audio"] = ""  # a local radio still needs one
+    with pytest.raises(ConfigError, match="audio"):
+        apply_edit(text, e)

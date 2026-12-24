@@ -129,7 +129,7 @@ def apply_edit(text: str, edit: dict) -> str:
                 v = int(v)
                 if v not in MODEMS:
                     raise ConfigError(f"{ch.name}: modem must be one of {sorted(MODEMS)}")
-            if f == "audio" and ch.kind != "js8" and not v:
+            if f == "audio" and ch.kind != "js8" and not v and not ch.remote:  # remote: sound card on another computer
                 raise ConfigError(f"{ch.name}: audio device is required")
             if v != getattr(ch, f):
                 fields[f] = v
