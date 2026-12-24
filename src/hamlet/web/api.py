@@ -806,30 +806,69 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         return {"ok": True, "ms": round((time.monotonic() - t0) * 1000), "freq": st.get("freq"), "mode": st.get("mode"),
                 "power_set_w": st.get("power_set_w"), "name": h.rig.name}
 
+    # ------------------------------------------------------------- helper programs (helpers.py, pkghelper.py)
+    def helpers_can() -> bool:
+        from ..hostos import IS_MAC, IS_WINDOWS
+        return not (IS_WINDOWS or IS_MAC) and h.cfg.system.get("manage") == "systemd-user"
+
+    def helper_status(name: str) -> dict:
+        from .. import helpers as H
+        if name not in H.PROGRAMS:
+            raise HTTPException(404, f"unknown program {name}")
+        return H.status(name, h.data_dir, h.cfg, can=helpers_can())
+
+    @app.get("/api/helpers/{name}", dependencies=A)
+    def helpers_get(name: str):
+        """A helper program (jf8call, xara, fldigi): installed? ready-made copy? packages missing? room for it?"""
+        return helper_status(name)
+
+    @app.post("/api/helpers/{name}/install", dependencies=A)
+    def helpers_install(name: str):
+        """Download the ready-made program (or build JF8Call where there's no ready-made copy), in the background."""
+        from .. import helpers as H
+        from .. import jf8install as J
+        need_attended()
+        st = helper_status(name)
+        if not st["can_install"]:
+            raise HTTPException(400, "Installing helper programs is for Linux stations running as a service (a Pi).")
+        if st["how"] == "packages":
+            raise HTTPException(409, f"{st['label']} comes from the system packages: install those")
+        if st["how"] == "none":
+            raise HTTPException(409, f"There's no ready-made {st['label']} for this computer: build it from source")
+        if st["space"]:
+            raise HTTPException(409, st["space"])
+        if st["how"] == "build" and st["missing"]:
+            raise HTTPException(409, "The build needs system packages first: " + st["sudo"])
+        try:
+            return H.start_background(h.data_dir, name) if st["how"] == "download" else J.start_background(h.data_dir)
+        except (H.HelperError, J.InstallError) as e:
+            raise HTTPException(500, str(e))
+
+    @app.post("/api/helpers/{name}/packages", dependencies=A)
+    def helpers_packages(name: str):
+        """Install the system packages the program needs, through the package helper (hamlet setup packages)."""
+        from .. import pkghelper as P
+        need_attended()
+        st = helper_status(name)
+        if not st["missing"]:
+            return st["packages"]
+        if not st["helper"].get("ok"):
+            raise HTTPException(409, "Run this once over SSH: " + st["sudo"]
+                                + " (or run `hamlet setup packages` once, and this button does it from here)")
+        try:
+            return P.start_background(h.data_dir, st["bundle"])
+        except (RuntimeError, ValueError) as e:
+            raise HTTPException(500, str(e))
+
     @app.get("/api/radios/js8", dependencies=A)
     def radios_js8():
-        """JF8Call on this computer: installed? system packages? a build running?"""
-        from .. import jf8install as j
-        from ..hostos import IS_MAC, IS_WINDOWS
-        can = not (IS_WINDOWS or IS_MAC) and h.cfg.system.get("manage") == "systemd-user"
-        miss = j.missing_packages() if can else []
-        return {"installed": j.find(h.cfg), "can_install": can, "missing": miss, "sudo": j.sudo_command(miss),
-                "version": j.VERSION, "progress": j.progress(h.data_dir)}
+        """Kept for older pages: JF8Call's state in the old shape, plus the new fields."""
+        st = helper_status("jf8call")
+        return {**st, "progress": st["progress"]}
 
     @app.post("/api/radios/js8/install", dependencies=A)
     def radios_js8_install():
-        from .. import jf8install as j
-        need_attended()
-        if h.cfg.system.get("manage") != "systemd-user" or sys.platform != "linux":
-            raise HTTPException(400, "The JF8Call install is for Linux stations running as a service (like a Pi). "
-                                     "On Windows or a Mac, use JS8Call.")
-        miss = j.missing_packages()
-        if miss:
-            raise HTTPException(409, "First run this once over SSH: " + j.sudo_command(miss))
-        try:
-            return j.start_background(h.data_dir)
-        except j.InstallError as e:
-            raise HTTPException(500, str(e))
+        return helpers_install("jf8call")
 
     @app.get("/api/radios/tune", dependencies=A)
     def radios_tune_status():

@@ -2409,6 +2409,7 @@ function radAddForm() {
         <div id="ad-bwwrap" style="display:none"><label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="ad-bw" style="display:block;width:100%;margin-top:3px">
           <option value="2300">2300 Hz (standard)</option><option value="500">500 Hz (narrow: may answer unattended anywhere in the data segments)</option>
           <option value="2750">2750 Hz (wide)</option></select></label></div>
+        <div id="ad-helperst" class="small" style="margin-top:6px;display:none"></div>
         ${fld("ad-name", "Name", "", 'placeholder="e.g. APRS (UV-K6)"')}
         <div id="ad-bands"></div><input type="hidden" id="ad-freq" value="144.390">
         ${fld("ad-call", "Callsign-SSID for this radio", base + "-10", 'style="text-transform:uppercase"', "APRS stations usually use -10 for a messaging/info station; packet nodes -7")}</div>
@@ -2432,6 +2433,9 @@ function radAddForm() {
     $("#ad-pathwrap").style.display = k === "aprs" ? "" : "none";
     $("#ad-js8wrap").style.display = k === "js8" ? "" : "none";
     if (k === "js8") { $("#ad-driver").value = RAD.platform === "linux" ? "jf8call" : "js8call"; js8Status(); }
+    const hp = {vara: "xara", fldigi: "fldigi"}[k];
+    $("#ad-helperst").style.display = hp && RAD.platform === "linux" ? "" : "none";
+    if (hp && RAD.platform === "linux") helperStatus(hp);
     adJs8Fields();
     if (k === "hf" || k === "vara" || k === "fldigi") $("#ad-ptt").value = RAD.platform === "win32" ? (RAD.rig && RAD.rig.device ? `${RAD.rig.device} RTS` : "") : "RIG 2 localhost:4532";
   };
@@ -2463,24 +2467,61 @@ async function js8Status() {
   if ($("#ad-driver").value === "js8call") {
     el.innerHTML = `<span class="muted">In JS8Call: <b>File → Settings → Reporting</b>: tick <b>Enable TCP Server API</b> (port 2442) and <b>Accept TCP Requests</b>.
       Set JS8Call's radio to <b>Hamlib NET rigctl</b>, <span class="mono">127.0.0.1:4532</span>, so it shares the radio with HAMLET.</span>`; return; }
-  try { JS8 = await api("/api/radios/js8"); } catch (e) { el.textContent = e.message; return; }
-  const p = JS8.progress || {};
+  helperStatus("jf8call");
+}
+// Helper programs (helpers.py): JF8Call, XARA, fldigi. A ready-made download where there is one (a Pi on Pi OS 64-bit);
+// the system packages through the package helper (`hamlet setup packages`, once) or else the command to run over SSH.
+let HELP = {}, helpT = {};
+const HELPBOX = {jf8call: "#ad-js8st", xara: "#ad-helperst", fldigi: "#ad-helperst"};
+function cmdBox(c) { return `<div class="mono" style="background:#0f1b27;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:4px;user-select:all">${esc(c)}</div>`; }
+function warnBox(t) { return `<div class="alert" style="margin:4px 0">⛔ <span style="white-space:pre-wrap">${esc(t)}</span></div>`; }
+function minsSince(t) { return t ? Math.max(0, Math.round((Date.now() / 1000 - t) / 60)) : 0; }
+async function helperStatus(name) {
+  const el = $(HELPBOX[name]); if (!el) return;
+  let s; try { s = HELP[name] = await api(`/api/helpers/${name}`); } catch (e) { el.textContent = e.message; return; }
+  if (name === "jf8call") JS8 = s;
+  const p = s.progress || {}, k = s.packages || {}, L = esc(s.label);
+  const poll = () => { clearTimeout(helpT[name]); helpT[name] = setTimeout(() => helperStatus(name), 3000); };
   if (p.state === "running") {
-    el.innerHTML = `⏳ Building JF8Call: ${esc(p.step || "")} <span class="muted">(${Math.round((Date.now() / 1000 - p.started) / 60)} min so far; you can keep using HAMLET)</span>`;
-    clearTimeout(js8T); js8T = setTimeout(js8Status, 4000); return;
-  }
-  if (JS8.installed) { el.innerHTML = `<span style="color:var(--green)">✓ JF8Call is installed</span> <span class="muted mono">${esc(JS8.installed)}</span>${p.state === "done" ? ` · ${esc(p.step)}` : ""}`; return; }
-  if (!JS8.can_install) { el.innerHTML = `<span class="muted">HAMLET can install JF8Call on a Linux station running as a service (like a Pi). Here, use JS8Call instead.</span>`; return; }
-  el.innerHTML = (p.state === "failed" ? `<div class="alert" style="margin:4px 0">⛔ The last build failed: <span class="mono" style="white-space:pre-wrap">${esc(p.step || "")}</span></div>` : "")
-    + `JF8Call (JS8, no screen needed) isn't installed yet. ` + (JS8.missing.length
-      ? `<div style="margin-top:4px">First, over SSH, run this once (needs your password):<div class="mono" style="background:#0f1b27;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:4px;user-select:all">${esc(JS8.sudo)}</div>
-         <button class="btn" style="margin-top:6px" onclick="js8Status()">I've done that: check again</button></div>`
-      : `<div style="margin-top:6px"><button class="btn pri" onclick="js8Install()">Install JF8Call ${esc(JS8.version)} (about 6 minutes on a Pi 4)</button></div>`);
+    el.innerHTML = `⏳ ${s.how === "build" ? "Building" : "Installing"} ${L}: ${esc(p.step || "")} <span class="muted">(${minsSince(p.started)} min so far; you can keep using HAMLET)</span>`;
+    poll(); return; }
+  if (k.state === "running") {
+    el.innerHTML = `⏳ ${esc(k.step || "Installing system packages")} … <span class="muted">(a few minutes; you can keep using HAMLET)</span>`;
+    poll(); return; }
+  if (!s.can_install) {
+    el.innerHTML = `<span class="muted">HAMLET installs ${L} on a Linux station running as a service (like a Pi).${name === "jf8call" ? " Here, use JS8Call instead." : ""}</span>`; return; }
+  let html = p.state === "failed" ? warnBox(`The last ${s.how === "build" ? "build" : "install"} failed: ${p.step || ""}`)
+           : k.state === "failed" ? warnBox(`The system packages didn't install: ${k.step || ""}`) : "";
+  if (s.installed && !s.missing.length) {
+    el.innerHTML = `<span style="color:var(--green)">✓ ${L} is installed</span> <span class="muted mono">${esc(s.installed)}</span>${p.state === "done" ? ` · ${esc(p.step)}` : ""}`; return; }
+  const pk = !s.missing.length ? "" : s.helper && s.helper.ok
+    ? `<button class="btn pri" style="margin-top:6px" onclick="helperPackages('${name}')">Install the system packages ${L} needs</button>
+       <span class="muted">(${s.missing.length}: ${esc(s.missing.join(" "))})</span>`
+    : `<div style="margin-top:4px">Over SSH, run this once (it asks for your password):${cmdBox(s.sudo)}
+       <button class="btn" style="margin-top:6px" onclick="helperStatus('${name}')">I've done that: check again</button>
+       <div class="muted" style="margin-top:4px">Tip: run <span class="mono">${esc(s.setup_command)}</span> once over SSH and HAMLET can install packages like these with a button from then on.</div></div>`;
+  if (s.installed) { el.innerHTML = html + `<span style="color:var(--green)">✓ ${L} is installed</span>, but it needs some system packages before it can run.` + pk; return; }
+  if (s.space) { el.innerHTML = html + warnBox(s.space); return; }
+  if (s.how === "none") {
+    el.innerHTML = html + `<span class="muted">There's no ready-made ${L} for this computer (they're for a Pi on Raspberry Pi OS / Debian 13, 64-bit).
+      Build it from <a href="https://github.com/NR5P/xara" target="_blank" rel="noopener">github.com/NR5P/xara</a> and put the program in <span class="mono">~/bin/xara</span>.</span>`; return; }
+  if (s.how === "packages") { el.innerHTML = html + `${L} isn't installed yet.` + pk; return; }
+  if (s.how === "download") {
+    el.innerHTML = html + `${L} isn't installed yet.<div style="margin-top:6px"><button class="btn pri" onclick="helperInstall('${name}')">Install ${L} ${esc(s.version)} (${s.size_mb} MB download)</button>
+      <span class="muted">ready-made for this Pi · ${esc(s.licence)}</span></div>` + (pk ? `<div style="margin-top:6px">It also needs some system packages:</div>${pk}` : ""); return; }
+  el.innerHTML = html + `${L} isn't installed yet. There's no ready-made copy for this computer, so HAMLET builds it.`
+    + (pk ? `<div style="margin-top:4px">First, the packages for the build:</div>${pk}`
+          : `<div style="margin-top:6px"><button class="btn pri" onclick="helperInstall('${name}')">Build ${L} ${esc(s.version)} (about 6 minutes on a Pi 4)</button></div>`);
 }
-async function js8Install() {
-  try { await api("/api/radios/js8/install", {method: "POST"}); toast("Building JF8Call…"); } catch (e) { toast(e.message); }
-  js8Status();
+async function helperInstall(name) {
+  try { await api(`/api/helpers/${name}/install`, {method: "POST"}); toast(`Installing ${HELP[name] ? HELP[name].label : name}…`); } catch (e) { toast(e.message); }
+  helperStatus(name);
 }
+async function helperPackages(name) {
+  try { await api(`/api/helpers/${name}/packages`, {method: "POST"}); toast("Installing system packages…"); } catch (e) { toast(e.message); }
+  helperStatus(name);
+}
+async function js8Install() { helperInstall("jf8call"); }
 // "Add a radio": the usual frequencies for the mode (radiotools.BANDPLAN), each tagged by the guard
 let AD = {kind: "", rows: []}, adT = null;
 function adSide(k) { return {hf: "LSB", vara: "USB", fldigi: "USB", js8: "USB"}[k] || ""; }

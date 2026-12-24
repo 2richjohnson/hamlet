@@ -132,6 +132,10 @@ def install(data: Path, dest: Path | None = None, run=subprocess.run, log=print,
         return r
 
     try:
+        from .helpers import BUILD_NEED_MB, space_problem
+        why = space_problem(data, BUILD_NEED_MB, "building JF8Call")
+        if why:
+            raise InstallError(why)
         miss = missing_packages(run)
         if miss:
             raise InstallError("system packages missing; run this once, then try again:\n  " + sudo_command(miss))

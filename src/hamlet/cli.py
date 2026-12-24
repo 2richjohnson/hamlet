@@ -6,7 +6,9 @@
     hamlet direwolf-conf              print a direwolf.conf matching hamlet.toml
     hamlet setup [--dry-run]          Linux: config + background services, then finish in the browser
     hamlet upgrade [--to X] [--check] newest HAMLET from PyPI: back up, install, restart, roll back if it fails
-    hamlet install jf8call            build JF8Call (headless JS8) on this computer at the tested version
+    hamlet install jf8call|xara       JF8Call (headless JS8) / XARA (VARA HF): ready-made where there is a copy for
+                                      this computer (a Pi on Pi OS 64-bit), else JF8Call is built (--build forces it)
+    hamlet setup packages [--remove]  once: let the console install the system packages these need (asks sudo once)
 """
 from __future__ import annotations
 
@@ -130,14 +132,27 @@ def cmd_stop(data: Path) -> int:
         return 1
 
 
-def cmd_install_jf8call(data: Path, check: bool = False, log: Path | None = None) -> int:
+def cmd_install(name: str, data: Path, check: bool = False, log: Path | None = None, build: bool = False) -> int:
+    from . import helpers as H
     from . import jf8install as j
-    have, miss = j.find(), j.missing_packages()
+    from . import pkghelper as P
+    pre = None if build else H.prebuilt(name)
+    have = H.find(name)
+    if name == "xara" and pre is None:
+        print("There's no ready-made XARA for this computer (it's for a Pi on Raspberry Pi OS / Debian 13, 64-bit).\n"
+              "Build it from https://github.com/NR5P/xara (cargo build --release --no-default-features --features alsa)"
+              " and put the program in ~/bin/xara.")
+        return 1
+    need = list(pre.runtime) if pre else list(j.APT)
+    miss = H.missing_packages(need)
     if check:
-        print(f"JF8Call: {have or 'not installed'}")
+        print(f"{name}: {have or 'not installed'}")
+        print("ready-made copy for this computer: " + (f"{pre.version} ({pre.size / H.MB:.1f} MB)" if pre
+                                                       else "none (JF8Call will be built from source)"))
         print("system packages: " + ("all there" if not miss else "missing: " + " ".join(miss)))
         if miss:
-            print("  " + j.sudo_command(miss))
+            print("  " + P.sudo_command(miss))
+        print(f"free space: {H.free_mb(Path.home())} MB (needs about {pre.need_mb if pre else H.BUILD_NEED_MB} MB)")
         return 0
     out = open(log, "a", encoding="utf-8") if log else None
 
@@ -147,11 +162,18 @@ def cmd_install_jf8call(data: Path, check: bool = False, log: Path | None = None
             out.write(line + "\n")
             out.flush()
     try:
-        path = j.install(data, log=say)
-    except j.InstallError as e:
+        if pre:
+            path = H.install_prebuilt(pre, data, log=say)
+        else:
+            path = j.install(data, log=say)
+    except (H.HelperError, j.InstallError) as e:
         say(f"Not installed: {e}")
         return 1
-    say(f"JF8Call is in {path}. Add a JS8 radio in the console (Radios → Add a radio → JS8) and press Apply.")
+    left = H.missing_packages(need)
+    if left:
+        say(f"{name} is in {path}, but it needs system packages first: {P.sudo_command(left)}")
+    what = "JS8" if name == "jf8call" else "VARA HF"
+    say(f"{name} is in {path}. Add a {what} radio in the console (Radios \u2192 Add a radio) and press Apply.")
     return 0
 
 
@@ -172,6 +194,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--open", action="store_true", help="open the console in a browser")
     sub.add_parser("stop", help="stop a running HAMLET on this machine")
     p = sub.add_parser("setup", help="set this machine up as a station (Linux: user services), then use the browser")
+    p.add_argument("what", nargs="?", choices=["packages"],
+                   help="packages: once, let the console install the system packages its helper programs need")
+    p.add_argument("--remove", action="store_true", help="with packages: take the package helper away again")
     p.add_argument("--data", type=Path, default=None)
     p.add_argument("--dry-run", action="store_true", help="show what would be written, change nothing")
     p.add_argument("--programs", type=Path, default=None, help="folder with direwolf/rigctld (Windows installer)")
@@ -184,11 +209,15 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("-y", "--yes", action="store_true", help="don't ask before upgrading")
     p.add_argument("--now", action="store_true", help="don't wait for the radio to be idle")
     p.add_argument("--log", type=Path, default=None, help=argparse.SUPPRESS)  # set by the console's Upgrade now
-    p = sub.add_parser("install", help="install a helper program HAMLET can run (jf8call: headless JS8)")
-    p.add_argument("program", choices=["jf8call"])
+    p = sub.add_parser("install", help="install a helper program HAMLET can run (jf8call: headless JS8; xara: VARA HF)")
+    p.add_argument("program", choices=["jf8call", "xara"])
     p.add_argument("--data", type=Path, default=None)
     p.add_argument("--check", action="store_true", help="only say what's installed and what's missing")
+    p.add_argument("--build", action="store_true", help="jf8call: build from source even if a ready-made copy exists")
     p.add_argument("--log", type=Path, default=None, help=argparse.SUPPRESS)  # set by the console's Install button
+    p = sub.add_parser("install-packages", help=argparse.SUPPRESS)  # what the console's package install runs
+    p.add_argument("bundle")
+    p.add_argument("--data", type=Path, default=None)
     if argv is None and len(sys.argv) == 1 and getattr(sys, "frozen", False):
         argv = ["run", "--open"]  # double-clicked HAMLET.exe: start the station and open the console
     a = ap.parse_args(argv)
@@ -197,6 +226,9 @@ def main(argv: list[str] | None = None) -> None:
         cmd_init(data, a.force)
     elif a.cmd == "stop":
         sys.exit(cmd_stop(data))
+    elif a.cmd == "setup" and a.what == "packages":
+        from .pkghelper import setup as pkg_setup
+        sys.exit(pkg_setup(remove=a.remove))
     elif a.cmd == "setup":
         from .hostos import IS_MAC, IS_WINDOWS
         if IS_WINDOWS or IS_MAC:
@@ -209,7 +241,10 @@ def main(argv: list[str] | None = None) -> None:
         from .updates import cmd_upgrade
         sys.exit(cmd_upgrade(data, a.to, a.yes, a.check, a.now, log=a.log))
     elif a.cmd == "install":
-        sys.exit(cmd_install_jf8call(data, a.check, a.log))
+        sys.exit(cmd_install(a.program, data, a.check, a.log, a.build))
+    elif a.cmd == "install-packages":
+        from .pkghelper import run_bundle
+        sys.exit(run_bundle(data, a.bundle))
     elif a.cmd == "direwolf-conf":
         from .config import load_config
         from .direwolf import direwolf_confs
