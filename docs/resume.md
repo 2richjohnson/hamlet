@@ -564,3 +564,10 @@ Everything on it is **receive only**; linger is on.
     lines (`DX de ...`) from any computer (CW Skimmer Server, RBN Aggregator, RBN). Swap or run side by side. Callsign
     cleanup in HAMLET (count only repeated or after CQ/DE) before anything reaches heard. Profiles never run scripts,
     never transmit. Order: tile + csdr-cwskimmer, spot reader, then RTTY/ggmorse to prove swapping. Replaces fldigi-cw.
+
+52. **NOODLE (Rich, 2026-12-24; CW work PAUSED after this): CW "HAMLET advertising" beacon.** Quarter-hour
+    `QTC <up to 3-5 calls> DE W4ERJ` (~10-15 s at 20 WPM, notices only), hourly `CQ HAMLET DE W4ERJ QRV JS8 7.078 K`.
+    CW is the signpost, pickup happens on JS8/packet/web (machine CW copy too error-prone for commands). Listen first:
+    signal check 30-60 s on the beacon freq (FT-991A audio or SDR) + `QRL?`; busy -> retry, then skip the slot. §97.203:
+    HF beacons need the operator attending (auto only 28.2-28.3 MHz and VHF+; don't fill the 10 m beacon band). Key
+    via rigctld/CAT (FT-991A KY), no audio. Quiet frequency, never 14.060. Mockup of messages first.
