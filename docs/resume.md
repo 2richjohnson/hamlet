@@ -110,8 +110,8 @@ Everything on it is **receive only**; linger is on.
   `direwolf-pkt` on .220 (receive only: no PTT, `ADEVICE sdr_pkt null`, KISS 8001/AGW 8000, `~/sdrmon/direwolf-pkt.conf`).
   Main hamlet mode `pktsdr` (host .220, api_port 8001, receive_only, monitor tcp/pkt): read-only KISS reader
   (`Station._remote_kiss_loop`, `remote_kiss` in status), never answers; `Channel.uses_direwolf` is False for remote
-  modes so the local Direwolf configs don't change (`a5b686a`). Loopback subdevice 2 pinned to S16/48k/2ch in
-  `.asoundrc` (startup race with Direwolf). **Waterfall/🔊:** `monitor = "tcp://host:8073/<rx>"`, served by
+  modes so the local Direwolf configs don't change (`a5b686a`). All three loopback capture PCMs (`sdr_js8`, `sdr_psk`, `sdr_pkt`) are `type plug` pinned to S16/48k/2ch in
+  `.asoundrc` (2026-12-24: after a reboot JF8Call/fldigi opened first as FLOAT and sdr-multi restart-looped 204 times). **Waterfall/🔊:** `monitor = "tcp://host:8073/<rx>"`, served by
   `sdrmulti.py --tap-port 8073` (`eb59f81`).
 - Rich may move the **long wire** to the SDR (the vertical is intermittent): if it's the FT-991A's antenna, put
   HAMLET in listen-only first (VARA auto-answer and JF8Call auto-replies would transmit into no antenna).
