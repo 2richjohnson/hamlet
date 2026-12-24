@@ -80,6 +80,22 @@ class ConsoleReq(BaseModel):
     announce_never: list[str] | None = None  # modes the after-Go announcement shouldn't offer (js8, keyboard, packet, vara)
     update_check: bool | None = None
     update_skip: str | None = None
+    op_layout: str | None = None  # Operate: "side" (one pane per radio, side by side) or "one" (one radio at a time)
+
+
+def _call_words(text: str) -> tuple[str, str]:
+    """A CALL log line in plain words for the Switchboard: (what happened, how it went)."""
+    import re
+    m = re.match(r"^CALL (\S+) from (\S+): (\w+) ?(.*)$", text)
+    if m:
+        target, caller, how, rest = m.groups()
+        where = (re.match(r"^(\S+(?: \S+)? [\d.]+)", rest) or re.match(r"^(\S+)", rest) or [None, ""])[1] if rest else ""
+        res = {"none": "not heard here: offered to take a message",
+               "here": "on the same mode: told to call him direct",
+               "far": f"last heard on {where}, not lately: offered a message"}.get(how, f"asked him on {where}" if where else "asked him")
+        return f"{caller} called {target}", res
+    m = re.match(r"^(.*?) \((.+)\)$", text)
+    return (m.group(1), m.group(2)) if m else (text, "")
 
 
 class CloseReq(BaseModel):
@@ -288,7 +304,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "version": __version__,
             "station": {"call": c.call, "grid": c.grid, "sysop": c.sysop},
             "listen_only": c.listen_only,
-            "console": {"start_tab": c.console.get("start_tab", "flow"), "announce_never": c.console.get("announce_never", [])},
+            "console": {"start_tab": c.console.get("start_tab", "flow"), "announce_never": c.console.get("announce_never", []),
+                        "op_layout": c.console.get("op_layout", "side")},
             "winlink": h.winlink.status() if h.winlink is not None else None,
             "update": h.updates.status() if h.updates is not None else None,
             "netmap": h.netmap.status() if h.netmap is not None else None,
@@ -489,8 +506,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             ch = h.cfg.channel(key)
         except KeyError:
             raise HTTPException(404, f"no mode {key}")
-        if ch.kind not in ("js8", "keyboard"):
-            raise HTTPException(400, "the Operate window covers JS8 and fldigi channels; use Terminal for VARA and packet")
+        if ch.kind not in ("js8", "keyboard", "aprs"):
+            raise HTTPException(400, "the Operate window covers JS8, fldigi and APRS modes; use Terminal for VARA and packet")
         return ch
 
     @app.get("/api/operate/{key}", dependencies=A)
@@ -569,7 +586,34 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     async def winlink_test():
         return await h.winlink.test()
 
-    START_TABS = {"flow", "dash", "map", "mon", "msg", "mail", "chat", "op", "term", "site", "radios"}
+    # ---- the Switchboard: what HAMLET is doing for others (read-only for now)
+    @app.get("/api/switchboard", dependencies=A)
+    def switchboard():
+        from .. import calls as C
+        now = time.time()
+        live = [dict(x, waited=round(now - x["since"])) for x in h.station.calls.view()]
+        offers = [{"caller": k, "target": o["target"], "until": o["until"]} for k, o in h.station.calls.offers.items()]
+        today = []
+        for r in h.store.recent_log(400):
+            if now - r["ts"] > 86400:
+                break
+            if r["kind"] == "call":
+                d, res = _call_words(r["text"])
+                today.append({"ts": r["ts"], "what": "CALL", "detail": d, "result": res})
+            elif r["kind"] == "auto":
+                today.append({"ts": r["ts"], "what": "Auto-reply", "detail": r["text"], "result": "sent by the JS8 program"})
+        for m in h.store.all_messages(200):
+            if now - m["ts"] > 86400:
+                continue
+            res = m["delivered"] or ("read" if m["read"] else "held")
+            today.append({"ts": m["ts"], "what": "Message", "detail": f"{m['frm']} left a message for {m['to_call']} ({m['via']})",
+                          "result": res})
+        today.sort(key=lambda t: -t["ts"])
+        return {"live": live, "offers": offers, "today": today[:100],
+                "settings": {"calls_per_hour": C.CALLS_PER_HOUR, "declined_min": C.DECLINED_S // 60,
+                             "offer_min": C.OFFER_S // 60, "waits_s": C.WAIT_S, "relay": False}}
+
+    START_TABS = {"flow", "dash", "map", "mon", "msg", "mail", "chat", "op", "sb", "term", "site", "radios"}
 
     @app.put("/api/console", dependencies=A)
     def console_settings(req: ConsoleReq):
@@ -581,6 +625,10 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             f["start_tab"] = req.start_tab
         if req.update_check is not None:
             f["update_check"] = req.update_check
+        if req.op_layout is not None:
+            if req.op_layout not in ("side", "one"):
+                raise HTTPException(400, "op_layout: side or one")
+            f["op_layout"] = req.op_layout
         if req.announce_never is not None:
             if not set(req.announce_never) <= {"js8", "keyboard", "packet", "vara"}:
                 raise HTTPException(400, "announce_never: js8, keyboard, packet or vara")

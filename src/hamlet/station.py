@@ -932,6 +932,12 @@ class Station:
     def operate_ready(self, ch: Channel) -> tuple[bool, str]:
         if ch.kind == "keyboard":
             return self.keyboard_ready(ch)
+        if ch.kind == "aprs":
+            if not self.kiss_up:
+                return False, "Direwolf isn't connected"
+            if ch.key in self.guard.inactive:
+                return False, f"its radio is on another mode ({self.guard.inactive[ch.key]})"
+            return True, "ready"
         from .js8 import on_js8_dial
         link = self.links.get(ch.key)
         if not link or not link.up:
@@ -957,6 +963,13 @@ class Station:
             if not self._js8_send(ch, to or "@ALLCALL", text, kind="sysop"):
                 return False, "not sent (see Activity)"
             return True, "queued in JF8Call"
+        if ch.kind == "aprs":  # one station at a time, retried until his radio acks, like every APRS message
+            if not to:
+                return False, "an APRS message goes to one station: pick it first"
+            parts = aprs.chunk(text)
+            for p in parts:
+                self.queue_aprs(ch, to, p, kind="sysop")
+            return True, "sending" + (f" in {len(parts)} messages" if len(parts) > 1 else "") + ": retried until his radio acks"
         # fldigi: addressed overs are framed the ham way; free text (a CQ) goes as typed, with our call added if missing
         if not to and ch.call.upper() not in text.upper():
             text = f"{text} de {ch.call}"
@@ -966,6 +979,12 @@ class Station:
     async def operate_stop(self, key: str) -> None:
         """STOP TX: abort the program's transmission and drop PTT at the radio, whatever keyed it."""
         ch = self.cfg.channel(key)
+        if ch.kind == "aprs":  # nothing long to abort: drop what's still queued on this mode
+            for dest, q in list(self.outbox.items()):
+                for m in [m for m in q if m.channel.key == key]:
+                    q.remove(m)
+                    self.bus.publish("aprs_failed", call=dest, text=m.text, reason="cancelled from Operate")
+            return
         link = self.keyboards.get(ch.key)
         if link is not None:
             with contextlib.suppress(Exception):
