@@ -587,3 +587,18 @@ Everything on it is **receive only**; linger is on.
     relay line, missed-call offers, later the CW beacon; Send/Don't, expire; away = caller told "stand by"), Live now
     (relay chats + CALLs, End/Cancel), Today, settings (relay on/off, HF relay, take messages, quiet hours, limits
     60 chars/10 lines/10 min/2 per hour, third-party US+agreement, blocked calls). 0.6.4 not urgent (Greg away a few days).
+    **Agreed additions (same day, mockup updated):** an Outlook-style corner card on every tab (not the Switchboard)
+    for the oldest *Needs you* item (Send / Don't / Open Switchboard; stays until handled; x hides until the next item;
+    page gets bottom room so it never covers controls), `(n)` in the browser tab title, later the same event to his
+    phone. Switchboard tab shown only when CALL/relay are on or something is pending. Operate layout switch "Side by
+    side / One radio at a time" (radio tabs with unread dots), saved in hamlet.toml `[console]`. Build order (agreed):
+    multi-radio Operate + read-only Switchboard -> Needs you queue + corner card -> relay chat.
+
+54. **TO DO (agreed 2026-12-24): styling as data, themes, customisation.** Today index.html is 235 KB with 277 inline
+    `style=` and 146 hard-coded colours in the JS templates. Rule from now on: code emits structure + semantic classes
+    only; every colour/size/spacing/density is a named CSS value in one theme file. Themes = value sets (Dark, Light,
+    High contrast, Night red), picked in Settings, saved in hamlet.toml; `<data>/custom.css` loaded last for power users
+    (survives upgrades); layout prefs (pane layout, density, start tab) in `[console]`. Guardrail: STOP TX, the TX lamp
+    and guard verdict lines keep a fixed minimum style, with a test that they're visible/readable under every theme.
+    Do it tab by tab as each is reworked (Operate + Switchboard first), never one big restyle. Mockup shows the 4 themes.
+

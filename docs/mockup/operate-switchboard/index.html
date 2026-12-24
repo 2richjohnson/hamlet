@@ -9,7 +9,21 @@
   --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
   --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff;
   --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --chrome:#0f1c28; --well:#0f1b27; --sel:#18304a; --selb:#2f7fb8; --chip:#162838;
+  --warnbg:#221a0b; --warnb:#7a5a22; --warnt:#ffe2b0; --okbg:#10241f; --okb:#2f6f63; --callbg:#10202f; --callb:#2d5a80;
+  --pri:#1f5f8f; --prib:#2f7fb8; --safe:#e5534b;
 }
+/* Themes only change named values. The safety controls (STOP TX, TX lamp, guard line) keep a fixed minimum style. */
+[data-theme=light]{--bg:#f3f6f9;--panel:#ffffff;--panel2:#eef3f7;--line:#cdd8e2;--text:#13202b;--muted:#566a7c;--chrome:#e7edf3;--well:#f7f9fb;
+  --sel:#dcebf8;--selb:#5b9bd5;--chip:#eef3f7;--warnbg:#fff6e5;--warnb:#d9a441;--warnt:#6a4300;--okbg:#e9f7f3;--okb:#5fb8a6;--callbg:#eaf3fc;--callb:#7fb2e0;
+  --amber:#b86e00;--teal:#167a6b;--green:#237a3b;--blue:#1d63b0;--pri:#1d63b0;--prib:#1d63b0}
+[data-theme=contrast]{--bg:#000;--panel:#000;--panel2:#111;--line:#fff;--text:#fff;--muted:#e0e0e0;--chrome:#000;--well:#000;--sel:#003a66;--selb:#fff;--chip:#000;
+  --warnbg:#000;--warnb:#ffd000;--warnt:#ffd000;--okbg:#000;--okb:#00e0a0;--callbg:#000;--callb:#6cf;--amber:#ffd000;--teal:#00e0a0;--green:#00ff6a;--blue:#6cf;--pri:#003a66;--prib:#fff}
+[data-theme=night]{--bg:#0a0000;--panel:#140202;--panel2:#1c0404;--line:#3a0a0a;--text:#ff6a5a;--muted:#a8423a;--chrome:#100101;--well:#0d0101;--sel:#2c0707;--selb:#7a1a14;--chip:#1c0404;
+  --warnbg:#1c0404;--warnb:#7a1a14;--warnt:#ff8a7a;--okbg:#1c0404;--okb:#5a1410;--callbg:#1c0404;--callb:#5a1410;--amber:#ff7a5a;--teal:#ff6a5a;--green:#ff6a5a;--blue:#ff8a7a;--pri:#3a0a0a;--prib:#7a1a14}
+[data-theme=night] .m{color:#ff8a7a!important;border-color:#5a1410!important;background:#1c0404!important}
+[data-theme=night] .scr{filter:sepia(1) hue-rotate(-50deg) saturate(3) brightness(.7)}
+[data-theme=light] .m{filter:brightness(.55) saturate(1.4)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 .ribbon{background:#3a2a0c;border-bottom:1px solid var(--amber);color:#ffd99a;padding:8px 18px;font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -17,14 +31,14 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-a
 .ribbon .spacer{flex:1}
 .ribbon button{background:transparent;border:1px solid #7a5a22;color:#ffd99a;border-radius:7px;padding:3px 10px;font:inherit;cursor:pointer}
 .ribbon button.on{background:#7a5a22;color:#fff}
-header{display:flex;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:#0f1c28}
+header{display:flex;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--chrome)}
 .brand{font-weight:800;letter-spacing:.04em}.brand b{color:var(--amber)}
 .call{font-family:var(--mono);color:var(--muted)}
 .pill{font-size:12px;border-radius:999px;padding:1px 9px;border:1px solid #2f6f63;color:var(--teal);background:#132e2a}
 .pill.away{border-color:#7a5a22;color:var(--amber);background:#2a200d}
-nav{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);background:#0f1c28;overflow-x:auto}
+nav{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--chrome);overflow-x:auto}
 nav span{padding:9px 12px;color:var(--muted);white-space:nowrap;cursor:default;border-bottom:2px solid transparent}
-nav span.go{cursor:pointer;color:#c9d6e2}
+nav span.go{cursor:pointer;color:var(--text)}
 nav span.on{color:var(--text);border-bottom-color:var(--amber)}
 nav span.gone{text-decoration:line-through;opacity:.5}
 .newb{font-size:10px;background:var(--teal);color:#06201c;border-radius:4px;padding:0 4px;margin-left:5px;font-weight:700}
@@ -33,7 +47,7 @@ main{max-width:1320px;margin:0 auto;padding:14px}
 .spacer{flex:1}.small{font-size:12.5px}.muted{color:var(--muted)}.mono{font-family:var(--mono)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}
-.btn:hover{border-color:#3a5a78}.btn.pri{background:#1f5f8f;border-color:#2f7fb8}.btn.warn{border-color:#7a3a36;color:#ffb3ad}
+.btn:hover{border-color:#3a5a78}.btn.pri{background:var(--pri);border-color:var(--prib);color:#fff}.btn.warn{border-color:var(--safe);color:var(--safe)}
 .btn.sm{padding:2px 9px;font-size:12px}
 .btn:focus-visible,.chipb:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -51,13 +65,13 @@ h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
 .pane .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .pane .hd b{font-size:14.5px}
 .txl{font:700 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:0 6px;color:var(--muted)}
-.txl.on{background:var(--red);border-color:var(--red);color:#fff}
+.txl.on{background:#e5534b;border-color:#e5534b;color:#fff}
 .verd0{font-size:12.5px;color:var(--muted);margin:-2px 0 8px}
 .chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
-.chipb{background:#162838;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:2px 9px;font:12px var(--mono);cursor:pointer}
-.chipb.on{background:#18304a;border-color:#2f7fb8}
+.chipb{background:var(--chip);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:2px 9px;font:12px var(--mono);cursor:pointer}
+.chipb.on{background:var(--sel);border-color:var(--selb)}
 .chipb .u{background:var(--amber);color:#2a1c00;border-radius:999px;font-size:10px;font-weight:700;padding:0 5px;margin-left:4px}
-.conv{height:300px;overflow-y:auto;background:#0f1b27;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.conv{height:300px;overflow-y:auto;background:var(--well);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .ln{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:5px 2px;border-bottom:1px dashed #1b2d3f}
 .ln:last-child{border-bottom:0}
 .ln .t{font:12px var(--mono);color:var(--muted)}
@@ -67,9 +81,9 @@ h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
 .st{font-size:11.5px;color:var(--muted);margin-top:1px}
 .also{font-size:12px;color:var(--muted);margin:6px 0 0}
 .comp{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.comp input{background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 8px;font:13px var(--mono)}
+.comp input{background:var(--well);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 8px;font:13px var(--mono)}
 .comp .to{width:110px;text-transform:uppercase}.comp .tx{flex:1;min-width:180px}
-.preview{font:12px var(--mono);color:#c9d6e2;background:#0b141d;border:1px dashed #2a4257;border-radius:8px;padding:5px 9px;margin-top:6px;word-break:break-word}
+.preview{font:12px var(--mono);color:var(--text);background:var(--well);border:1px dashed #2a4257;border-radius:8px;padding:5px 9px;margin-top:6px;word-break:break-word}
 .macros{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .listen{margin-top:12px}
 .dec{display:grid;grid-template-columns:44px 64px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 2px;border-bottom:1px dashed #1b2d3f;font-size:12.5px}
@@ -78,34 +92,53 @@ h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
 .sbgrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px;align-items:start}
 @media (max-width:980px){.sbgrid{grid-template-columns:minmax(0,1fr)}}
 .sbgrid > div > .card{margin-bottom:12px}
-.q{border:1px solid #7a5a22;background:#221a0b;border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.q{border:1px solid var(--warnb);background:var(--warnbg);border-radius:10px;padding:9px 11px;margin-bottom:8px}
 .q .what{font-size:13.5px}
 .q .why{font-size:12px;color:var(--muted);margin-top:3px}
-.q .air{font:12px var(--mono);color:#ffe2b0;margin-top:5px;word-break:break-word}
+.q .air{font:12px var(--mono);color:var(--warnt);margin-top:5px;word-break:break-word}
 .q .row{margin-top:7px}
 .empty{color:var(--muted);font-size:13px;padding:6px 2px}
-.live{border:1px solid #2f6f63;background:#10241f;border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.live{border:1px solid var(--okb);background:var(--okbg);border-radius:10px;padding:9px 11px;margin-bottom:8px}
 .live .hd{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:13px}
 .live .hd b{color:var(--teal)}
 .live .ln{border-bottom-color:#1d3a33}
-.live.call{border-color:#2d5a80;background:#10202f}
+.live.call{border-color:var(--callb);background:var(--callbg)}
 .live.call .hd b{color:var(--blue)}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
 .set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;font-size:13px}
 .set .d{font-size:11.5px;color:var(--muted);grid-column:1/-1;margin:-6px 0 4px}
-.set input[type=number]{width:62px;background:#0f1b27;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:3px 5px;font:13px var(--mono)}
+.set input[type=number]{width:62px;background:var(--well);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:3px 5px;font:13px var(--mono)}
 .sw{width:40px;height:23px;border-radius:12px;background:#29404f;border:1px solid var(--line);position:relative;cursor:pointer;padding:0}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;background:#8aa0b4;transition:left .15s}
 .sw[aria-checked=true]{background:#1f5f8f;border-color:#2f7fb8}
 .sw[aria-checked=true]::after{left:20px;background:#fff}
-details{margin-top:4px}summary{cursor:pointer;color:#c9d6e2;font-size:13px}
+details{margin-top:4px}summary{cursor:pointer;color:var(--text);font-size:13px}
 .screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:10px}
 .scr{background:#0b1a10;border:3px solid #26352b;border-radius:14px;padding:10px;font:12px/1.5 var(--mono);color:#9fe8b0}
 .scr.js8{background:#0c1320;border-color:#25324a;color:#cfe0ff}
 .scr .cap{font:600 11px system-ui;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
 .scr .me{color:#ffd28a}
+/* corner pop-up (every tab except the Switchboard itself) */
+.pop{position:fixed;right:16px;bottom:16px;width:340px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--warnb);border-left:4px solid var(--amber);
+  border-radius:12px;padding:10px 12px;box-shadow:0 8px 28px #0008;z-index:20;animation:popin .25s ease-out}
+.pop .hd{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.pop .hd b{color:var(--amber);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.pop .what{font-size:13.5px;margin:4px 0 2px}
+.pop .air{font:11.5px var(--mono);color:var(--warnt);word-break:break-word}
+.pop .row{margin-top:8px}
+.pop .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;line-height:1}
+body.haspop main{padding-bottom:210px}  /* the card never sits on top of the page's last controls */
+@keyframes popin{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.pop{animation:none}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:var(--panel2);border:0;color:var(--muted);padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+.seg button.on{background:var(--sel);color:var(--text)}
+.rtabs{display:flex;gap:4px;margin-bottom:-1px;flex-wrap:wrap}
+.rtab{background:var(--panel2);border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;padding:6px 12px;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.rtab.on{background:var(--panel);color:var(--text)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--amber)}
 .note{background:#3a330f;border:1px solid #8a7a2a;color:#ffef9e;border-radius:8px;padding:6px 9px;font-size:12px;margin-top:8px}
 body.nonotes .note{display:none}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f5f8f;color:#fff;padding:8px 14px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
@@ -118,6 +151,8 @@ body.nonotes .note{display:none}
   <b>MOCKUP · PROPOSED</b><span>Operate = you on the air · Switchboard = HAMLET working for others, you as admin</span>
   <span class="spacer"></span>
   <span>You are:</span><button id="r-att" class="on" onclick="setAtt(true)">at the station</button><button id="r-away" onclick="setAtt(false)">away</button>
+  <span>Theme:</span><select id="theme" onchange="document.documentElement.dataset.theme=this.value" style="padding:2px 6px;font-size:12.5px">
+    <option value="">Dark</option><option value="light">Light</option><option value="contrast">High contrast</option><option value="night">Night red</option></select>
   <button id="r-notes" class="on" onclick="toggleNotes()">notes</button>
 </div>
 <header><span class="brand">HAM<b>LET</b></span><span class="call">W4ERJ</span><span class="pill" id="attpill">attended</span><span class="spacer"></span><span class="small muted">sample data · fictional calls</span></header>
@@ -131,7 +166,7 @@ body.nonotes .note{display:none}
 <main id="main"></main>
 <div class="toast" id="toast"></div>
 <script>
-let ATT = true, TAB = "op", NOTES = true;
+let ATT = true, TAB = "op", NOTES = true, LAYOUT = "side", ONE = "js8", POP = false, POPHIDE = false;
 const SEL = {js8: "KD4AAA", aprs: "K4LMN"};
 const DONE = {};  // switchboard queue items answered
 const $ = s => document.querySelector(s);
@@ -207,7 +242,16 @@ function prev(k) {
 }
 function sendp(k) { const p = PANES.find(x => x.key === k); const l = $("#txl-" + k); l.classList.add("on"); setTimeout(() => l.classList.remove("on"), 1500); toast(`Sent on ${p.radio} ${p.mode} (you're operating, so it counts as attended)`); }
 function operate() {
-  return `<div class="panes">${PANES.map(pane).join("")}</div>
+  const unread = p => Object.values(p.stations).some(s => s.u);
+  const sw = `<div class="row" style="margin-bottom:10px"><span class="small muted">Layout</span><span class="seg">
+      <button class="${LAYOUT === "side" ? "on" : ""}" onclick="LAYOUT='side';render()">Side by side</button>
+      <button class="${LAYOUT === "one" ? "on" : ""}" onclick="LAYOUT='one';render()">One radio at a time</button></span>
+      <span class="small muted">saved in hamlet.toml, so every browser opens the same way</span></div>`;
+  const body = LAYOUT === "side" ? `<div class="panes">${PANES.map(pane).join("")}</div>`
+    : `<div class="rtabs">${PANES.map(p => `<button class="rtab ${p.key === ONE ? "on" : ""}" onclick="ONE='${p.key}';render()">${p.radio} ${badge(p.mode)}${p.key !== ONE && unread(p) ? '<span class="dot" title="unread"></span>' : ""}</button>`).join("")}</div>
+       <div class="panes" style="grid-template-columns:minmax(0,1fr)">${pane(PANES.find(p => p.key === ONE))}</div>`;
+  return sw + body + `
+    <div class="note">The corner card (bottom right) appears on every tab when something lands in <b>Needs you</b>, like a new-mail alert: it stays until you act, × hides it until the next item, and the browser tab title shows the count. Try the <b>Theme</b> menu at the top: themes only change named colours, never STOP TX or the TX lamp.</div>
     <div class="note">One pane per radio that's on the air, each with its own stations, conversation, macros and STOP TX. A third transceiver adds a third pane. Each pane works the mode its radio is on: to move a radio, <b>Change…</b> goes through the Dashboard's Go. A visitor's <b>CHAT</b> page shows up here as a station chip (KC3BBB on the UV-K6), so the old Chat tab goes away.</div>
     <div class="card listen"><div class="row"><h3 style="margin:0">Listening only</h3><span class="small muted">SDR monitor · 20 m · decodes that mention CQ or your call</span></div>
       ${LISTEN.map(d => `<div class="dec"><span class="mono muted">${d.t}</span><span>${badge("SDR")} ${badge(d.m)}</span><span class="mono">${esc(d.w)}: ${esc(d.x)}</span>
@@ -279,9 +323,26 @@ function render() {
   const n = QUEUE.filter(q => !DONE[q.id]).length;
   $("#qcount").textContent = n || ""; $("#qcount").style.display = n ? "" : "none";
   $("#main").innerHTML = TAB === "op" ? operate() : switchboard();
-  if (TAB === "op") PANES.forEach(p => prev(p.key));
+  if (TAB === "op") PANES.forEach(p => { if ($("#pv-" + p.key)) prev(p.key); });
+  document.title = (n ? `(${n}) ` : "") + "HAMLET mockup: Operate + Switchboard";
+  popup(n);
+}
+// Outlook-style corner card on every tab except the Switchboard: the oldest item waiting for you
+function popup(n) {
+  let el = $("#pop"); if (el) el.remove();
+  const q = QUEUE.find(x => !DONE[x.id]);
+  document.body.classList.remove("haspop");
+  if (!POP || POPHIDE || !q || TAB === "sb") return;
+  document.body.classList.add("haspop");
+  el = document.createElement("div"); el.id = "pop"; el.className = "pop"; el.setAttribute("role", "alert");
+  el.innerHTML = `<div class="hd"><b>Needs you</b><span>${n > 1 ? `1 of ${n}` : ""}</span><span class="spacer"></span><button class="x" title="Hide until something new arrives" onclick="POPHIDE=true;render()">×</button></div>
+    <div class="what">${q.what}</div><div class="air">${esc(q.air)}</div>
+    <div class="row">${ATT ? `<button class="btn pri sm" onclick="answer('${q.id}',1)">Send</button>` : `<span class="small held">◐ waits until you're back</span>`}
+      <button class="btn sm" onclick="answer('${q.id}',0)">Don't</button><button class="btn sm" onclick="tab('sb')">Open Switchboard</button></div>`;
+  document.body.appendChild(el);
 }
 render();
+setTimeout(() => { POP = true; render(); }, 1200);  // a new item arrives
 </script>
 </body>
 </html>
