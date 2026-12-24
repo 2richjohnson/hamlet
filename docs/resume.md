@@ -535,3 +535,15 @@ Everything on it is **receive only**; linger is on.
     addressed to us are labelled as such in Operate. JF8Call doesn't ack other stations' HBs (no code for it); keep it
     that way unattended (an ack to an automatic HB isn't a reply to a station under control, §97.221(c)); maybe an
     "ack heartbeats while I'm attended" option later.
+
+### CW skimmer test build (2026-12-24, monitor Pi .231)
+- Built luarvique `csdr` 0.18.2 + `csdr-skimmer` (b1dc9e3, GPL-3.0) in `~/src` WITHOUT sudo: headers from
+  `apt-get download libfftw3-dev libsamplerate0-dev` unpacked into `~/src/deps/root`; csdr installed to `~/src/deps/csdr`
+  (rpath). Build needs `CPATH=~/src/deps/root/usr/include LIBRARY_PATH=~/src/deps/root/usr/lib/aarch64-linux-gnu`.
+  Binaries `~/src/csdr-skimmer/csdr-cwskimmer`, `csdr-rttyskimmer`.
+- Synthetic 48 kHz test (4 stations, 15-25 WPM, light noise): all decoded perfectly; 14 % of one core in real time.
+  Output lines `freq_Hz:snr_dB:text`, 100 Hz slots; each signal shows on 3 neighbouring slots (merge in HAMLET).
+- Live test on the existing 8 kHz CW tap (14.0593-14.063) for 2 min: 0.7 % CPU, no decodes (quiet/weak there).
+- NEXT (needs Rich, restarts sdr-multi): sdrmulti `--center 14070000` (covers 14.022-14.118, all current rx stay in range)
+  + a wide receiver option (~24 kHz USB slice at 48 kHz, e.g. 14.024-14.048 and 14.046-14.070) feeding the skimmer;
+  then a HAMLET "CW skimmer" remote mode (table: freq, callsign, text; callsigns into heard). Replaces fldigi-cw.
