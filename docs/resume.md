@@ -602,3 +602,11 @@ Everything on it is **receive only**; linger is on.
     and guard verdict lines keep a fixed minimum style, with a test that they're visible/readable under every theme.
     Do it tab by tab as each is reworked (Operate + Switchboard first), never one big restyle. Mockup shows the 4 themes.
 
+    **PIECE 1 BUILT + DEPLOYED to .228 (2026-12-24, `7ff2717`):** Operate v2 = one pane per radio whose current mode is
+    JS8/fldigi/APRS (derived from `/api/onair` state; follows Go, never retunes), side by side or one at a time
+    (`[console] op_layout`), stations as chips, on-air preview (JS8 sanitizer, APRS split), macros, per-pane STOP TX,
+    "Listening only" SDR CQs/calls with Answer -> Dashboard. APRS from Operate: `operate_send` kind `sysop`,
+    `aprs.chunk`, retried; STOP drops that mode's queue (`aprs_failed` reason "cancelled from Operate"). Switchboard
+    tab (read-only): `/api/switchboard` live CALLs + offers, today (CALL lines in plain words via `_call_words`,
+    auto-replies, messages), built-in limits. New CSS is op-/sb- classes on named values. Chat tab still there (goes
+    when a visitor's CHAT lands in Operate). 466 tests. NEXT: piece 2 = Needs-you queue + corner card.
