@@ -638,3 +638,14 @@ Everything on it is **receive only**; linger is on.
     card, corner card on every other tab (× hides until a new item), Switchboard tab badge, `(n)` in the page title,
     JS8 on-air preview through `js8Safe`. Verified end to end in the sim (away -> held -> Send -> probe on JS8 -> live).
     Missed-call offers and the CW beacon will feed the same queue later. NEXT: piece 3 = relay chat.
+    **PIECE 3 BUILT + DEPLOYED (`cbd4c49`): relay chat.** On a CALL answered Y, `CallDesk._answered` opens a `Relay`
+    when `station._relay_ok`: `[switchboard] relay = true` (Switchboard switch; **off by default, off on .228** until
+    Rich switches it on), the two legs on different radios (`onair.radios` by sound card), both calls US (`US_CALL`,
+    §97.115), no other relay. Lines ≤60 chars (longer refused, not cut), 10 lines / 10 min, BYE/73/QRT/SK ends; HAMLET
+    is quiet while passing (empty replies are never sent on any mode now). Labels `station.relay_text`: APRS
+    `N0XYZ (JS8): …` (can split into 2 APRS messages with the label), JS8 `FM K1ABC APRS - …`, fldigi `FM K1ABC (APRS): …`,
+    sessions `*** …`. Relayed lines are kind `reply`. Switchboard: live relays + End, `PUT /api/switchboard/settings`,
+    `POST /api/switchboard/relay/{caller}/end`. **Bug fixed:** JS8 lines starting with a JS8 word (QSL, YES, NO, 73, RR,
+    SK…) were dropped as "the program's business", so a JS8 `NO` to a CALL was never heard; now lines from a ham we're
+    waiting on (`CallDesk.waiting_on`) reach HAMLET whole. Verified in the sim both ways + End. 485 tests.
+    Not built: agreement-country list, editable limits, relay between two hamlets.
