@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAMLET mockup: modes as a checklist on each radio</title>
+<style>
+:root{
+  --bg:#0d1620; --panel:#132230; --panel2:#182b3c; --line:#23394d; --text:#e6edf3; --muted:#8aa0b4;
+  --amber:#f2a93b; --teal:#45c4b0; --red:#e5534b; --green:#57c26b; --blue:#6cb6ff;
+  --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.ribbon{background:#3a2a0c;border-bottom:1px solid var(--amber);color:#ffd99a;padding:8px 18px;font-size:13px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.ribbon b{color:var(--amber);letter-spacing:.06em}
+.ribbon .spacer{flex:1}
+.ribbon button{background:transparent;border:1px solid #7a5a22;color:#ffd99a;border-radius:7px;padding:3px 10px;font:inherit;cursor:pointer}
+.ribbon button.on{background:#7a5a22;color:#fff}
+main{max-width:1060px;margin:0 auto;padding:18px}
+h1{font-size:20px;margin:6px 0 4px}
+.lede{color:var(--muted);margin:0 0 16px;max-width:760px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.card h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--text)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.small{font-size:12.5px}.muted{color:var(--muted)}.mono{font-family:var(--mono)}
+.chip{display:inline-block;font-size:11px;padding:0 6px;border-radius:5px;background:#203448;color:var(--muted);font-family:var(--mono)}
+.chip.ok{color:var(--green)}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{border-color:#3a5a78}.btn:focus-visible,.sw:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn.pri{background:#1f5f8f;border-color:#2f7fb8}
+.kvs{display:flex;gap:22px;flex-wrap:wrap;margin:10px 0 4px}
+.k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.v{font-size:13px}
+.new{background:#132e2a;border:1px solid #2f6f63;border-radius:10px;padding:9px 12px;margin:12px 0 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.new b{color:var(--teal)}
+.modes{margin-top:12px;border-top:1px solid var(--line)}
+.mode{display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:start;padding:11px 2px;border-bottom:1px solid var(--line)}
+.mode.off .name{color:var(--muted)}
+.mode.cant{opacity:.55}
+.name{font-weight:650}
+.what{font-size:12.5px;color:var(--muted);margin-top:2px}
+.fill{margin-top:8px;background:#0f1b27;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;display:none}
+.mode.on .fill{display:block}
+.fill .grid{display:grid;grid-template-columns:120px 1fr;gap:3px 10px}
+.bands{display:flex;gap:6px;flex-wrap:wrap}
+.band{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 7px;cursor:pointer;user-select:none}
+.band.t{border-color:var(--blue);color:var(--blue)}
+.band.att{border-style:dashed}
+.status{font-size:12px;text-align:right;white-space:nowrap}
+.status .ok{color:var(--green)}.status .get{color:var(--amber)}
+/* switch */
+.sw{width:44px;height:26px;border-radius:13px;background:#29404f;border:1px solid var(--line);position:relative;cursor:pointer;padding:0;margin-top:1px}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8aa0b4;transition:left .15s}
+.sw[aria-checked=true]{background:#1f5f8f;border-color:#2f7fb8}
+.sw[aria-checked=true]::after{left:21px;background:#fff}
+.sw:disabled{cursor:not-allowed}
+@media (prefers-reduced-motion: reduce){.sw::after{transition:none}}
+.bar{position:sticky;bottom:0;background:#16283a;border:1px solid #2f7fb8;border-radius:12px;padding:10px 14px;margin-top:10px;display:none;gap:12px;align-items:center;flex-wrap:wrap}
+.bar.show{display:flex}
+.addradio{border-style:dashed;background:transparent}
+.notes{color:var(--muted);font-size:13px;max-width:800px}
+.notes li{margin:4px 0}
+.notes b{color:var(--text)}
+@media (max-width:640px){.mode{grid-template-columns:48px 1fr}.status{grid-column:2;text-align:left;white-space:normal}
+  .fill .grid{grid-template-columns:1fr}.fill .grid > .muted:nth-child(odd){margin-top:4px;font-size:11px;text-transform:uppercase;letter-spacing:.05em}}
+</style>
+</head>
+<body>
+<div class="ribbon"><b>PROPOSED · MOCKUP</b><span>Radios page: modes become a checklist on each radio (to-do 48). Nothing here is built yet.</span>
+  <span class="spacer"></span>
+  <span>Station:</span><button id="s-rich" class="on">W4ERJ (two radios)</button><button id="s-greg">Fresh install, just upgraded</button></div>
+<main>
+  <h1>Radios</h1>
+  <p class="lede">Each radio lists every mode it can do. Turn one on and HAMLET fills in the rest from the radio: its sound card, how it keys, the usual frequencies. Programs a mode needs come with HAMLET, so there's nothing separate to install.</p>
+  <div id="cards"></div>
+  <div class="card addradio"><div class="row"><b>Add a radio</b><span class="small muted">For new hardware only: plug in the radio's interface, then Detect finds its sound card and radio control.</span><span class="spacer"></span><button class="btn">Detect</button></div></div>
+  <div class="bar" id="bar"><b id="bar-t"></b><span class="small muted" id="bar-d"></span><span class="spacer"></span><button class="btn" id="undo">Undo</button><button class="btn pri" id="apply">Apply</button></div>
+
+  <h1 style="margin-top:28px;font-size:16px">How this would work</h1>
+  <ul class="notes">
+    <li><b>Programs come with HAMLET.</b> On a Pi, setup and Upgrade fetch the ready-made JF8Call and XARA and their libraries. fldigi is larger (about 150 MB), so setup asks once: "Also install fldigi for PSK31 and other keyboard modes?". If the answer was no, its switch says it will be installed when turned on.</li>
+    <li><b>A switch fills in everything from the radio.</b> Sound card, push-to-talk and radio control come from the radio card; frequencies start from the band plan, and the bands marked "attended" only work while you're at the console. Details still opens the full settings.</li>
+    <li><b>Only modes the radio can do are offered.</b> A 2 m radio lists the VHF modes; an HF radio lists the HF ones. An HF radio without radio control (CAT) still gets them, on the one frequency set on its front panel, and a greyed switch says why when a mode needs HAMLET to tune.</li>
+    <li><b>Upgrades announce, never switch on.</b> When a release brings a mode, the radio card says so once. Turning it on is your choice, so nothing new transmits by surprise.</li>
+    <li><b>One mode on the air at a time per radio</b>, chosen on the Dashboard, as now. The checklist says what a radio is set up for, not what it's doing right now.</li>
+  </ul>
+</main>
+<script>
+const BANDS = {
+  hfpkt: [["14.105 LSB", 1, 0], ["10.1476 LSB", 0, 0], ["7.104 LSB", 0, 0]],
+  js8: [["14.078 USB", 1, 1], ["7.078 USB", 1, 1], ["10.130 USB", 0, 1], ["3.578 USB", 0, 1]],
+  vara: [["14.105 USB", 1, 0], ["7.105 USB", 0, 0], ["3.590 USB", 0, 0]],
+  psk: [["14.070 USB", 1, 1], ["7.070 USB", 1, 1]],
+  aprs: [["144.390", 1, 0]],
+  vhfpkt: [["145.010", 1, 0], ["145.050", 0, 0]],
+};
+const MODES = {
+  hfpkt: {name: "HF packet", what: "300 baud, Net 105 style. Direwolf, already part of HAMLET.", prog: "ready"},
+  js8: {name: "JS8", what: "Keyboard chat and store-and-forward. JF8Call, installed with HAMLET.", prog: "ready"},
+  vara: {name: "VARA HF", what: "Connected sessions, Winlink/VarAC compatible. XARA, installed with HAMLET.", prog: "ready"},
+  psk: {name: "PSK31 and keyboard modes", what: "PSK31, Olivia, RTTY… fldigi.", prog: "fldigi"},
+  aprs: {name: "APRS", what: "1200 baud messages, position and the heard map. Direwolf.", prog: "ready"},
+  vhfpkt: {name: "VHF/UHF packet", what: "1200 baud connected node and BBS. Direwolf.", prog: "ready"},
+};
+const STATIONS = {
+  rich: [
+    {name: "FT-991A", cat: true, audio: "USB Audio CODEC", ptt: "by CAT (rigctld)", modes: {hfpkt: 1, js8: 1, vara: 1, psk: 1}, fldigi: true, news: null},
+    {name: "UV-K6", cat: false, audio: "AIOC", ptt: "AIOC serial", modes: {aprs: 1, vhfpkt: 0}, fldigi: true, news: null},
+  ],
+  greg: [
+    {name: "FTDX10", cat: true, audio: "USB Audio CODEC", ptt: "by CAT (rigctld)", modes: {hfpkt: 1, js8: 0, vara: 0, psk: 0}, fldigi: false,
+     news: "New in HAMLET 0.6.4: JS8 and VARA HF are ready to use on this radio. Turn them on below."},
+    {name: "2 m radio", cat: false, audio: "AIOC", ptt: "AIOC serial", modes: {aprs: 1, vhfpkt: 0}, fldigi: false, news: null},
+  ],
+};
+let st = "rich", data, orig;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+function load(which) {
+  st = which; data = JSON.parse(JSON.stringify(STATIONS[which])); orig = JSON.parse(JSON.stringify(data));
+  data.forEach(r => r.bands = Object.fromEntries(Object.keys(r.modes).map(k => [k, (BANDS[k] || []).map(b => b[1])])));
+  orig = JSON.parse(JSON.stringify(data));
+  document.querySelectorAll(".ribbon button").forEach(b => b.classList.toggle("on", b.id === "s-" + which));
+  draw();
+}
+function draw() {
+  document.querySelector("#cards").innerHTML = data.map((r, ri) => `
+  <section class="card" aria-label="${esc(r.name)}">
+    <div class="row"><h3>${esc(r.name)}</h3><span class="chip ${r.cat ? "ok" : ""}">${r.cat ? "CAT ✓" : "no CAT"}</span><span class="spacer"></span><button class="btn">Rename</button></div>
+    <div class="kvs"><div><div class="k">Sound card</div><div class="v">${esc(r.audio)}</div></div>
+      <div><div class="k">Push-to-talk</div><div class="v">${esc(r.ptt)}</div></div>
+      <div><div class="k">Frequency</div><div class="v">${r.cat ? "HAMLET tunes it (Dashboard)" : "set on the radio itself"}</div></div></div>
+    ${r.news ? `<div class="new"><b>New</b><span class="small">${esc(r.news)}</span><span class="spacer"></span><button class="btn" onclick="this.parentNode.remove()">OK</button></div>` : ""}
+    <div class="modes">${Object.entries(r.modes).map(([k, on]) => row(r, ri, k, on)).join("")}</div>
+  </section>`).join("");
+  document.querySelectorAll(".sw").forEach(s => s.onclick = () => { const [ri, k] = s.dataset.k.split(":"); const r = data[ri]; r.modes[k] = r.modes[k] ? 0 : 1; draw(); });
+  document.querySelectorAll(".band").forEach(b => b.onclick = () => { const [ri, k, i] = b.dataset.k.split(":"); const a = data[ri].bands[k]; a[i] = a[i] ? 0 : 1; draw(); });
+  bar();
+}
+function row(r, ri, k, on) {
+  const m = MODES[k];
+  if (on === -1) return `<div class="mode cant"><button class="sw" role="switch" aria-checked="false" disabled aria-label="${esc(m.name)}"></button>
+    <div><div class="name">${esc(m.name)}</div><div class="what">Needs an HF radio that HAMLET can tune (radio control). This one is set on its own front panel.</div></div><div></div></div>`;
+  const prog = m.prog === "fldigi" && !r.fldigi
+    ? `<span class="get">fldigi gets installed when you turn this on (about 150 MB)</span>`
+    : `<span class="ok">✓ ready</span>`;
+  const b = (BANDS[k] || []).map((x, i) => `<span class="band ${r.bands[k][i] ? "t" : ""} ${x[2] ? "att" : ""}" data-k="${ri}:${k}:${i}" title="${x[2] ? "Only while you're at the console" : "Unattended OK"}">${r.bands[k][i] ? "✓ " : ""}${x[0]}</span>`).join("");
+  return `<div class="mode ${on ? "on" : "off"}"><button class="sw" role="switch" aria-checked="${!!on}" data-k="${ri}:${k}" aria-label="${esc(m.name)}"></button>
+    <div><div class="name">${esc(m.name)}</div><div class="what">${esc(m.what)}</div>
+      <div class="fill"><div class="grid"><span class="muted">Sound card</span><span>${esc(r.audio)} <span class="muted">(from the radio)</span></span>
+        <span class="muted">Push-to-talk</span><span>${esc(r.ptt)}</span>
+        <span class="muted">Frequencies</span><span class="bands">${b}</span>
+        <span></span><span class="muted">${(BANDS[k] || []).some(x => x[2]) ? "Dashed: only while you're at the console. " : ""}<a href="#" style="color:var(--blue)" onclick="return false">Details…</a></span></div></div></div>
+    <div class="status">${on ? prog : ""}</div></div>`;
+}
+function bar() {
+  const ch = [];
+  data.forEach((r, ri) => Object.keys(r.modes).forEach(k => {
+    const a = orig[ri].modes[k], b = r.modes[k];
+    if (a !== b && b !== -1) ch.push(`${b ? "turn on" : "turn off"} ${MODES[k].name} on ${r.name}`);
+    else if (b === 1 && JSON.stringify(orig[ri].bands[k]) !== JSON.stringify(r.bands[k])) ch.push(`change ${MODES[k].name} frequencies on ${r.name}`);
+  }));
+  const el = document.querySelector("#bar");
+  el.classList.toggle("show", ch.length > 0);
+  document.querySelector("#bar-t").textContent = `${ch.length} change${ch.length === 1 ? "" : "s"}`;
+  const fl = data.some((r, ri) => r.modes.psk === 1 && orig[ri].modes.psk !== 1 && !r.fldigi);
+  document.querySelector("#bar-d").textContent = ch.join(" · ") + (fl ? " · fldigi will be installed first" : "");
+}
+document.querySelector("#undo").onclick = () => { data = JSON.parse(JSON.stringify(orig)); draw(); };
+document.querySelector("#apply").onclick = () => { orig = JSON.parse(JSON.stringify(data)); data.forEach(r => { r.news = null; if (r.modes.psk === 1) r.fldigi = true; }); orig = JSON.parse(JSON.stringify(data)); draw(); };
+document.querySelector("#s-rich").onclick = () => load("rich");
+document.querySelector("#s-greg").onclick = () => load("greg");
+load("rich");
+</script>
+</body>
+</html>

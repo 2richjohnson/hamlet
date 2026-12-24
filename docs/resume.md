@@ -398,6 +398,11 @@ Everything on it is **receive only**; linger is on.
     hardware only. Same `[[channel]]` underneath (no config migration); needs per-mode "used" history and the radio's
     coverage stored. Why: on .220 Rich's packet add was never applied (Apply step) and APRS ended up "on" 145.010.
     Listen button (🔊 per waterfall) BUILT `1f46c4f`/`3e28925`, on the Pi, not released.
+    **2026-12-24, merged with to-do 48** (Rich: "do we still need the add a mode button?" ... "yes, proceed"): second
+    mockup `mockup/modes-checklist/` adds: programs come with HAMLET (setup/Upgrade fetch JF8Call+XARA+libs; fldigi
+    asked once at setup, else installed when its switch is turned on); switch fills sound card/PTT/CAT from the radio
+    and frequencies from the band plan (attended-only bands dashed); VHF radios list only VHF modes; upgrades
+    ANNOUNCE a new mode on the radio card, never switch it on. Build the two mockups as one Radios v2.
 42. **Step 1 BUILT (`da41aea`, on the Pi 2026-12-22): one Direwolf CHANNEL per radio.** A radio's packet/APRS modes
     share its sound card's channel (Config.dw_channels/dw_port/from_dw; the station translates at the KISS/AGW wire and
     files traffic under the mode the radio is on, via guard.inactive). Found because Direwolf 1.7 has only channels 0-5:
@@ -487,6 +492,9 @@ Everything on it is **receive only**; linger is on.
     - **Still to do:** publish the `helpers-1` release (Rich's OK; not "latest"); `hamlet setup packages` on a real Pi
       (needs Rich's sudo, try .220); release 0.6.4; website install guide (32 GB, setup packages); the first install
       step's apt line could add the run-time libraries.
+    - **Part 2 (agreed 2026-12-24):** fetch JF8Call/XARA and their libraries during `hamlet setup` and Upgrade on a Pi
+      (no Install buttons for them); ask about fldigi at setup; per-radio Modes checklist instead of Add a mode
+      (see 41, mockups `radios-v2/` and `modes-checklist/`).
     - Original note: **TO DO: install helper programs without compiling** (Rich, 2026-12-23: "do!"). Greg's JF8Call install failed
     on a 4 GB USB flash drive (out of space; the build was also very slow). Plan:
     - Download a prebuilt JF8Call for Pi OS 64-bit (Debian 13 arm64) from the HAMLET GitHub release, plus only
