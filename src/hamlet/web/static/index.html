@@ -1010,7 +1010,7 @@ function addMonitor(e) {
   if ($("#monpause").checked) return;
   const d = document.createElement("div"); d.className = e.dir; d.dataset.ch = e.channel;
   d.dataset.mine = monMine(e) ? "1" : "";
-  d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}: ${e.info}`;
+  d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()}${e.auto ? " (auto)" : ""} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}: ${e.info}`;
   d.style.display = monShown(d) ? "" : "none";  // kept even when hidden, so changing the filter shows it
   const m = $("#monitor"); m.prepend(d); while (m.children.length > 800) m.lastChild.remove();
   clearTimeout(addMonitor.t); addMonitor.t = setTimeout(monFilter, 300);
@@ -1308,6 +1308,11 @@ const OP = {key: "", picked: 0, log: {}, raw: {}, heard: {}, mapT: 0};
 const opChans = () => (S && S.channels || []).filter(c => c.kind === "js8" || c.kind === "keyboard");
 const opCh = () => opChans().find(c => c.key === OP.key);
 const CALLRX = /\b([A-Z]{1,2}\d[A-Z]{1,4}|\d[A-Z]\d[A-Z]{1,3})(?:\/[A-Z0-9]+)?\b/;
+// A heartbeat reply addressed to us ("HEARTBEAT SNR -12"): someone heard our heartbeat, in plain words
+function hbAck(e, toMe) {
+  const m = toMe && /^HEARTBEAT\s+SNR\s+([+-]?\d+)/i.exec(e.info || "");
+  return m ? `${e.src} heard your heartbeat at ${parseInt(m[1], 10)} dB` : "";
+}
 function opMon(e) {
   if (!opChans().some(c => c.key === e.channel)) return;
   const L = OP.log[e.channel] = OP.log[e.channel] || [];
@@ -1388,8 +1393,10 @@ function opDraw() {
   $("#opheard").querySelectorAll("div").forEach(d => d.onclick = () => { $("#opto").value = d.dataset.call; opDraw(); $("#optext").focus(); });
   // conversation
   const L = (OP.log[c.key] || []).filter(e => !(e.dst === "@HB" && !e.info));
-  let lines = L.map(e => ({ts: e.ts, cls: e.dir === "tx" ? "tx" : (e.dst === me || (e.dst || "").split("-")[0] === me.split("-")[0]) ? "me" : "", txt:
-    e.dir === "tx" ? `${e.src} → ${e.dst}: ${e.info}` : e.dst === "@HB" ? `${e.src}: ${e.info}` : `${e.src} → ${e.dst}: ${e.info}`}));
+  const toMe = e => e.dst === me || (e.dst || "").split("-")[0] === me.split("-")[0];
+  let lines = L.map(e => ({ts: e.ts, cls: e.dir === "tx" ? "tx" : toMe(e) ? "me" : "", txt:
+    e.dir === "tx" ? `${e.auto ? "[auto] " : ""}${e.src} → ${e.dst}: ${e.info}`
+    : e.dst === "@HB" ? `${e.src}: ${e.info}` : hbAck(e, toMe(e)) || `${e.src} → ${e.dst}: ${e.info}`}));
   if (!js8) {
     const raw = OP.raw[c.key] || "";
     if ($("#opraw").checked) lines = [{ts: now, cls: "hrd", txt: raw.slice(-4000) || "(nothing yet)"}];

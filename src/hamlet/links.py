@@ -122,6 +122,8 @@ def normalize(p: Profile, m: dict) -> TextEvent | None:
                 if ev.to and text.split(" ", 1)[0] == ev.to:
                     text = text[len(ev.to):].strip()
                 first = text.split(" ", 1)[0] if text else ""
+                if not ev.cmd and first.startswith("@") and first[1:] in JS8_CMDS:  # JF8Call writes "@SNR?"
+                    text, first = text[1:], first[1:]
                 if not ev.cmd and first in JS8_CMDS:
                     ev.cmd = first
                 if ev.cmd and text.startswith(ev.cmd):

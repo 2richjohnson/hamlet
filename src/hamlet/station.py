@@ -63,6 +63,8 @@ def _txt(b: bytes) -> str:
     return b.decode("utf-8", "replace") if b else ""
 
 
+AUTO_REPLIED = {"SNR?", "INFO?", "GRID?", "STATUS?", "HEARING?"}  # JF8Call/JS8Call answer these themselves
+
 class Station:
     def __init__(self, cfg: Config, engine: Engine, store: Store, bus: Bus, heard=None, guard: Guard | None = None):
         self.cfg, self.engine, self.store, self.bus = cfg, engine, store, bus
@@ -96,6 +98,11 @@ class Station:
         self._dw_paused: set[tuple[int, str]] = set()  # Direwolf calls unregistered while VARA has the radio
         self._kws: dict[int, asyncio.StreamWriter] = {}  # KISS connection per Direwolf instance
         self.remote_kiss: dict[str, bool] = {}  # receive-only packet modes on another computer: KISS link up?
+        # JS8 programs that transmit by themselves (JF8Call's auto-replies): what HAMLET sent, what was asked of us,
+        # so a transmission HAMLET didn't start still shows in Monitor/Operate/log (to-do 50)
+        self._js8_ours: dict[str, float] = {}  # channel -> when HAMLET last asked its program to send
+        self._js8_asked: dict[str, list] = {}  # channel -> [(ts, from, cmd, snr)] queries to us, not yet answered
+        self._js8_tx_seen: dict[str, float] = {}  # channel -> last transmission accounted for (one line per send)
         self._aws: dict[int, asyncio.StreamWriter] = {}  # AGW connection per Direwolf instance
         self._tasks: list[asyncio.Task] = []
         self.outbox: dict[str, collections.deque[OutMsg]] = {}
@@ -664,6 +671,30 @@ class Station:
         return MessageLink(prof, lambda ev: self._on_text(ch, ev), host=ch.host, port=ch.api_port, url=ch.url,
                            on_state=state, receive_only=ch.receive_only or self.cfg.listen_only)
 
+    def _js8_own_tx(self, ch: Channel) -> None:
+        """The JS8 program started transmitting. If HAMLET didn't ask it to, say what it's most likely sending."""
+        now = time.time()
+        if now - self._js8_tx_seen.get(ch.key, 0) < 20:  # later frames of a transmission already accounted for
+            return
+        self._js8_tx_seen[ch.key] = now
+        asked = [q for q in self._js8_asked.get(ch.key, []) if now - q[0] < 75]
+        if asked:  # JF8Call answers on its next slot: the oldest unanswered query to us
+            ts, frm, cmd, snr = asked[0]
+            self._js8_asked[ch.key] = [q for q in self._js8_asked.get(ch.key, []) if q is not asked[0]]
+            if cmd == "SNR?":
+                body = f"SNR {snr} dB" if snr is not None else "SNR"  # JF8Call's wording: "SNR -12 dB"
+            elif cmd == "GRID?":
+                body = f"GRID {(self.cfg.grid or '')[:4]}".strip()
+            else:
+                body = cmd.rstrip("?")
+            info, dst = f"{body} (JF8Call auto-reply)", frm
+        elif now - self._js8_ours.get(ch.key, 0) < 180:  # what HAMLET itself sent (its line is already there)
+            return
+        else:
+            info, dst = "JF8Call transmitted (not from the console)", "*"
+        self.bus.publish("monitor", dir="tx", channel=ch.key, src=ch.call, dst=dst, path=[], info=info, auto=True)
+        self.store.log(ch.key, "auto", f"{ch.call} -> {dst}: {info}")
+
     def _js8_send(self, ch: Channel, to: str, text: str, kind: str = "reply") -> bool:
         from .hello import js8_safe
         text = js8_safe(text.replace("\n", " "))[:200]
@@ -679,6 +710,7 @@ class Station:
         if not link or not link.command("send", to=to, text=text):
             self.bus.publish("error", text=f"{ch.name}: program not connected")
             return False
+        self._js8_ours[ch.key] = time.time()
         self.bus.publish("monitor", dir="tx", channel=ch.key, src=ch.call, dst=to, path=[], info=text)
         return True
 
@@ -689,6 +721,7 @@ class Station:
         link = self.links.get(ch.key)
         ok = bool(link and link.command("heartbeat", grid4=(self.cfg.grid or "")[:4]))
         if ok:
+            self._js8_ours[ch.key] = time.time()
             self.bus.publish("monitor", dir="tx", channel=ch.key, src=ch.call, dst="@HB", path=[], info="HEARTBEAT")
         return ok
 
@@ -696,6 +729,8 @@ class Station:
         """One normalized event from a message link (JS8Call, JF8Call, ...)."""
         if ev.kind in ("tx_started", "tx_finished"):
             self.bus.publish("link", link="js8", tx=ev.kind == "tx_started", channel=ch.key)
+            if ev.kind == "tx_started":
+                self._js8_own_tx(ch)
             return
         if ev.kind == "error":
             self.bus.publish("error", text=f"{ch.name}: {ev.text}")
@@ -732,6 +767,10 @@ class Station:
                 self._js8_send(ch, ev.frm, "ACK MSG STORED")
             return
         if ev.cmd:  # SNR?, GRID?, HEARTBEAT, ACK...: the program's own business
+            if ev.cmd in AUTO_REPLIED:  # ... which it answers by itself: remember, to show its reply (to-do 50)
+                q = self._js8_asked.setdefault(ch.key, [])
+                q.append((time.time(), ev.frm, ev.cmd, ev.snr))
+                del q[:-8]
             return
         if not self._rate_ok(ev.frm, time.time()):
             return

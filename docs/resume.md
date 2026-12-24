@@ -519,7 +519,11 @@ Everything on it is **receive only**; linger is on.
     HAMLET.** Rich leans to SDRangel (headless server, REST API). First a hand test on .220: decoders working from
     its audio, CPU on a Pi 4, band set through the API. Fallback: give sdrmulti.py a small control API of our own.
 
-50. **TO DO (agreed 2026-12-24, before 0.6.4): show JF8Call's own auto-replies.** JF8Call answers SNR?/INFO?/GRID?/
+50. **BUILT 2026-12-24 (on main): show JF8Call's own auto-replies.** `Station._js8_own_tx` pairs a tx.started HAMLET
+    didn't ask for with the oldest query to us (<75 s); else "JF8Call transmitted (not from the console)"; one line per
+    20 s; monitor `auto=True`, store.log kind `auto`; Operate shows `[auto]`, Monitor `TX (auto)`; heartbeat replies to
+    us read "K1ABC heard your heartbeat at -12 dB". FIXED alongside: `@SNR?` (JF8Call's form) was free text, so HAMLET
+    would also have sent the menu card; links.py strips the @. Original plan: JF8Call answers SNR?/INFO?/GRID?/
     STATUS?/HEARING? addressed to us by itself (autoReply; legal unattended under §97.221(c), JS8 ~50 Hz) and only sends
     HAMLET `tx.started`/`tx.finished` without text, so replies are missing from Monitor, Operate and the log (and the
     guard never sees them). Plan: on a tx_started that HAMLET didn't ask for, within ~60 s of a query to us, publish a
