@@ -541,6 +541,32 @@ class Station:
             return False
         return self.guard._decide(ch, "unprompted", None, "attended")[0]
 
+    def _call_row(self, target: str) -> dict | None:
+        """Where he was heard, as a mode we can call him on: a receive-only (SDR) hearing counts for the radio that
+        transmits that mode on that band, and a recent hearing on a transmitting radio beats a newer SDR one."""
+        rows = list(self.store.heard_rows(target))
+        if self.heard is not None:  # the map's hearings too (it keeps every decode)
+            s = self.heard.st.get(target.upper()) or self.heard.st.get(base_call(target))
+            have = {r["channel"] for r in rows}
+            for k, v in ((s or {}).get("channels") or {}).items():
+                if k not in have and v.get("last"):
+                    rows.append({"call": s["call"], "channel": k, "ts": v["last"], "net": ""})
+            rows.sort(key=lambda r: r["ts"], reverse=True)
+        if not rows:
+            return None
+        chans = {c.key: c for c in self.cfg.channels}
+        live = self.cfg.live_window_min * 60
+        tx = [r for r in rows if r["channel"] in chans and not chans[r["channel"]].receive_only]
+        if tx and (time.time() - tx[0]["ts"] <= live or tx[0] is rows[0]):
+            return tx[0]
+        top = rows[0]
+        c = chans.get(top["channel"])
+        if c is not None and c.receive_only:
+            same = [x for x in self.cfg.channels if not x.receive_only and x.kind == c.kind and (x.band or "") == (c.band or "")]
+            if same:
+                return dict(top, channel=same[0].key)
+        return tx[0] if tx else top
+
     def _call_locate(self, target: str, caller_channel: str):
         from .calls import Where
         b = base_call(target)
@@ -548,7 +574,7 @@ class Station:
             remote = next(c for c in self.sessions if base_call(c) == b)
             s = self.sessions[remote]
             return Where("session", self._call_label(s.channel) + " (connected)", time.time(), True, channel=s.channel, dest=remote)
-        row = self.store.last_heard(target)
+        row = self._call_row(target)
         if not row:
             return Where("none")
         seen, key = row["ts"], row["channel"]
@@ -826,6 +852,8 @@ class Station:
             self.bus.publish("error", text=f"{ch.name}: {ev.text}")
             return
         if ev.kind == "spot":
+            if ev.frm and not self._mine(ev.frm):
+                self.store.saw(ev.frm, ch.key)  # heard: CALL can find him (heartbeats, CQs)
             if ev.frm and self.heard is not None:
                 self.heard.observe_js8(ch.key, ev.frm, ev.grid, ev.snr, ev.text)
                 self.bus.publish("heard", call=ev.frm, channel=ch.key)
@@ -839,11 +867,12 @@ class Station:
         if self.heard is not None:
             self.heard.observe_js8(ch.key, ev.frm, ev.grid, ev.snr, info)
             self.bus.publish("heard", call=ev.frm, channel=ch.key)
+        if not self._mine(ev.frm):
+            self.store.saw(ev.frm, ch.key)  # heard, whoever he was talking to: CALL can find him
         if self._maybe_hello(ch, ev.frm, ev.text):
             return
         if not ev.to or ev.to.startswith("@") or base_call(ev.to) != base_call(ch.call) or self._mine(ev.frm):
             return
-        self.store.saw(ev.frm, ch.key)
         link = self.links.get(ch.key)
         if ev.cmd == "MSG":  # JS8 MSG: stored for pickup. JS8Call ACKs it itself; others get a short reply from us
             body = ev.text

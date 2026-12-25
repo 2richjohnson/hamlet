@@ -102,6 +102,11 @@ class Store:
     def heard(self, limit: int = 100) -> list[dict]:
         return self._q("SELECT * FROM heard ORDER BY ts DESC LIMIT ?", (limit,))
 
+    def heard_rows(self, call: str) -> list[dict]:
+        """Every mode this call was heard on, newest first."""
+        b = base_call(call)
+        return self._q("SELECT * FROM heard WHERE call=? OR call LIKE ? ORDER BY ts DESC", (b, b + "-%"))
+
     def last_heard(self, call: str) -> dict | None:
         b = base_call(call)
         rows = self._q("SELECT * FROM heard WHERE call=? OR call LIKE ? ORDER BY ts DESC LIMIT 1", (b, b + "-%"))
