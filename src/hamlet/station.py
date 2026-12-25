@@ -138,6 +138,7 @@ class Station:
         self._outstanding: dict[tuple[int, str], asyncio.Future] = {}
         self._msgid = int(time.time()) % 9000
         self._next_beacon: dict[str, float] = {}
+        self._beacon_turn: dict = {}  # (channel, field) -> next text, for alternating beacons
         from .calls import CallDesk
         self.calls = CallDesk(store, cfg.call, log=lambda a, b, text: (self.store.log("call", "call", text),
                                                                       self.bus.publish("call", caller=a, target=b, text=text)))
@@ -1664,13 +1665,23 @@ class Station:
                 self.bus.publish("chat", call=call, text="(chat ended: operator away)", dir="sys")
 
     # ---------------------------------------------------------------- beacons (quiet by default)
+    def _turn(self, ch, field: str) -> str:
+        """This beacon's text: `status`/`beacon` and its `_more` texts take turns."""
+        texts = [t for t in [getattr(ch, field)] + list(getattr(ch, field + "_more", []) or []) if t]
+        if len(texts) <= 1:
+            return getattr(ch, field)
+        k = (ch.key, field)
+        i = self._beacon_turn.get(k, 0) % len(texts)
+        self._beacon_turn[k] = i + 1
+        return texts[i]
+
     async def beacon_now(self, key: str | None = None, manual: bool = False) -> None:
         """Scheduled beacons need an interval; a manual 'send now' just needs beacon text."""
         for ch in self.cfg.channels:
             if key and ch.key != key:
                 continue
             if ch.status and (ch.status_every or manual):
-                self._send_ui(ch, TOCALL, b">" + ch.status.encode("ascii", "replace"), kind="beacon")
+                self._send_ui(ch, TOCALL, b">" + self._turn(ch, "status").encode("ascii", "replace"), kind="beacon")
             if ch.kind == "vara":
                 if ch.beacon_every or manual:
                     self._vara_cq(ch)
@@ -1680,7 +1691,7 @@ class Station:
                     self._js8_send(ch, "@ALLCALL", ch.beacon, kind="beacon")
                 continue
             if ch.beacon and (ch.beacon_every or manual):
-                self._send_ui(ch, "BEACON", ch.beacon.encode("ascii", "replace"), path=[], kind="beacon")
+                self._send_ui(ch, "BEACON", self._turn(ch, "beacon").encode("ascii", "replace"), path=[], kind="beacon")
 
     def _last_beacon(self, key: str) -> float:
         rows = self.store._q("SELECT MAX(ts) t FROM log WHERE channel=? AND kind='beacon'", (key,))

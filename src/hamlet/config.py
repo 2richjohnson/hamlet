@@ -43,8 +43,10 @@ class Channel:
     path: list[str] = field(default_factory=list)
     status: str = ""
     status_every: float = 0  # minutes, APRS status (">" frame)
+    status_more: list = field(default_factory=list)  # more status texts: sent in turn with `status`
     beacon: str = ""
     beacon_every: float = 0  # minutes, plain AX.25 UI to BEACON (only where that's local custom)
+    beacon_more: list = field(default_factory=list)  # more beacon texts: sent in turn with `beacon`
     paclen: int = 128
     freq: str = ""
     modem: int = 1200  # Direwolf MODEM: 1200 (VHF AFSK), 300 (HF packet), 9600
@@ -277,6 +279,7 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      path=[p.upper() for p in c.get("path", [])], status=c.get("status", ""),
                      status_every=float(c.get("status_every", 0)), beacon=c.get("beacon", ""),
                      beacon_every=float(c.get("beacon_every", 0)), paclen=int(c.get("paclen", 128)),
+                     status_more=[str(x) for x in c.get("status_more", [])], beacon_more=[str(x) for x in c.get("beacon_more", [])],
                      freq=c.get("freq", ""), modem=int(c.get("modem", 1200)),
                      audio=c.get("audio", ""), ptt=c.get("ptt", ""),
                      host=c.get("host", "127.0.0.1"), api_port=int(c.get("api_port", 0)),

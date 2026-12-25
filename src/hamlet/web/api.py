@@ -321,6 +321,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "netmap": h.netmap.status() if h.netmap is not None else None,
             "channels": [{"key": x.key, "name": x.name, "kind": x.kind, "port": x.port, "call": x.call,
                           "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
+                          "status_more": x.status_more, "beacon_more": x.beacon_more,
                           "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key),
                           "modem": x.modem, "waterfall": monitor_ok(x), "carrier": x.carrier, "preset": x.preset, "bw": x.bw,
                           "on_rig": bool(h.rig and getattr(h.rig, "on_rig", None) and h.rig.on_rig(x)),
@@ -493,22 +494,29 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         except KeyError:
             raise HTTPException(404, f"no mode {key}")
         field = "status" if ch.kind == "aprs" else "beacon"
-        text = " ".join(req.text.split())
+        texts = [" ".join(t.split()) for t in req.text.splitlines()]
+        texts = [t for t in texts if t] or [""]  # one per line: they take turns
+        if len(texts) > 5:
+            raise HTTPException(400, f"{len(texts)} texts; up to 5 take turns")
         try:
-            validate_beacon(ch.kind, field, text, req.every)
+            for t in texts:
+                validate_beacon(ch.kind, field, t, req.every)
         except ConfigError as e:
             raise HTTPException(400, str(e))
+        text, more = texts[0], texts[1:]
         if h.cfg.path is not None:  # keep hamlet.toml the single source of truth
-            new = set_channel_fields(h.cfg.path.read_text(), key, {field: text, f"{field}_every": req.every})
+            new = set_channel_fields(h.cfg.path.read_text(), key, {field: text, f"{field}_more": more, f"{field}_every": req.every})
             tmp = h.cfg.path.with_suffix(".tmp")
             tmp.write_text(new)
             tmp.replace(h.cfg.path)
         setattr(ch, field, text)
+        setattr(ch, f"{field}_more", more)
+        h.station._beacon_turn.pop((ch.key, field), None)  # start again at the first
         setattr(ch, f"{field}_every", req.every)
         if req.every:
             h.station._next_beacon[ch.key] = __import__("time").time() + req.every * 60
         h.bus.publish("site", text=f"{ch.name}: beacon updated" + ("" if req.every else " (automatic beacon off)"))
-        return {"ok": True, "field": field, "text": text, "every": req.every}
+        return {"ok": True, "field": field, "text": text, "more": more, "every": req.every}
 
     # ---- Operate window: the sysop chatting on JS8 / fldigi (counts as attended)
     def _op_channel(key: str):

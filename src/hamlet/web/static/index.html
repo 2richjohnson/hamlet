@@ -975,6 +975,7 @@ function renderChans() {
                                  : c.receive_only ? "receive only (listening)"
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
     const btext = c.kind === "aprs" ? c.status : c.beacon;
+    const ball = [btext || "", ...((c.kind === "aprs" ? c.status_more : c.beacon_more) || [])].filter((t, i) => t || i === 0).join("\n");
     return `<div class="mline ${c.kind}"><div class="mrow"><b>${esc(oaTitle(c))}</b><span class="mono small">${esc(c.call)}${c.path.length ? " <span class='muted'>via " + esc(c.path.join(",")) + "</span>" : ""}</span>
       <span class="small muted">${bk}</span></div>
       ${c.kind === "vara" ? `<details><summary>CQ &amp; ID</summary>
@@ -993,12 +994,12 @@ function renderChans() {
         <div class="small muted" style="margin-top:4px">Sent to @ALLCALL when you press Send now (the JS8 frequencies are outside the automatic-control segments, so announcements need you here). Keep it short: JS8 sends about 1 character a second. Callers send <span class="mono">${esc(c.call)} MENU</span> to get your menu.</div>
       </details>` : ""}
       ${c.kind !== "js8" && c.kind !== "vara" && c.kind !== "keyboard" && !c.receive_only ? `<details><summary>Beacon</summary>
-        <textarea id="bt-${c.key}" rows="2" style="margin-top:6px" oninput="bcount('${c.key}', ${c.kind === "aprs" ? 62 : 128})">${esc(btext || "")}</textarea>
+        <textarea id="bt-${c.key}" rows="3" style="margin-top:6px" oninput="bcount('${c.key}', ${c.kind === "aprs" ? 62 : 128})">${esc(ball)}</textarea>
         <div class="row small"><span id="bc-${c.key}" class="muted"></span><span class="spacer"></span>
           every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.kind === "aprs" ? c.status_every : c.beacon_every}" style="width:70px"> min (0 = off)</div>
         <div class="row" style="margin-top:6px"><button class="btn pri" onclick="saveBeacon('${c.key}')">Save</button>
           <button class="btn" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('Beacon sent on ${esc(c.name)}'))">Send now</button></div>
-        <div class="small muted" style="margin-top:4px">${c.kind === "aprs" ? "APRS status text, max 62 chars. Say what you offer: ?=menu, MSG." : "Plain beacon (UI frame). Network 105 beacons start with <span class='mono'>Network 105: CALL-7/N GRID</span>."} Minimum interval 10 min.</div>
+        <div class="small muted" style="margin-top:4px">${c.kind === "aprs" ? "APRS status text, max 62 chars. Say what you offer: ?=menu, MSG." : "Plain beacon (UI frame). Network 105 beacons start with <span class='mono'>Network 105: CALL-7/N GRID</span>."} One text per line, up to 5: they take turns, one per beacon. Minimum interval 10 min.</div>
       </details>` : ""}
     </div>`;
   };
@@ -1046,7 +1047,11 @@ function renderMsgs() {
   const n = S.messages.filter(m => m.to_call === me && !m.read).length;
   const b = $("#bmsg"); b.style.display = n ? "" : "none"; b.textContent = n;
 }
-function bcount(key, max) { const n = $("#bt-" + key).value.length; const el = $("#bc-" + key); el.textContent = `${n}/${max}`; el.className = n > max ? "bad" : "muted"; }
+function bcount(key, max) {
+  const ls = $("#bt-" + key).value.split("\n").filter(l => l.trim()), n = Math.max(0, ...ls.map(l => l.trim().length)), el = $("#bc-" + key);
+  el.textContent = ls.length > 1 ? `${ls.length} texts, taking turns · longest ${n}/${max}` : `${n}/${max}`;
+  el.className = n > max || ls.length > 5 ? "bad" : "muted";
+}
 async function saveBeacon(key) {
   try { const r = await api(`/api/channel/${key}/beacon`, {method:"PUT", json:{text:($("#bt-" + key) || {value: ""}).value, every:+$("#be-" + key).value}});
         toast(r.every ? `Saved. Next automatic beacon in ${r.every} min.` : "Saved. Automatic beacon is off (Send now still works)."); refresh(); }
