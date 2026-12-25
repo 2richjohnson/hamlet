@@ -5,6 +5,8 @@ Paused 2026-12-24 night after relay chat (to-do 53 piece 3, built and deployed).
 
 ## Now (2026-12-24)
 
+- **JS8 queries (2026-12-24 day):** real JF8Call only answers `@SNR?`; JS8Call's `SNR?` went unanswered (KF7MIX on 40 m).
+  HAMLET now answers JS8Call-style SNR?/GRID?/INFO?/STATUS?/HEARING? itself (profile `app_answers`). See the log.
 - **Released:** still **0.6.3** on PyPI. **main is well ahead** (all deployed to the main Pi): Radios v2 switches +
   ready-made helpers (to-do 48), JF8Call auto-replies shown (50), SDR fixes (remote modes skip the audio check, CW tile
   shows 14.060), CW as a listen-only preset, **Operate v2** (one pane per radio, APRS from Operate, layout switch),

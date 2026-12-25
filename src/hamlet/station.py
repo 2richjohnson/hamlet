@@ -63,7 +63,7 @@ def _txt(b: bytes) -> str:
     return b.decode("utf-8", "replace") if b else ""
 
 
-AUTO_REPLIED = {"SNR?", "INFO?", "GRID?", "STATUS?", "HEARING?"}  # JF8Call/JS8Call answer these themselves
+AUTO_REPLIED = {"SNR?", "INFO?", "GRID?", "STATUS?", "HEARING?"}  # the JS8 program answers these (profile: app_answers)
 
 
 US_CALL = __import__("re").compile(r"^(?:[KNW][A-Z]{0,2}|A[A-L][A-Z]?)[0-9][A-Z]{1,3}$")
@@ -120,6 +120,7 @@ class Station:
         # JS8 programs that transmit by themselves (JF8Call's auto-replies): what HAMLET sent, what was asked of us,
         # so a transmission HAMLET didn't start still shows in Monitor/Operate/log (to-do 50)
         self._js8_ours: dict[str, float] = {}  # channel -> when HAMLET last asked its program to send
+        self._js8_answered: dict[tuple, float] = {}  # (channel, call, query) -> when HAMLET last answered it
         self._js8_asked: dict[str, list] = {}  # channel -> [(ts, from, cmd, snr)] queries to us, not yet answered
         self._js8_tx_seen: dict[str, float] = {}  # channel -> last transmission accounted for (one line per send)
         self._aws: dict[int, asyncio.StreamWriter] = {}  # AGW connection per Direwolf instance
@@ -774,6 +775,35 @@ class Station:
         self.bus.publish("monitor", dir="tx", channel=ch.key, src=ch.call, dst=to, path=[], info=text)
         return True
 
+    def _answer_js8_query(self, ch: Channel, ev: TextEvent) -> None:
+        """Answer a directed SNR?/GRID?/INFO?/STATUS?/HEARING? the JS8 program won't, in JS8Call's wording."""
+        grid4 = (self.cfg.grid or "")[:4].upper()
+        me = base_call(ch.call)
+        if ev.cmd == "SNR?":
+            if ev.snr is None:
+                return
+            body = f"SNR {ev.snr:+03d}"  # JS8Call's format: "SNR -05", "SNR +12"
+        elif ev.cmd == "GRID?":
+            if not grid4:
+                return
+            body = f"GRID {grid4}"
+        elif ev.cmd == "INFO?":
+            from . import __version__
+            body = f"INFO HAMLET {__version__} {grid4}. SEND {me} MENU".replace("  ", " ")
+        elif ev.cmd == "STATUS?":
+            body = "STATUS HAMLET ON"
+        else:  # HEARING?: up to four stations recently heard on this channel
+            recent = self.heard.recent_direct(ch.key) if self.heard is not None else []
+            calls = [c for c in recent if base_call(c) not in (me, base_call(ev.frm))]
+            body = "HEARING " + (" ".join(calls[:4]) or "NONE")
+        now = time.time()
+        k = (ch.key, base_call(ev.frm), ev.cmd)
+        if now - self._js8_answered.get(k, 0) < 60 or not self._rate_ok(ev.frm, now):  # a repeat: one answer a minute
+            return
+        self._js8_answered[k] = now
+        if self._js8_send(ch, ev.frm, body):
+            self.store.log(ch.key, "auto", f"{ch.call} -> {ev.frm}: {body} (HAMLET answered {ev.cmd})")
+
     def js8_heartbeat(self, ch: Channel, kind: str = "beacon") -> bool:
         """A heartbeat is unprompted: the guard only lets it out when that's allowed (attended, off 14.078...)."""
         if not self._allowed(ch, kind, b"@HB HEARTBEAT"):
@@ -830,10 +860,14 @@ class Station:
         if ev.cmd and ev.cmd not in AUTO_REPLIED and self.calls.waiting_on(ev.frm, ch.key):
             text = info  # "QSL 1900Z", "NO", "73" from a ham we're waiting on (his CALL answer, a relay): ours, whole line
         elif ev.cmd:  # SNR?, GRID?, HEARTBEAT, ACK...: the program's own business
-            if ev.cmd in AUTO_REPLIED:  # ... which it answers by itself: remember, to show its reply (to-do 50)
-                q = self._js8_asked.setdefault(ch.key, [])
-                q.append((time.time(), ev.frm, ev.cmd, ev.snr))
-                del q[:-8]
+            if ev.cmd in AUTO_REPLIED:
+                mode = link.p.app_answers if link else "all"
+                if mode == "all" or (mode == "at-form" and ev.at_form):  # it answers by itself: remember, to show it
+                    q = self._js8_asked.setdefault(ch.key, [])
+                    q.append((time.time(), ev.frm, ev.cmd, ev.snr))
+                    del q[:-8]
+                else:  # e.g. JF8Call hearing JS8Call's "SNR?": nobody would answer, so HAMLET does
+                    self._answer_js8_query(ch, ev)
             return
         if not self._rate_ok(ev.frm, time.time()):
             return

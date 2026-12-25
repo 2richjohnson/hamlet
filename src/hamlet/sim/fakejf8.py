@@ -8,10 +8,16 @@ import json
 from websockets.asyncio.server import serve
 
 
+# What real JF8Call (0.6.6) auto-answers: only its own "@" forms (jf8message.cpp). JS8Call's "SNR?" isn't matched.
+AUTO_FORMS = {"@SNR?", "@INFO?", "@?", "@STATUS?", "@GRID?", "@HEARING?"}
+
+
 class FakeJF8Call:
-    def __init__(self):
+    def __init__(self, callsign: str = "W4ERJ"):
         self.port = 0
+        self.callsign = callsign
         self.cmds: list[dict] = []  # every command HAMLET sent
+        self.auto_replies: list[tuple[str, str]] = []  # (to, query) the fake answered by itself, like the real one
         self.config = {"heartbeatEnabled": True, "autoReply": False}
         self._clients: set = set()
         self._server = None
@@ -61,7 +67,12 @@ class FakeJF8Call:
         await self.event("message.decoded", {
             "time": "14:23:00", "utc_iso": "2026-12-20T14:23:00Z", "freq_hz": freq_hz, "snr_db": snr,
             "submode": 0, "submode_name": "Normal", "from": frm, "to": to, "body": body,
-            "raw": f"{frm} {to} {body}".strip(), "type": 2, "type_name": type_name})
+            "raw": f"{frm}: {to} {body}".strip(), "type": 2, "type_name": type_name})  # real raw: "K4ABC: W4ERJ SNR?"
+        if (self.config.get("autoReply") in (True, "true") and to.upper() == self.callsign
+                and body.strip().upper() in AUTO_FORMS):
+            self.auto_replies.append((frm, body.strip().upper()))
+            await self.event("tx.started")
+            await self.event("tx.finished")
 
     def sent_text(self) -> list[str]:
         return [m["data"]["text"] for m in self.cmds if m.get("cmd") == "tx.send"]

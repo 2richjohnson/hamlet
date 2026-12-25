@@ -37,6 +37,7 @@ class TextEvent:
     grid: str = ""
     snr: int | None = None
     audio_hz: float | None = None
+    at_form: bool = False  # the query came as "@SNR?" (JF8Call's own form), not JS8Call's "SNR?"
     raw: dict = field(default_factory=dict)
 
 
@@ -51,6 +52,7 @@ class Profile:
     port: int = 0
     strip: list[str] = field(default_factory=list)
     app_acks_msg: bool = True
+    app_answers: str = "all"  # which SNR?/GRID?/... queries the program answers itself: all | at-form | none
     on_connect: dict = field(default_factory=dict)  # command name -> {on} value sent after connecting
     source: str = ""
 
@@ -76,7 +78,8 @@ def parse_profile(text: str, source: str = "") -> Profile:
     return Profile(name=d.get("name", source), family=d.get("family", "message"), transport=d["transport"],
                    events=d.get("event", []), commands=d["commands"], url=d.get("url", ""),
                    port=int(d.get("port", 0)), strip=list(d.get("strip", [])),
-                   app_acks_msg=bool(d.get("app_acks_msg", True)), on_connect=dict(d.get("on_connect", {})),
+                   app_acks_msg=bool(d.get("app_acks_msg", True)), app_answers=str(d.get("app_answers", "all")),
+                   on_connect=dict(d.get("on_connect", {})),
                    source=source)
 
 
@@ -124,6 +127,7 @@ def normalize(p: Profile, m: dict) -> TextEvent | None:
                 first = text.split(" ", 1)[0] if text else ""
                 if not ev.cmd and first.startswith("@") and first[1:] in JS8_CMDS:  # JF8Call writes "@SNR?"
                     text, first = text[1:], first[1:]
+                    ev.at_form = True
                 if not ev.cmd and first in JS8_CMDS:
                     ev.cmd = first
                 if ev.cmd and text.startswith(ev.cmd):

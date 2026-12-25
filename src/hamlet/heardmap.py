@@ -200,6 +200,13 @@ class HeardMap:
             s["comment"] = text[:80]
         self._save(s)
 
+    def recent_direct(self, ch: str, minutes: float = 30) -> list[str]:
+        """Calls heard direct on one channel in the last `minutes`, newest first (for a JS8 HEARING? reply)."""
+        cut = self.now() - minutes * 60
+        got = [(c["last_direct"], s["call"]) for s in self.st.values()
+               if (c := s["channels"].get(ch)) and c.get("last_direct", 0) >= cut]
+        return [call for _, call in sorted(got, reverse=True)]
+
     def observe_hamlet(self, ch: str, band: str, call: str, grid: str = "", modes=()) -> None:
         """Another hamlet, heard by its HELLO: always direct, placed at its grid square."""
         s = self._get(call)

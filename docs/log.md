@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-24 (day) JS8 queries
+- Found: JF8Call only auto-answers `@SNR?`; JS8Call sends `W4ERJ SNR?`, so KF7MIX's query (40 m, -25 dB) went
+  unanswered by both JF8Call and HAMLET. **Fixed on main:** the profile key `app_answers` (JF8Call: `at-form`) says
+  which queries the program answers; HAMLET answers the rest in JS8Call's wording (`SNR -25`, `GRID EM93`, `INFO HAMLET
+  ... SEND W4ERJ MENU`, `STATUS HAMLET ON`, `HEARING` up to 4 calls), once a minute per caller and question, never to
+  groups. The fake JF8Call now behaves like the real one (only "@" forms, real `raw` text). The earlier tests passed
+  because the fake answered both forms.
+
 ## 2026-12-24 (night) Listen-only panes
 - Rich asked for CW decodes somewhere useful: Operate now has an "RX only" pane per SDR mode with its decodes.
   The single-frequency CW decoder hears little; the skimmer is the way to real CW copy.

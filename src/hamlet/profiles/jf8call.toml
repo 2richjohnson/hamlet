@@ -7,6 +7,7 @@ family = "message"
 transport = "websocket"
 url = "ws://127.0.0.1:2102"
 app_acks_msg = false          # JF8Call has no JS8Call-style MSG inbox: HAMLET confirms stored messages itself
+app_answers = "at-form"       # JF8Call auto-answers only "@SNR?" (its own form); JS8Call sends "SNR?", so HAMLET answers those
 
 [[event]]
 when = { type = "event", event = "message.decoded", "data.type_name" = "Heartbeat" }

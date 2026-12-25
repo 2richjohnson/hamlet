@@ -74,6 +74,8 @@ transport = "websocket"          # or "tcp-jsonl" (one JSON object per line)
 url = "ws://127.0.0.1:2102"      # websocket; tcp-jsonl uses `port` (channel host/api_port override)
 strip = []                        # characters to remove from text (JS8Call: its end-of-message diamond)
 app_acks_msg = false              # does the program itself ACK "MSG"? If not, HAMLET replies "ACK MSG STORED"
+app_answers = "at-form"           # SNR?/GRID?/INFO?/STATUS?/HEARING? the program answers itself: all | at-form | none.
+                                  # The rest HAMLET answers, in JS8Call's wording ("SNR -12"). JF8Call: only "@SNR?"
 
 [[event]]                         # first matching rule wins
 when = { type = "event", event = "message.decoded" }      # dotted paths must equal these values
