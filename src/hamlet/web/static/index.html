@@ -359,6 +359,8 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .sb-card{margin-bottom:12px}
 .sb-live{border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:9px;padding:8px 10px;margin-bottom:8px}
 .sb-offer{border-left-color:var(--amber)}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent,var(--text));text-decoration:underline;cursor:pointer;font:inherit}
+.msel{margin:0 6px 0 2px;white-space:nowrap}
 .sb-relay{border-left-color:var(--teal);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .sb-end{margin-left:auto;padding:2px 10px}
 .sb-d{grid-column:1/-1;font-size:12px;color:var(--muted);margin:-3px 0 4px}
@@ -508,7 +510,7 @@ body.nd-room main{padding-bottom:220px}
     <label class="small"><input type="checkbox" id="mdirect"> direct only</label>
     <label class="small"><input type="checkbox" id="mlinks" checked> links</label>
     <label class="small" title="Conversations on the air: animated while in progress, faded for 15 minutes after"><input type="checkbox" id="mtalk" checked> talking now</label>
-    <button class="btn" id="mlocal">Local</button><button class="btn" id="mall">All</button>
+    <button class="btn" id="mlocal" title="Zoom to stations near you">Zoom local</button><button class="btn" id="mall" title="Zoom to every station shown">Zoom all</button>
     <span class="muted small" id="mcount"></span>
   </div>
   <div id="map"></div>
@@ -1281,19 +1283,29 @@ function showMap() {
   setTimeout(() => LMAP.invalidateSize(), 50);
   loadMap();
 }
+const mSelAll = () => `<span class="msel small"><button class="linkbtn" data-sel="1">all</button> · <button class="linkbtn" data-sel="0">none</button></span>`;
+function mSelWire(box) {
+  $(box).querySelectorAll("[data-sel]").forEach(b => b.onclick = () => {
+    $(box).querySelectorAll("input[type=checkbox]").forEach(i => i.checked = b.dataset.sel === "1");
+    drawMap();
+  });
+}
 async function loadMap() {
   mData = await api("/api/map?hours=" + $("#mhours").value);
   if (!$("#mchans").children.length) {
-    $("#mchans").innerHTML = mData.channels.map(c => `<label class="small"><input type="checkbox" data-ch="${c.key}" checked> <span style="color:${BANDC[c.band]}">${esc(oaTitle(c))}</span></label>`).join("");
+    $("#mchans").innerHTML = mData.channels.map(c => `<label class="small"><input type="checkbox" data-ch="${c.key}" checked> <span style="color:${BANDC[c.band]}">${esc(oaTitle(c))}</span></label>`).join("")
+      + mSelAll();
     $("#mchans").querySelectorAll("input").forEach(i => i.onchange = drawMap);
+    mSelWire("#mchans");
   }
   const nets = [...new Set(mData.stations.flatMap(s => Object.values(s.channels).flatMap(c => Object.keys(c.nets || {}))))].sort();
   const have = [...$("#mnets").querySelectorAll("input")].map(i => i.dataset.net);
   if (nets.join("|") !== have.join("|")) {
     const off = new Set([...$("#mnets").querySelectorAll("input:not(:checked)")].map(i => i.dataset.net));
     $("#mnets").innerHTML = nets.length > 1 ? '<span class="small muted">Heard on:</span> ' + nets.map(n =>
-      `<label class="small"><input type="checkbox" data-net="${esc(n)}"${off.has(n) ? "" : " checked"}> ${esc(n)}</label>`).join("") : "";
+      `<label class="small"><input type="checkbox" data-net="${esc(n)}"${off.has(n) ? "" : " checked"}> ${esc(n)}</label>`).join("") + mSelAll() : "";
     $("#mnets").querySelectorAll("input").forEach(i => i.onchange = drawMap);
+    mSelWire("#mnets");
   }
   drawMap();
 }
