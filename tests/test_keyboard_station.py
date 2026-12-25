@@ -171,3 +171,32 @@ def test_radios_page_adds_and_edits_a_fldigi_channel():
     assert (ch.preset, ch.carrier) == ("psk31", 1000)
     with pytest.raises(ConfigError):
         apply_edit(text, {"channels": [{"key": ch.key, "preset": "ft8"}]})
+
+
+
+# Rich, 2026-12-25: Olivia callsigns showed in Operate but never on the map. Only overs to W4ERJ reached it.
+def test_scanner_finds_who_is_transmitting():
+    from hamlet.keyboard import HeardScanner
+    sc = HeardScanner()
+    got = sc.feed("N0AN N0AN N0AN pse kkk Chris de N0AN \r\n\r\nGot things fig") + sc.feed("ured out?\r\n btu Chris K5US de N0AN k\n")
+    assert ("N0AN", "") in got and ("N0AN", "K5US") in got
+    assert sc.feed("CQ CQ DE KD4AA") == [] and sc.feed("A KD4AAA K ") == [("KD4AAA", "")]  # split across reads
+
+
+def test_scanner_needs_cw_calls_twice():
+    from hamlet.keyboard import HeardScanner
+    sc = HeardScanner(repeat=True)
+    assert sc.feed(" DE T5EE ") == []          # CW noise: one sighting isn't enough
+    assert sc.feed(" CQ DE W1AW W1AW K ") == [("W1AW", "")]
+
+
+async def test_a_qso_between_others_is_put_on_the_map(tmp_path):
+    h, fake, rig = await make(tmp_path, extra="receive_only = true")
+    try:
+        fake.hear("K5US DE N0AN Got things figured out? K5US DE N0AN K \n")
+        await until(lambda: any(s["call"] == "N0AN" for s in h.heard.snapshot()["stations"]))
+        assert h.store.last_heard("N0AN") is not None and fake.sent == []
+    finally:
+        await h.station.stop()
+        fake.stop()
+        await rig.stop()

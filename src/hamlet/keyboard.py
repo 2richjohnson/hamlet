@@ -153,6 +153,38 @@ class Framer:
                 out.append(Over(m.group(1).upper(), text))
 
 
+class HeardScanner:
+    """Who is transmitting in a keyboard-mode stream: the call after DE ("K5US DE N0AN" -> N0AN, working K5US).
+    For the map and CALL only, never answered. `repeat` (CW): a call counts only once seen twice, noise makes calls."""
+
+    _pat = re.compile(rf"(?:\b({CALL})\s+)?\bDE\s+({CALL})\b", re.I)
+
+    def __init__(self, repeat: bool = False):
+        self.repeat, self.tail, self.seen = repeat, "", {}
+
+    def feed(self, chars: str) -> list[tuple[str, str]]:
+        buf = (self.tail + chars.replace("\r", " ").replace("\n", " "))
+        cut = max(buf.rfind(" "), 0)  # only whole words: the rest may be half-received
+        hang = re.search(r"(\S+\s+)?\bDE\s*$", buf[:cut], re.I)  # "... K5US DE" with the call still to come
+        if hang:
+            cut = hang.start()
+        work, self.tail = buf[:cut], buf[cut:][-80:]
+        out = []
+        for m in self._pat.finditer(work):
+            frm, to = m.group(2).upper(), (m.group(1) or "").upper()
+            if to in ("CQ", "DE") or not re.search(r"\d", to):
+                to = ""
+            if self.repeat:
+                self.seen[frm] = self.seen.get(frm, 0) + 1 + len(re.findall(rf"\b{re.escape(frm)}\b", work[m.end():m.end() + 20], re.I))
+                if self.seen[frm] < 2:
+                    continue
+            if (frm, to) not in out:
+                out.append((frm, to))
+        if len(self.seen) > 500:
+            self.seen.clear()
+        return out
+
+
 def frame_reply(to: str, mycall: str, text: str) -> str:
     body = "\n".join(ln.rstrip() for ln in text.upper().splitlines() if ln.strip())
     return f"{to} DE {mycall}\n{body}\n{to} DE {mycall} K\n"

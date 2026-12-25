@@ -963,9 +963,21 @@ class Station:
         def state(up: bool) -> None:
             self.bus.publish("link", link="keyboard", up=up, channel=ch.key, program=prof.name)
 
+        from .keyboard import HeardScanner
+        scan = HeardScanner(repeat=ch.preset == "cw")
+
         def rx(chars: str) -> None:
             self.kb_text[ch.key] = (self.kb_text.get(ch.key, "") + chars)[-8000:]  # for the Operate window
             self._scan_kb_hello(ch, chars)
+            for frm, to in scan.feed(chars):  # the map and CALL: who's on, whoever he's working
+                if self._mine(frm):
+                    continue
+                if self.heard is not None:
+                    self.heard.observe_direct(ch.key, ch.band, frm, "keyboard", text=f"{ch.mode}: " + (f"working {to}" if to else "on the air"))
+                    if to:
+                        self.heard.talk(ch.key, frm, to)
+                    self.bus.publish("heard", call=frm, channel=ch.key)
+                self.store.saw(frm, ch.key)
             self.bus.publish("keyboard_rx", channel=ch.key, text=chars)
 
         return KeyboardLink(prof, ch.preset, ch.call, lambda o: self._on_over(ch, o),
