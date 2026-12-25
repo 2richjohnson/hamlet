@@ -30,6 +30,7 @@ full hypertext on fast data, numbered menus on PSK31/JS8, 67-char cards on APRS,
 | [Ideas & Open Questions](ideas.md) | Raw thinking, questions to resolve, things to try |
 | [Architecture](architecture.md) | Diagrams (Mermaid — edit as text) |
 | [Part 97 Compliance](part97.md) | Regulatory constraints that shape the design |
+| [Station: Tilt-Up Wooden Mast (draft)](mast.md) | 32 ft 2x4 mast one person can raise: tabernacle, gin pole, winch, guys, cut list |
 | [Notes Log](log.md) | Dated running notes |
 | [Original Spec](spec.md) | The starting spec, kept verbatim for reference |
 
