@@ -634,6 +634,17 @@ Everything on it is **receive only**; linger is on.
     and guard verdict lines keep a fixed minimum style, with a test that they're visible/readable under every theme.
     Do it tab by tab as each is reworked (Operate + Switchboard first), never one big restyle. Mockup shows the 4 themes.
 
+55. **TO DO (agreed 2026-12-25): mesh gateway (Meshtastic / MeshCore) as a HAMLET mode.** Seen locally on APRS:
+    KR4FHJ-1 (CSRA Mesh, csramesh.org: Augusta-Aiken, Meshtastic + MeshCore) and K1LVA-1 ("SC Mesh Node", scmesh.us,
+    mostly Meshtastic). Both are position beacons, not message gateways; no community APRS<->mesh address like
+    EMAIL-2 found here. Idea: one LoRa node on the Pi (serial/BLE/TCP), HAMLET as the connector so CALL/MSG reach mesh
+    users. Reuse, don't rebuild: aprstastic (Meshtastic, registered callsigns), mc-aprs (MeshCore, `DEST: text`,
+    MESHID-01 registry), MeshPRS (interface standard), Highbridge. **Part 97 is the design question:** the public
+    mesh is ISM, encrypted, unlicensed; nothing from it goes onto ham RF; only registered licensed users cross, and
+    only via APRS-IS / HAMLET store-and-forward. A 70 cm ham mesh (Meshtastic 2.8 licensed mode, 433.650 MHz,
+    no encryption, callsign IDs; or MeshCom) is ham-to-ham and could cross freely. No 433 LoRa activity seen locally
+    yet (our 144.39 receiver can't hear LoRa anyway). Mockup + Rich's OK before building.
+
     **PIECE 1 BUILT + DEPLOYED to .228 (2026-12-24, `7ff2717`):** Operate v2 = one pane per radio whose current mode is
     JS8/fldigi/APRS (derived from `/api/onair` state; follows Go, never retunes), side by side or one at a time
     (`[console] op_layout`), stations as chips, on-air preview (JS8 sanitizer, APRS split), macros, per-pane STOP TX,
