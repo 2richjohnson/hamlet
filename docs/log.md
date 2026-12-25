@@ -20,7 +20,7 @@ Newest first.
   The single-frequency CW decoder hears little; the skimmer is the way to real CW copy.
 
 ## 2026-12-24 Operator console rework, SDR growth
-- JF8Call answers SNR?/INFO?/GRID?/STATUS?/HEARING? by itself; HAMLET now shows those replies (`[auto]`) and
+- JF8Call answers SNR?/INFO?/GRID?/STATUS?/HEARING? by itself (later found: only the `@SNR?` forms, see above); HAMLET now shows those replies (`[auto]`) and
   heartbeat replies in plain words. Fixed `@SNR?` getting the menu card too.
 - SDR monitor: PSK31 restored, Olivia and CW added (CW listen-only), new address .231, CW skimmer test (long wire:
   9 signals, readable copy). Pluggable decoder profiles agreed (to-do 51); CW beacon idea parked (52).
