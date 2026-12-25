@@ -18,7 +18,7 @@ HELD = Where("js8", "JS8 7.078", 1_000_000.0 - 300, False, "only while you're he
 def test_held_for_the_operator_not_sent(tmp_path):
     d, eng, store, clk, sent, told = desk(tmp_path, HELD)
     r = say(eng, "W4A", "CALL W4C", ch="aprs")
-    assert r.text == "Looking for W4C: heard 5 min ago on JS8 7.078. Asking the operator to call him: stand by, up to 10 min."
+    assert r.text == "Asking the operator to call W4C on JS8. Stand by."
     assert not sent
     n = d.needs()
     assert len(n) == 1 and n[0]["caller"] == "W4A" and n[0]["target"] == "W4C" and "wants you via W4ERJ" in n[0]["air"]

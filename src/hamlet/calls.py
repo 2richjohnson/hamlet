@@ -136,8 +136,9 @@ class CallDesk:
         w = self.locate(target, channel)
         how = "held" if (not w.can_ask and w.needs_op) else w.how  # held = waiting for the operator's Send / Don't
         self.log(caller, target, f"CALL {target} from {caller}: {how} {w.label} {w.why}".strip())
+        mode = (w.label or "").split()[0] if w.label else ""  # "JS8" of "JS8 14.078": answers fit one APRS message
         if w.how == "here":
-            return f"{target} was heard on this mode {ago(self.now() - (w.seen or self.now()))}. Call him direct, or MSG {target} <text>."
+            return f"{target} was on this mode {ago(self.now() - (w.seen or self.now()))}. Call him direct, or MSG him."
         if w.how == "none":
             return self._offer(caller, target, channel, f"{target} not heard here.")
         heard = ago(self.now() - (w.seen or self.now()))
@@ -145,17 +146,17 @@ class CallDesk:
             c = Call(caller, target, channel, self.label_of(channel), w, self.now(), self.now() + HOLD_S, state="held")
             c.text = f"{caller} ({c.caller_label}) wants you via {self.mycall}. Y, N or SKED <when>?"
             self.calls[caller] = c
-            return f"Looking for {target}: heard {heard} on {w.label}. Asking the operator to call him: stand by, up to {HOLD_S // 60} min."
+            return f"Asking the operator to call {target} on {mode}. Stand by."
+        if w.how == "far":  # heard, but too long ago to go calling him
+            return self._offer(caller, target, channel, f"{target} last heard {heard} on {mode}.")
         if not w.can_ask:
-            return self._offer(caller, target, channel, f"{target} heard {heard} on {w.label}, "
-                                                        "I can't call him from here now.")
+            return self._offer(caller, target, channel, f"{target} on {mode} {heard}, can't call now.")
         c = Call(caller, target, channel, self.label_of(channel), w, self.now(), self.now() + WAIT_S.get(w.how, 300))
         text = f"{caller} ({c.caller_label}) wants you via {self.mycall}. Y, N or SKED <when>?"
         if not self.probe(w, text, lambda: self._no_answer(c, "no ack")):
-            return self._offer(caller, target, channel, f"{target} heard {ago(self.now() - (w.seen or self.now()))} on {w.label}, "
-                                                        "but I couldn't send to him.")
+            return self._offer(caller, target, channel, f"{target} on {mode}: couldn't send to him.")
         self.calls[caller] = c
-        return f"Looking for {target}: heard {ago(self.now() - (w.seen or self.now()))} on {w.label}. Asking him, stand by."
+        return f"Looking for {target} on {w.label}. Asking him, stand by."
 
     # ------------------------------------------------------------------ answers and the message offer
     def intercept(self, who: str, raw: str, channel: str) -> tuple[str, list] | None:

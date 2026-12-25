@@ -1,6 +1,8 @@
 """CALL <call> (calls.py): ask, introduce, take a message; and end to end over APRS with the fake Direwolf."""
 import asyncio
 
+import pytest
+
 from hamlet.calls import CallDesk, Where
 from hamlet.engine import Engine
 from hamlet.site import parse_site
@@ -47,7 +49,7 @@ def test_same_mode_introduces(tmp_path):
     w = Where("here", "JS8 7.078", 1_000_000.0 - 300, channel="js8", dest="W4C")
     d, eng, store, clk, sent, told = desk(tmp_path, w)
     r = say(eng, "W4A", "CALL W4C")
-    assert r.text == "W4C was heard on this mode 5 min ago. Call him direct, or MSG W4C <text>." and not sent
+    assert r.text == "W4C was on this mode 5 min ago. Call him direct, or MSG him." and not sent
 
 
 def test_not_heard_offers_a_message(tmp_path):
@@ -72,7 +74,7 @@ def test_asks_and_passes_yes_back(tmp_path):
     w = Where("aprs", "APRS 144.390", 1_000_000.0 - 720, True, channel="aprs", dest="W4C-9")
     d, eng, store, clk, sent, told = desk(tmp_path, w)
     r = say(eng, "W4A", "CALL W4C")
-    assert r.text == "Looking for W4C: heard 12 min ago on APRS 144.390. Asking him, stand by."
+    assert r.text == "Looking for W4C on APRS 144.390. Asking him, stand by."
     assert sent[0][:2] == ("W4C-9", "W4A (JS8 7.078) wants you via W4ERJ. Y, N or SKED <when>?")
     assert len(sent[0][1]) <= 67                                                # one APRS message
     assert say(eng, "W4A", "CALL W4C").text == "Still looking for W4C. Stand by."
@@ -123,10 +125,10 @@ def test_cant_ask_and_cant_send(tmp_path):
     w = Where("js8", "JS8 7.078", 1_000_000.0 - 1200, False, "outside the §97.221(b) segments", "js8", "W4C")
     d, eng, *_ = desk(tmp_path, w)
     assert say(eng, "W4A", "CALL W4C", ch="aprs").text == \
-        "W4C heard 20 min ago on JS8 7.078, I can't call him from here now. Leave a message? Y/N"
+        "W4C on JS8 20 min ago, can't call now. Leave a message? Y/N"
     w2 = Where("aprs", "APRS 144.390", 1_000_000.0 - 60, True, channel="aprs", dest="W4C-9")
     d, eng, *_ = desk(tmp_path, w2, probe_ok=False)
-    assert "but I couldn't send to him. Leave a message? Y/N" in say(eng, "W4A", "CALL W4C").text
+    assert "couldn't send to him. Leave a message? Y/N" in say(eng, "W4A", "CALL W4C").text
 
 
 def test_three_calls_an_hour(tmp_path):
@@ -159,3 +161,31 @@ async def test_call_unknown_then_leave_a_message(rig):  # noqa: F811
     assert h.store.inbox("W4ZZZ")[0]["text"] == "Net at 2000 on 145.010"
 
 
+
+
+
+# Rich, 2026-12-25: "K0TFW heard 61 min ago on JS8 14.078, I can't call him from here now. Leave a message? Y/N"
+# went out as two APRS messages, the second reading "now. Leave a message? Y/N". Every CALL answer fits one.
+@pytest.mark.parametrize("where", [
+    Where("none"),
+    Where("far", "JS8 14.078", 0, False, "not heard lately", "js8", "VE3ABCD"),
+    Where("js8", "JS8 14.078", 0, False, "unattended outside the automatic segments", "js8", "VE3ABCD"),
+    Where("js8", "JS8 14.078", 0, False, "x", "js8", "VE3ABCD", needs_op=True),
+    Where("js8", "JS8 14.078", 0, True, "", "js8", "VE3ABCD"),
+    Where("here", "APRS 144.390", 0, True, "", "aprs", "VE3ABCD"),
+])
+def test_every_call_answer_fits_one_aprs_message(tmp_path, where):
+    from hamlet.aprs import MAX_TEXT
+    d, eng, store, clk, sent, told = desk(tmp_path, where=where)
+    clk.t += 1
+    where.seen = clk.t - 61 * 60
+    r = d.request("KB4ABC-10", "VE3ABCD", "aprs")
+    assert len(r) <= MAX_TEXT, r
+
+
+def test_too_old_to_call_says_so_plainly(tmp_path):
+    d, eng, store, clk, sent, told = desk(tmp_path, where=Where("far", "JS8 14.078", 0, False, "not heard lately", "js8", "K0TFW"))
+    clk.t += 1
+    d.locate("K0TFW", "aprs").seen = clk.t - 61 * 60
+    r = d.request("W4ERJ-7", "K0TFW", "aprs")
+    assert r.startswith("K0TFW last heard 61 min ago on JS8") and r.endswith("Leave a message? Y/N")
