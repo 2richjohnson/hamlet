@@ -1696,7 +1696,14 @@ function sbDraw() {
     <span>Wait for an answer</span><span></span><span class="sb-d v">${Object.entries(w).map(([k, v]) => `${k === "keyboard" ? "PSK31/Olivia" : k === "session" ? "connected" : k.toUpperCase()} ${Math.round(v / 60)} min`).join(" · ")}</span>
     <span>Relay chat</span><button class="sb-sw" role="switch" id="sb-relay" aria-checked="${s.relay ? "true" : "false"}" title="Let two hams who share no radio chat through HAMLET after a CALL is answered Y"></button>
     <span class="sb-d">After a CALL is answered Y, pass short lines between the two hams when they're on different radios
-      (US calls only, §97.115). Otherwise HAMLET introduces them. ${s.relay_chars} characters a line, ${s.relay_lines} lines or ${s.relay_min} min, BYE ends it.</span>`;
+      (US calls only, §97.115). Otherwise HAMLET introduces them. ${s.relay_chars} characters a line, ${s.relay_lines} lines or ${s.relay_min} min, BYE ends it.</span>
+    <span>Visible on JS8</span><button class="sb-sw" role="switch" id="sb-js8vis" aria-checked="${s.js8_visible ? "true" : "false"}" title="Heartbeats and heartbeat acks while you're at the console"></button>
+    <span class="sb-d">While you're at the console: a JS8 heartbeat every ${s.js8_hb_min} min, and HEARTBEAT SNR acks to stations heard
+      (one per station per 10 min, not while others are messaging). Stops when you're away. Directed SNR?/GRID? are answered either way.</span>`;
+  $("#sb-js8vis").onclick = async () => {
+    try { await api("/api/switchboard/settings", {method: "PUT", json: {js8_visible: !s.js8_visible}}); toast(!s.js8_visible ? "Visible on JS8 while you're here" : "JS8 heartbeats off"); } catch (e) { toast(e.message); }
+    sbLoad();
+  };
   $("#sb-relay").onclick = async () => {
     try { await api("/api/switchboard/settings", {method: "PUT", json: {relay: !s.relay}}); toast(!s.relay ? "Relay chat on" : "Relay chat off"); } catch (e) { toast(e.message); }
     sbLoad();

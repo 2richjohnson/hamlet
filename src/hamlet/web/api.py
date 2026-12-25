@@ -102,6 +102,8 @@ def _call_words(text: str) -> tuple[str, str]:
 
 class SwitchboardReq(BaseModel):
     relay: bool | None = None
+    js8_visible: bool | None = None
+    js8_hb_min: int | None = None
 
 
 class NeedsReq(BaseModel):
@@ -631,6 +633,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         return {"live": live, "offers": offers, "today": today[:100], "needs": needs, "relays": h.station.calls.relays(),
                 "settings": {"calls_per_hour": C.CALLS_PER_HOUR, "declined_min": C.DECLINED_S // 60,
                              "offer_min": C.OFFER_S // 60, "waits_s": C.WAIT_S, "relay": bool(h.cfg.switchboard.get("relay", False)),
+                             "js8_visible": bool(h.cfg.switchboard.get("js8_visible", False)),
+                             "js8_hb_min": int(h.cfg.switchboard.get("js8_hb_min", 30)),
                              "relay_lines": C.RELAY_LINES, "relay_min": C.RELAY_S // 60, "relay_chars": C.RELAY_CHARS}}
 
     @app.put("/api/switchboard/settings", dependencies=A)
@@ -639,6 +643,12 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         f = {}
         if req.relay is not None:
             f["relay"] = bool(req.relay)
+        if req.js8_visible is not None:
+            f["js8_visible"] = bool(req.js8_visible)
+        if req.js8_hb_min is not None:
+            if not 10 <= req.js8_hb_min <= 60:
+                raise HTTPException(400, "heartbeat every 10 to 60 min")
+            f["js8_hb_min"] = int(req.js8_hb_min)
         if not f:
             raise HTTPException(400, "nothing to change")
         if h.cfg.path is not None:

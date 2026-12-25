@@ -121,6 +121,9 @@ class Station:
         # so a transmission HAMLET didn't start still shows in Monitor/Operate/log (to-do 50)
         self._js8_ours: dict[str, float] = {}  # channel -> when HAMLET last asked its program to send
         self._js8_answered: dict[tuple, float] = {}  # (channel, call, query) -> when HAMLET last answered it
+        self._js8_hb_last: dict[str, float] = {}    # channel -> our last heartbeat ("visible while attended")
+        self._js8_hb_acked: dict[tuple, float] = {}  # (channel, call) -> when we last acked his heartbeat
+        self._js8_busy: dict[str, float] = {}        # channel -> last directed traffic between others (no acks then)
         self._js8_asked: dict[str, list] = {}  # channel -> [(ts, from, cmd, snr)] queries to us, not yet answered
         self._js8_tx_seen: dict[str, float] = {}  # channel -> last transmission accounted for (one line per send)
         self._aws: dict[int, asyncio.StreamWriter] = {}  # AGW connection per Direwolf instance
@@ -831,8 +834,49 @@ class Station:
         if self._js8_send(ch, ev.frm, body):
             self.store.log(ch.key, "auto", f"{ch.call} -> {ev.frm}: {body} (HAMLET answered {ev.cmd})")
 
+    def _js8_visible(self) -> bool:
+        return bool(self.cfg.switchboard.get("js8_visible", False)) and not self.cfg.listen_only \
+            and self.guard.state() == "attended"
+
+    def js8_visible_tick(self, now: float) -> None:
+        """'Be visible on JS8 while I'm at the console': a heartbeat every js8_hb_min minutes, attended only."""
+        if not self._js8_visible():
+            return
+        every = max(10.0, float(self.cfg.switchboard.get("js8_hb_min", 30))) * 60
+        for ch in self.cfg.channels:
+            if ch.kind != "js8" or ch.receive_only or ch.key not in self.links or not getattr(self.links[ch.key], "up", True):
+                continue
+            if now - self._js8_hb_last.get(ch.key, -1e12) < every:
+                continue
+            self._js8_hb_last[ch.key] = now  # tried: don't retry every second if the guard says no
+            if self.js8_heartbeat(ch):
+                self.store.log(ch.key, "auto", f"{ch.call}: heartbeat (visible while attended)")
+
+    def _js8_hb_ack(self, ch: Channel, ev: TextEvent) -> None:
+        """Acknowledge a heard heartbeat, JS8Call style, only while the sysop is attended."""
+        import re as _re
+        if ch.receive_only or not self._js8_visible() or ev.snr is None or self._mine(ev.frm):
+            return
+        line = f"{ev.cmd or ''} {ev.text or ''}".strip().upper()
+        if (ev.to and ev.to.upper() != "@HB") or not _re.match(r"^HEARTBEAT(\s+[A-R]{2}\d{2}(\w{2})?)?$", line):
+            return  # an ack ("HEARTBEAT SNR -21") or a relayed heartbeat: not ours to answer
+        now = time.time()
+        if now - self._js8_busy.get(ch.key, 0) < 60:  # directed traffic on the band: messaging goes first
+            return
+        k = (ch.key, base_call(ev.frm))
+        if now - self._js8_hb_acked.get(k, 0) < 600:
+            return
+        self._js8_hb_acked[k] = now
+        body = f"HEARTBEAT SNR {int(ev.snr):+03d}"
+        if self._js8_send(ch, ev.frm, body, kind="beacon"):
+            self.store.log(ch.key, "auto", f"{ch.call} -> {ev.frm}: {body} (heartbeat ack, attended)")
+
     def js8_heartbeat(self, ch: Channel, kind: str = "beacon") -> bool:
         """A heartbeat is unprompted: the guard only lets it out when that's allowed (attended, off 14.078...)."""
+        from .js8 import on_js8_dial
+        real = self.guard.actual_mhz(ch)
+        if real is not None and not on_js8_dial(real):
+            return False
         if not self._allowed(ch, kind, b"@HB HEARTBEAT"):
             return False
         link = self.links.get(ch.key)
@@ -855,6 +899,7 @@ class Station:
         if ev.kind == "spot":
             if ev.frm and not self._mine(ev.frm):
                 self.store.saw(ev.frm, ch.key)  # heard: CALL can find him (heartbeats, CQs)
+                self._js8_hb_ack(ch, ev)
             if ev.frm and self.heard is not None:
                 self.heard.observe_js8(ch.key, ev.frm, ev.grid, ev.snr, ev.text)
                 self.bus.publish("heard", call=ev.frm, channel=ch.key)
@@ -864,6 +909,8 @@ class Station:
         if ev.kind != "directed" or not ev.frm:
             return
         info = (ev.cmd + " " + ev.text).strip()
+        if ev.to and not ev.to.startswith("@") and ev.cmd != "HEARTBEAT" and base_call(ev.to) != base_call(ch.call):
+            self._js8_busy[ch.key] = time.time()  # others messaging: hold heartbeat acks
         self.bus.publish("monitor", dir="rx", channel=ch.key, src=ev.frm, dst=ev.to or "*", path=[], info=info)
         if self.heard is not None:
             self.heard.observe_js8(ch.key, ev.frm, ev.grid, ev.snr, info)
@@ -1708,4 +1755,8 @@ class Station:
                     await self.beacon_now(ch.key)
                     self.store.log(ch.key, "beacon", "scheduled beacon sent")
                     self._next_beacon[ch.key] = now + every * 60
+            try:
+                self.js8_visible_tick(now)
+            except Exception as e:  # never let it stop the beacon loop
+                self.bus.publish("error", text=f"JS8 heartbeat: {e!r}")
             await asyncio.sleep(1)
