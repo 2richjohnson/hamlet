@@ -29,6 +29,11 @@ Paused 2026-12-24 night after relay chat (to-do 53 piece 3, built and deployed).
   (`text.get_rx`, display only, never answered). **CW is thin:** fldigi-cw copies one signal at 14.060 with squelch 30,
   so mostly noise; the real CW source is the skimmer (to-do 51), which can feed the same pane. Olivia copied a real
   N0AN/K5US QSO 2026-12-24.
+- **Visible on JS8** (`34bcfd8`, on .228, **off until Rich switches it on** in Switchboard settings):
+  `[switchboard] js8_visible`, `js8_hb_min` (30). Attended only: heartbeat every 30 min, HEARTBEAT SNR acks
+  (1/station/10 min, not during others' directed traffic, not acks or relays). `@ALLCALL SNR?` stays unanswered
+  (JS8Call dropped that in 0.7). Also 2026-12-25: alternating beacons (`status_more`, w4erj.com ad live on .228),
+  CALL finds any JS8 station heard + map hearings, CALL answers fit one APRS message, to-do 55 mesh gateway.
 - **Relay chat** is built and on .228, and **switched ON** (found `[switchboard] relay = true` at the night pause; Rich's switch). To try on air: switch on, an
   APRS station sends `CALL <a JS8 station heard>`; the first JS8 line needs Rich at the console (else Needs you).
 - **Next:** Rich tries the Radios switches + Operate/Switchboard on air -> 0.6.4 (lots on main since 0.6.3) ->
