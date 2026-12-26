@@ -29,6 +29,11 @@ Paused 2026-12-24 night after relay chat (to-do 53 piece 3, built and deployed).
   (`text.get_rx`, display only, never answered). **CW is thin:** fldigi-cw copies one signal at 14.060 with squelch 30,
   so mostly noise; the real CW source is the skimmer (to-do 51), which can feed the same pane. Olivia copied a real
   N0AN/K5US QSO 2026-12-24.
+- **SDR monitor band switch** (`c1c582a`, live; monitor Pi now **.232**): Dashboard "SDR monitor" bar with
+  20/40/80 m buttons. sdrmulti `--band` presets (40: centre 7.055, JS8 7.078, PSK 7.070, Olivia 7.072, CW 7.0293;
+  80: centre 3.557, JS8 3.578, PSK 3.580, Olivia 3.5815, CW 3.5293; HF packet quiet off 20 m), live retune via
+  `!band NAME` on tap port 8073, saved in ~/.config/sdrmulti-band. HAMLET polls `!band` every 60 s and moves the
+  SDR modes' freqs. Backups `~/bin/sdrmulti.py.pre-bands`, `sdr-multi.service.pre-bands`. Left on 20 m.
 - **Visible on JS8** (`34bcfd8`, on .228, **off until Rich switches it on** in Switchboard settings):
   `[switchboard] js8_visible`, `js8_hb_min` (30). Attended only: heartbeat every 30 min, HEARTBEAT SNR acks
   (1/station/10 min, not during others' directed traffic, not acks or relays). `@ALLCALL SNR?` stays unanswered
