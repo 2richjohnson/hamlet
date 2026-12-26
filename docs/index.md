@@ -27,6 +27,7 @@ full hypertext on fast data, numbered menus on PSK31/JS8, 67-char cards on APRS,
 | [Microsite Client (draft)](client.md) | Downloadable app: modem ↔ browser, on-air protocol sketch |
 | [Long-Haul Relay (idea)](longhaul.md) | HF hub-to-hub backbone + local APRS/packet delivery |
 | [Pluggable Node & Ham DNS (idea)](pluggable.md) | Any-mode plug-ins, try-live-then-store delivery, presence directory |
+| [Games: Link Hunt, Treasure Hunt, MUD (idea)](games.md) | Link hunt with HAMLET as referee, treasure hunt across microsites, distributed MUD |
 | [Ideas & Open Questions](ideas.md) | Raw thinking, questions to resolve, things to try |
 | [Architecture](architecture.md) | Diagrams (Mermaid — edit as text) |
 | [Part 97 Compliance](part97.md) | Regulatory constraints that shape the design |

@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-26 Games ideas
+- New page [Games (idea)](games.md). **Link hunt** (Rich's idea): a player sends `HUNT` over JS8 and gets live
+  targets (HAMLETs, BBSes, chatters HAMLET has heard); points for links HAMLET can confirm, most for a real
+  person-to-person chat. First version: JS8 only, scored only when HAMLET hears both sides. Also a **treasure hunt**
+  (the answer is the name of the next page on another station's microsite) and a **distributed MUD** (each station
+  hosts a room, numbered menus instead of verbs).
+
 ## 2026-12-24 (day) Mast page
 - New page [Station: Tilt-Up Wooden Mast (draft)](mast.md): a 32 ft laminated-2x4 tilt-up with a tabernacle, gin pole and
   brake winch; four-way guys with the side anchors on the pivot axis, so one person can raise it. Diagrams come from

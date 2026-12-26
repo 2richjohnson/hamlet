@@ -97,6 +97,7 @@ Battleship, a daily word puzzle, a **ham licence quiz**, a grid-square hunt. Pla
 optional board page using the API. Correspondence pace (store-and-forward, not relay chat); keep rapid play off
 144.390. Messages between hams: no wagering, plain text, identified; HF outside the automatic-control segments only
 while attended. Build as the **first add-on** once the extensibility work exists (`x-W4ERJ-chess/0`).
+More game ideas (link hunt, treasure hunt, MUD): [Games](games.md).
 
 ### Other ideas from today
 - PSKReporter reporting from the SDR monitor: on the to-do list (56).

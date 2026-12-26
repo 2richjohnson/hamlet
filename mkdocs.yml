@@ -61,6 +61,7 @@ nav:
   - Microsite Client (draft): client.md
   - Long-Haul Relay (idea): longhaul.md
   - Pluggable Node & Ham DNS (idea): pluggable.md
+  - "Games: Link Hunt, Treasure Hunt, MUD (idea)": games.md
   - Ideas & Open Questions: ideas.md
   - Architecture: architecture.md
   - Interfaces (draft spec): interfaces.md
