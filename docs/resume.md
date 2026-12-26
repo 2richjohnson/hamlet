@@ -655,6 +655,13 @@ Everything on it is **receive only**; linger is on.
     no encryption, callsign IDs; or MeshCom) is ham-to-ham and could cross freely. No 433 LoRa activity seen locally
     yet (our 144.39 receiver can't hear LoRa anyway). Mockup + Rich's OK before building.
 
+57. **AUDIT DONE (2026-12-26): code vs spec, so others can write a compatible HAMLET** (Rich: "Joe W3ABC builds his
+    own, like Yaesu's APRS"). [Protocol audit](protocol-audit.md): 11 divergences, 11 undocumented on-air items,
+    ~10 items to freeze for HAMLET 1.0, then a shared test-vector suite and one `wire.py` module for all formats.
+    Waiting on Rich's calls on the divergences. Also discussed (not agreed yet): replaceable parts (versioned
+    `/api/v1`, per-tab override folder, conformance tests per interface, guard not casually swappable) and a
+    bring-your-own-modem protocol (KISS first, then JSON lines; guard gates every TX).
+
 56. **TO DO (agreed 2026-12-26): report the SDR monitor's decodes to PSKReporter.** Spots heard by the monitor Pi
     (Olivia, PSK31, JS8, CW; whichever band the SDR band switch is on) sent as W4ERJ, receiver locator EM93cs,
     antenna "long wire / RSP1A". Receive only: fine unattended. Reuse the existing heard events (`HeardScanner` hits,
