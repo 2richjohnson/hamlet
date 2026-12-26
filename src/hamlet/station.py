@@ -123,6 +123,9 @@ class Station:
         self._js8_answered: dict[tuple, float] = {}  # (channel, call, query) -> when HAMLET last answered it
         self._js8_hb_last: dict[str, float] = {}    # channel -> our last heartbeat ("visible while attended")
         self._js8_hb_acked: dict[tuple, float] = {}  # (channel, call) -> when we last acked his heartbeat
+        self._sdr: dict[str, dict] = {}   # SDR monitor "host:port" -> its last "!band" answer
+        self.sdr_off: dict[str, str] = {}  # channel -> band it has nothing to do on (its receiver is silent)
+        self._sdr_home: dict[str, str] = {}  # channel -> freq from hamlet.toml (its home band)
         self._js8_busy: dict[str, float] = {}        # channel -> last directed traffic between others (no acks then)
         self._js8_asked: dict[str, list] = {}  # channel -> [(ts, from, cmd, snr)] queries to us, not yet answered
         self._js8_tx_seen: dict[str, float] = {}  # channel -> last transmission accounted for (one line per send)
@@ -157,7 +160,7 @@ class Station:
             every = (ch.status_every or ch.beacon_every) * 60
             last = self._last_beacon(ch.key)
             self._next_beacon[ch.key] = max(now + 60, last + every) if last and every else now + 60
-        coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop(), self._calls_loop()]
+        coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop(), self._calls_loop(), self._sdr_loop()]
         for c in self.cfg.channels:  # another computer's Direwolf (SDR monitor): read only
             if c.kind in ("aprs", "packet") and c.remote:
                 self.remote_kiss[c.key] = False
@@ -833,6 +836,66 @@ class Station:
         self._js8_answered[k] = now
         if self._js8_send(ch, ev.frm, body):
             self.store.log(ch.key, "auto", f"{ch.call} -> {ev.frm}: {body} (HAMLET answered {ev.cmd})")
+
+    # ---------------------------------------------------------------- SDR monitor band (receive only)
+    def _sdr_chans(self, mon: str):
+        from .sdrband import monitor_of
+        for ch in self.cfg.channels:
+            m = monitor_of(ch)
+            if m and m[0] == mon:
+                yield ch, m[1]
+
+    def _sdr_apply(self, mon: str, st: dict) -> None:
+        if not st.get("ok") or not st.get("band"):
+            return
+        self._sdr[mon] = st
+        rx = st.get("rx") or {}
+        for ch, name in self._sdr_chans(mon):
+            self._sdr_home.setdefault(ch.key, ch.freq)
+            if name not in rx:
+                continue
+            dial = rx.get(name)
+            if dial is None:
+                self.sdr_off[ch.key] = st["band"]
+                continue
+            self.sdr_off.pop(ch.key, None)
+            side = (self._sdr_home[ch.key].split() + ["USB"])[1]
+            f = f"{dial / 1e6:.4f}"
+            ch.freq = (f[:-1] if f.endswith("0") else f) + " " + side
+
+    def sdr_monitors(self) -> list[dict]:
+        from .sdrband import monitor_of
+        mons = []
+        for ch in self.cfg.channels:
+            m = monitor_of(ch)
+            if m and m[0] not in [x["monitor"] for x in mons]:
+                st = self._sdr.get(m[0], {})
+                mons.append({"monitor": m[0], "band": st.get("band"), "bands": st.get("bands", []),
+                             "channels": [c.key for c, _ in self._sdr_chans(m[0])]})
+        return mons
+
+    async def sdr_refresh(self) -> None:
+        from .sdrband import ask
+        for m in self.sdr_monitors():
+            try:
+                self._sdr_apply(m["monitor"], await ask(m["monitor"], "!band"))
+            except Exception:
+                pass  # an older sdrmulti (no bands) or the Pi is away: keep what hamlet.toml says
+
+    async def sdr_set_band(self, mon: str, band: str) -> tuple[bool, dict]:
+        from .sdrband import ask
+        st = await ask(mon, f"!band {band}")
+        if not st.get("ok"):
+            return False, st
+        self._sdr_apply(mon, st)
+        self.store.log("sdr", "sdr", f"SDR monitor {mon} on {band} m")
+        self.bus.publish("site", text=f"SDR monitor now on {band} m")
+        return True, st
+
+    async def _sdr_loop(self) -> None:
+        while True:
+            await self.sdr_refresh()
+            await asyncio.sleep(60)
 
     def _js8_visible(self) -> bool:
         return bool(self.cfg.switchboard.get("js8_visible", False)) and not self.cfg.listen_only \

@@ -361,6 +361,8 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .sb-offer{border-left-color:var(--amber)}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent,var(--text));text-decoration:underline;cursor:pointer;font:inherit}
 .msel{margin:0 6px 0 2px;white-space:nowrap}
+.sdr-band{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px}
+.sdr-band .seg{display:inline-flex;gap:4px}
 .sb-relay{border-left-color:var(--teal);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .sb-end{margin-left:auto;padding:2px 10px}
 .sb-d{grid-column:1/-1;font-size:12px;color:var(--muted);margin:-3px 0 4px}
@@ -785,7 +787,10 @@ let refreshT; function soon() { clearTimeout(refreshT); refreshT = setTimeout(re
 // --- Radio first (onair.py): pick a radio, a band, a mode; Go puts the radio there and runs only that mode
 let OA = null, OAsel = null, OApick = {band: "", channel: ""}, OAtags = {}, OAres = "";
 const OA_SIDE = s => s === "USB" || s === "LSB" ? `${s} (DATA-${s[0]})` : "FM";
-async function oaLoad() { try { OA = await api("/api/onair"); } catch (e) { return; } oaRender(); if (S) { renderChans(); wfChannels(); } }
+let SDRM = [];  // SDR monitor Pis and their band (receive only)
+async function oaLoad() { try { OA = await api("/api/onair"); } catch (e) { return; }
+  try { SDRM = (await api("/api/sdr")).monitors.filter(m => m.bands.length > 1); } catch (e) { SDRM = []; }
+  oaRender(); if (S) { renderChans(); wfChannels(); } }
 function oaRadio() { return OA && (OA.radios.find(r => r.key === OAsel) || OA.radios[0]); }
 function oaNow(r) {
   const st = OA.state[r.key];
@@ -797,6 +802,7 @@ function oaNow(r) {
   }
   const live = r.cat && typeof RIG !== "undefined" && RIG && RIG.up ? RIG.freq / 1e6 : st.mhz;
   const how = st.auto ? (r.cat ? " · picked where it's tuned" : " · its first mode (no CAT)") : "";
+  if (st.quiet) return {label: `${m.mode} · quiet`, sub: `SDR ${st.quiet}`, m};
   return {label: `${m.mode}${live ? " · " + (+live).toFixed(3) : ""}${st.side ? " " + st.side : r.cat ? "" : " FM"}`, sub: `${m.program} listening${how}`, m};
 }
 function oaRender() {
@@ -839,11 +845,27 @@ function oaRender() {
         ? `<span class="otag auto" title="Inside an automatic-control segment (§97.221(b))">✓ can answer on its own</span><span>HAMLET may reply and beacon here while you're away.</span>`
         : tg === false ? `<span class="otag attd" title="Outside the automatic-control segments (§97.221(b))">◐ only while you're here</span><span>HAMLET sends here only while you're at the console; replies wait otherwise.</span>`
         : `<span>checking the rules …</span>`}${r.cat ? "" : knob ? `<span class="warnc">· Turn the ${esc(r.name)} to ${f.mhz.toFixed(3)} first, then press Go: HAMLET can't see its knob.</span>` : `<span>· HAMLET can't see this radio's knob: keep it on ${f.mhz.toFixed(3)}.</span>`}</div>
-    <div id="oa-res" class="small" style="margin-top:8px">${OAres}</div></div>`;
+    <div id="oa-res" class="small" style="margin-top:8px">${OAres}</div></div>${oaSdrHtml()}`;
+  oaSdrWire();
   $("#oa-r").onchange = e => { OAsel = e.target.value; OAres = ""; oaDefaults(); oaRender(); };
   $("#oa-m").onchange = e => { const keep = OApick.band; OApick.channel = e.target.value; OApick.band = keep; OAres = ""; oaRender(); };
   $("#oa-b").onchange = e => { OApick.band = e.target.value; OAres = ""; oaRender(); };
   if (tg === undefined) oaTag(sel, f);
+}
+function oaSdrHtml() {
+  return SDRM.map(m => `<div class="card sdr-band" data-mon="${esc(m.monitor)}"><b>SDR monitor</b> <span class="op-ro">receive only</span>
+      <span class="small muted">listening on ${m.band ? esc(m.band) + " m" : "?"}: every SDR mode follows it</span><span class="spacer"></span>
+      <span class="seg">${m.bands.map(b => `<button class="btn${b === m.band ? " pri" : ""}" data-band="${esc(b)}"${b === m.band ? " aria-pressed=\"true\"" : ""}>${esc(b)} m</button>`).join("")}</span></div>`).join("");
+}
+function oaSdrWire() {
+  document.querySelectorAll(".sdr-band [data-band]").forEach(b => b.onclick = async () => {
+    const mon = b.closest(".sdr-band").dataset.mon, m = SDRM.find(x => x.monitor === mon), band = b.dataset.band;
+    if (!m || band === m.band) return;
+    if (!confirm(`Move the SDR monitor to ${band} m? Its ${m.band} m decodes stop until you move it back. Receive only: nothing transmits.`)) return;
+    b.disabled = true;
+    try { await api("/api/sdr/band", {method: "POST", json: {monitor: mon, band}}); toast(`SDR monitor on ${band} m`); } catch (e) { toast(e.message); }
+    await oaLoad(); if (S) refresh();
+  });
 }
 function oaGlanceHtml() {
   return OA.radios.map(x => { const n = oaNow(x);

@@ -100,6 +100,11 @@ def _call_words(text: str) -> tuple[str, str]:
     return (m.group(1), m.group(2)) if m else (text, "")
 
 
+class SdrBandReq(BaseModel):
+    monitor: str
+    band: str
+
+
 class SwitchboardReq(BaseModel):
     relay: bool | None = None
     js8_visible: bool | None = None
@@ -327,7 +332,9 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                           "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key),
                           "modem": x.modem, "waterfall": monitor_ok(x), "carrier": x.carrier, "preset": x.preset, "bw": x.bw,
                           "on_rig": bool(h.rig and getattr(h.rig, "on_rig", None) and h.rig.on_rig(x)),
-                          "ptt": x.ptt, "audio": x.audio, "receive_only": x.receive_only, "band": x.band}
+                          "ptt": x.ptt, "audio": x.audio, "receive_only": x.receive_only, "band": x.band,
+                          "sdr_band": next((m["band"] for m in h.station.sdr_monitors() if x.key in m["channels"]), None),
+                          "sdr_off": h.station.sdr_off.get(x.key)}
                          for x in c.channels],
             "status": h.station.status(),
             "heard": h.store.heard(300),
@@ -660,6 +667,23 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         h.cfg.switchboard.update(f)
         return {"ok": True, "settings": dict(h.cfg.switchboard)}
 
+    @app.get("/api/sdr", dependencies=A)
+    def sdr_list():
+        return {"monitors": h.station.sdr_monitors()}
+
+    @app.post("/api/sdr/band", dependencies=A)
+    async def sdr_band(req: SdrBandReq):
+        """Retune an SDR monitor Pi to another band (receive only: nothing transmits)."""
+        if req.monitor not in [m["monitor"] for m in h.station.sdr_monitors()]:
+            raise HTTPException(404, f"no SDR monitor {req.monitor}")
+        try:
+            ok, st = await h.station.sdr_set_band(req.monitor, req.band)
+        except OSError as e:
+            raise HTTPException(502, f"SDR monitor not reachable: {e}")
+        if not ok:
+            raise HTTPException(400, st.get("error", "refused"))
+        return st
+
     @app.post("/api/switchboard/relay/{caller}/end", dependencies=A)
     def switchboard_relay_end(caller: str):
         ok, why = h.station.calls.end_relay(caller)
@@ -809,7 +833,19 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
 
     @app.get("/api/onair", dependencies=A)
     def onair_get():
-        return onair.view()
+        v = onair.view()
+        # SDR modes follow the monitor's band: show where each receiver is now, or that it's quiet on this band
+        chans = {c.key: c for c in h.cfg.channels}
+        for r in v.get("radios", []):
+            if r["modes"] and all(m.get("receive_only") for m in r["modes"]):
+                st = v.get("state", {}).get(r["key"])
+                c = chans.get((st or {}).get("channel") or r["modes"][0]["channel"])
+                if c is not None and c.freqs:
+                    st = v.setdefault("state", {})[r["key"]] = dict(st or {"channel": c.key, "auto": True},
+                                                                    mhz=c.freqs[0][0], side=c.freqs[0][1])
+                    if h.station.sdr_off.get(c.key):
+                        st["quiet"] = f"nothing to decode on {h.station.sdr_off[c.key]} m"
+        return v
 
     @app.post("/api/onair", dependencies=A)
     async def onair_go(req: GoReq):

@@ -23,9 +23,44 @@ ap.add_argument("--gain", default="agc", help="'agc' or IF gain reduction dB (20
 ap.add_argument("--level", action="store_true", help="print levels to stderr every 10 s")
 ap.add_argument("--wide", action="append", default=[], help="name=dial_Hz: a ~22 kHz wide USB receiver (dial+300 .."
                 " dial+22300 Hz) for skimmers, served only on the tap port as 48 kHz S16 mono (no loopback)")
+ap.add_argument("--band", action="append", default=[], help="NAME=CENTRE_Hz:rx=dial_Hz,...: a band preset. Receivers"
+                " missing from a preset are silent on that band. The first is the default; '!band NAME' on the tap port"
+                " retunes live, '!band' says where it is")
+ap.add_argument("--band-file", default="~/.config/sdrmulti-band", help="remembers the band across restarts")
 ap.add_argument("--tap-port", type=int, default=0, help="serve each receiver's audio (8 kHz S16 mono) on this TCP port:"
                 " a client sends the receiver's name and a newline, then reads raw audio (HAMLET's waterfall and 🔊)")
 a = ap.parse_args()
+FS_ = a.rate
+
+
+def check_rx(name, dial, lsb, center):
+    """Why this USB/LSB receiver can't sit at `dial` with the SDR at `center` (None = fine)."""
+    sgn = -1 if lsb else 1
+    if abs(dial + sgn * 1600 - center) > FS_ / 2 - 8000:
+        return f"{name}: {dial/1e6:.4f} MHz is outside the SDR span around {center/1e6:.4f}"
+    lo, hi = (dial - 3500, dial + 2000) if lsb else (dial - 2000, dial + 3500)
+    if lo < center < hi:
+        return f"{name}: the SDR centre (DC spike) falls inside this receiver's passband"
+    return None
+
+
+def check_wide(name, dial, center, span=22000.0):
+    lo, hi = dial, dial + 300 + span + 300
+    if not (center < lo or center > hi):
+        return f"{name}: the SDR centre (DC spike) falls inside this wide receiver"
+    if max(abs(lo - center), abs(hi - center)) > FS_ / 2 - 2000:
+        return f"{name}: {lo/1e6:.4f}-{hi/1e6:.4f} MHz is outside the SDR span around {center/1e6:.4f}"
+    return None
+
+
+BANDS = {}  # name -> (centre, {rx name: dial})
+for spec in a.band:
+    try:
+        bname, rest = spec.split("=", 1)
+        centre, _, rxs_ = rest.partition(":")
+        BANDS[bname] = (float(centre), {k: float(v) for k, v in (x.split("=") for x in rxs_.split(",") if x)})
+    except ValueError:
+        sys.exit(f"--band {spec}: want NAME=CENTRE:rx=dial,...")
 
 FS, DEC = a.rate, int(a.rate // 48000)
 assert FS == DEC * 48000, "rate must be a multiple of 48 kHz"
@@ -54,6 +89,10 @@ class Taps:
                         return
                     name += c
                 name = name.strip().decode(errors="replace")
+                if name.startswith("!"):  # a control line, not a listener
+                    import json as _j
+                    self.request.sendall((_j.dumps(control(name[1:])) + "\n").encode())
+                    return
                 q = queue.Queue(maxsize=50)
                 with taps.lock:
                     taps.clients.append((name, q))
@@ -92,6 +131,16 @@ TAPS = Taps()
 
 
 class Rx:
+    on = True
+
+    def tune(self, dial, center):
+        """Retune (dial None = silent on this band: keeps feeding its program silence)."""
+        self.on = dial is not None
+        if self.on:
+            self.dial = float(dial)
+            self.w = -2 * np.pi * (self.dial + self.sgn * 1600 - center) / FS
+            self.agc = 0.05
+
     def __init__(self, spec):
         name, rest = spec.split("=")
         dial, sub = rest.split("@")
@@ -107,13 +156,19 @@ class Rx:
         self.agc, self.pk = 0.05, 0.0
         self.p = subprocess.Popen(["aplay", "-q", "-D", f"hw:Loopback,0,{self.sub}", "-r", "48000", "-f", "S16_LE",
                                    "-c", "2", "-t", "raw"], stdin=subprocess.PIPE)
-        if abs(self.dial + self.sgn * 1600 - a.center) > FS / 2 - 8000:
-            sys.exit(f"{name}: {self.dial/1e6:.4f} MHz is outside the SDR span around {a.center/1e6:.4f}")
-        lo, hi = (self.dial - 3500, self.dial + 2000) if self.lsb else (self.dial - 2000, self.dial + 3500)
-        if lo < a.center < hi:
-            sys.exit(f"{name}: the SDR centre (DC spike) falls inside this receiver's passband")
+        why = None if BANDS else check_rx(name, self.dial, self.lsb, a.center)
+        if why:
+            sys.exit(why)
 
     def feed(self, x):
+        if not self.on:  # silent on this band: its program still gets (quiet) audio, at the same pace
+            n = len(x) // DEC
+            try:
+                self.p.stdin.write(np.zeros(n * 2, "<i2").tobytes())
+            except BrokenPipeError:
+                sys.exit(f"{self.name}: aplay stopped")
+            self.pk = 0.0
+            return
         n = np.arange(len(x))
         y = x * np.exp(1j * (self.ph + self.w * n)).astype(np.complex64)
         self.ph = (self.ph + self.w * len(x)) % (2 * np.pi)
@@ -149,6 +204,14 @@ class WideRx:
     SPAN = 22000.0
     h = firwin(127 * DEC // 2 * 2 + 1, SPAN / 2 + 300, fs=FS).astype(np.complex64)[::-1].copy()
 
+    on = True
+
+    def tune(self, dial, center):
+        self.on = dial is not None
+        if self.on:
+            self.dial = float(dial)
+            self.w = -2 * np.pi * (self.dial + 300 + self.SPAN / 2 - center) / FS
+
     def __init__(self, spec):
         name, dial = spec.split("=")
         self.name, self.dial = name, float(dial)
@@ -158,14 +221,12 @@ class WideRx:
         self.ph = self.ph_out = 0.0
         self.buf = np.zeros(0, np.complex64)
         self.agc, self.pk = 0.05, 0.0
-        lo, hi = self.dial, self.dial + 300 + self.SPAN + 300
-        if not (a.center < lo or a.center > hi):
-            sys.exit(f"{name}: the SDR centre (DC spike) falls inside this wide receiver")
-        if max(abs(lo - a.center), abs(hi - a.center)) > FS / 2 - 2000:
-            sys.exit(f"{name}: {lo/1e6:.4f}-{hi/1e6:.4f} MHz is outside the SDR span around {a.center/1e6:.4f}")
+        why = None if BANDS else check_wide(name, self.dial, a.center, self.SPAN)
+        if why:
+            sys.exit(why)
 
     def feed(self, x):
-        if not TAPS.wanted(self.name):
+        if not self.on or not TAPS.wanted(self.name):
             return
         n = np.arange(len(x))
         y = x * np.exp(1j * (self.ph + self.w * n)).astype(np.complex64)
@@ -187,6 +248,67 @@ class WideRx:
 
 
 rxs = [Rx(s) for s in a.rx] + [WideRx(s) for s in a.wide]
+BY = {r.name: r for r in rxs}
+for bname, (centre, dials) in BANDS.items():  # every preset must work before we start
+    for n, d in dials.items():
+        if n not in BY:
+            sys.exit(f"--band {bname}: no receiver called {n}")
+    for r in rxs:
+        if r.name in dials:
+            why = check_wide(r.name, dials[r.name], centre) if isinstance(r, WideRx) else check_rx(r.name, dials[r.name], r.lsb, centre)
+            if why:
+                sys.exit(f"--band {bname}: {why}")
+BAND_FILE = __import__("os").path.expanduser(a.band_file)
+BAND, PENDING = None, None
+if BANDS:
+    try:
+        saved = open(BAND_FILE).read().strip()
+    except OSError:
+        saved = ""
+    BAND = saved if saved in BANDS else next(iter(BANDS))
+    a.center = BANDS[BAND][0]
+    for r in rxs:
+        r.tune(BANDS[BAND][1].get(r.name), a.center)
+
+
+def state():
+    return {"ok": True, "band": BAND, "bands": list(BANDS), "center": int(a.center),
+            "rx": {r.name: (int(r.dial) if r.on else None) for r in rxs}}
+
+
+def control(line):
+    """'band' -> where we are; 'band 40' -> retune there (applied by the main loop between blocks)."""
+    global PENDING
+    words = line.split()
+    if not words or words[0] != "band":
+        return {"ok": False, "error": f"unknown command {line!r}"}
+    if len(words) == 1:
+        return state()
+    want = words[1]
+    if want not in BANDS:
+        return {"ok": False, "error": f"no band {want} here (have {', '.join(BANDS) or 'none'})"}
+    PENDING = want
+    t = time.time() + 5
+    while PENDING is not None and time.time() < t:
+        time.sleep(0.05)
+    return state() if BAND == want else {"ok": False, "error": "the SDR didn't retune"}
+
+
+def apply_band(want):
+    global BAND
+    centre, dials = BANDS[want]
+    dev.setFrequency(SOAPY_SDR_RX, 0, centre)
+    a.center = centre
+    for r in rxs:
+        r.tune(dials.get(r.name), centre)
+    BAND = want
+    try:
+        import os
+        os.makedirs(os.path.dirname(BAND_FILE), exist_ok=True)
+        open(BAND_FILE, "w").write(want + "\n")
+    except OSError as e:
+        print(f"band file: {e}", file=sys.stderr)
+    print(f"band {want}: centre {centre/1e6:.4f} MHz", file=sys.stderr, flush=True)
 if a.tap_port:
     TAPS.serve(a.tap_port)
 dev = SoapySDR.Device("driver=sdrplay")
@@ -220,6 +342,10 @@ try:
             continue
         x = np.concatenate(pend)
         pend, npend = [], 0
+        if PENDING is not None:
+            apply_band(PENDING)
+            PENDING = None
+            continue  # this block was taken at the old frequency
         for rx in rxs:
             rx.feed(x)
         if a.level and time.time() - last > 10:
