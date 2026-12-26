@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-26 (evening) Multi-decoder test: inconclusive, not switched
+- Rich asked whether other TNCs do better on HF 300 baud. Short answer: only a little. With no FEC, a deep fade loses the frame
+  on any TNC. UZ7HO SoundModem / QtSoundModem has a good HF reputation (word of mouth). It speaks KISS/AGW, so an A/B
+  on the SDR monitor Pi is possible.
+- `MODEM 300 1600:1800 7@30` on Direwolf 1.7: it warns "Demodulator + option can't be combined with multiple
+  frequencies". So 7@30 means demodulator **A** instead of the default **A+** (multiple slicers). It's a trade, not
+  a free gain. Direwolf already decimates 48 kHz by 3 by itself.
+- Offline A/B (`dw_ab.py`: one recording through 5 setups: A+, 7@30 A, A+ with FIX_BITS 1, 7@30 with FIX_BITS 1,
+  5@50 A). A 10 min recording at 21:49Z had **1 frame** for every setup (the SDR also heard 1). 20 m was closing.
+  Re-run during a busy hour before changing the default. The code change was reverted, never deployed.
+
 ## 2026-12-26 (evening) KE0GB-1 attempt 3
 - **Banner came through:** `[BPQ-6.0.26.1-B2FWIHJM$] Welcome to KE0GB's BPQ BBS on the Raspb…` (text #0, #1). Then
   none of KE0GB-1's frames #2 onward decoded in 2 minutes, though its short RR polls did, and it acked Rich's `I`.
