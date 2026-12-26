@@ -263,8 +263,187 @@ def plan():
                "\n".join(b))
 
 
+# ---------------------------------------------------------------- 3: front + side views, details
+def views():
+    """Front view (from the winch) and side view (along the pivot axis) of the raised mast, plus details."""
+    W, H = 1220, 1080
+    VS = 24.0                      # px per ft, heights
+    GY = 880.0
+    Y = lambda ft: GY - ft * VS
+    IN = 6.0                       # px per inch for member thickness (exaggerated ~3x)
+    b = [HALO]
+    PAD = "#cbd5e1"
+
+    def lbl(x, y, s, col="#e2e8f0", anchor="start", size=9.5):
+        b.append(t(x, y, s, size, col, anchor))
+
+    def leader(x1, y1, x2, y2, col=SLT):
+        b.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{col}" stroke-width="0.8"/>')
+        b.append(f'<circle cx="{x1}" cy="{y1}" r="1.8" fill="{col}"/>')
+
+    # ================= FRONT VIEW (looking from the winch; pivot axis runs left-right)
+    FX = 200.0
+    b.append(t(FX, 84, "FRONT VIEW", 13, "#f8fafc", "middle", "700"))
+    b.append(t(FX, 99, "from the winch side", 9.5, SLT, "middle"))
+    lay = 1.5 * IN                 # one 2x4 layer, 1.5 in
+    post = 3.5 * IN
+    L, R = FX - lay, FX + lay      # mast edges (3 in)
+    b.append(f'<rect x="{FX - 95}" y="{GY}" width="190" height="{POST_DOWN * VS}" fill="#64748b" opacity="0.7"/>')
+    b.append(f'<line x1="{FX - 150}" y1="{GY}" x2="{FX + 150}" y2="{GY}" stroke="#4ade80"/>')
+    for x0 in (L - post, R):
+        b.append(f'<rect x="{x0}" y="{Y(POST_UP)}" width="{post}" height="{(POST_UP + POST_DOWN) * VS}" fill="#4d7c0f" stroke="#a3e635"/>')
+    for (a, z) in LAMA:            # layer A on the left half, B on the right
+        b.append(f'<rect x="{L}" y="{Y(z)}" width="{lay}" height="{(z - a) * VS}" fill="{WOOD}" stroke="{WOOD2}"/>')
+    for (a, z) in LAMB:
+        b.append(f'<rect x="{FX}" y="{Y(z)}" width="{lay}" height="{(z - a) * VS}" fill="#e7bf8a" stroke="{WOOD2}"/>')
+    b.append(f'<rect x="{L - 4}" y="{GY - 5}" width="{2 * lay + 8}" height="5" fill="{PAD}"/>')  # paver
+    for ft, col in ((PIVOT, "#f8fafc"), (LOCK, GRN)):
+        b.append(f'<rect x="{L - post - 7}" y="{Y(ft) - 3}" width="{2 * (lay + post) + 14}" height="6" rx="2" fill="{col}"/>')
+    gp = 3.5 * IN / 2.0
+    b.append(f'<rect x="{L}" y="{Y(PIVOT + GIN_AT) - gp}" width="{2 * lay}" height="{gp}" fill="{WOOD2}" stroke="#78350f"/>')
+    for x0 in (L - 4.5, R):
+        b.append(f'<rect x="{x0}" y="{Y(PIVOT + GIN_AT + 2.0)}" width="4.5" height="{2.0 * VS}" fill="#a3a3a3"/>')
+    for h in (MAST - 1.0, MID_GUY):
+        for sgn in (-1, 1):
+            x0 = L - 4 if sgn < 0 else R + 4
+            b.append(f'<circle cx="{x0}" cy="{Y(h)}" r="3.5" fill="none" stroke="{GRN}" stroke-width="1.6"/>')
+            b.append(f'<line x1="{x0}" y1="{Y(h)}" x2="{x0 + sgn * 90}" y2="{Y(h) + 70}" stroke="{GRN}" stroke-width="1.1" stroke-dasharray="5 3"/>')
+    lbl(R + 98, Y(MAST - 1.0) + 74, "side guys to the side posts", GRN)
+    ll = FX - 60
+    for ft, text in [(MAST - 5, "top 8 ft: layer A only"), (20, "layer A | layer B"), (12, "2 x 1.5 in = 3 in")]:
+        leader(L - 1, Y(ft), ll, Y(ft), WOOD)
+        lbl(ll - 4, Y(ft) + 3.5, text, WOOD, "end")
+    leader(R - 2, Y(LAMB[0][1]), R + 36, Y(LAMB[0][1]), RED)
+    lbl(R + 40, Y(LAMB[0][1]) + 3.5, "B splice 8 ft", RED)
+    leader(L + 2, Y(LAMA[0][1]), R + 36, Y(LAMA[0][1]), RED)
+    lbl(R + 40, Y(LAMA[0][1]) + 3.5, "A splice 16 ft", RED)
+    leader(R + 4, Y(PIVOT + GIN_AT + 1.0), R + 40, Y(6.9), "#a3a3a3")
+    lbl(R + 44, Y(6.9) + 3.5, "¾ in ply gussets", "#a3a3a3")
+    leader(R - 4, Y(PIVOT + GIN_AT) - 3, R + 40, Y(PIVOT + GIN_AT) + 10, WOOD2)
+    lbl(R + 44, Y(PIVOT + GIN_AT) + 13, "gin pole, end-on", WOOD2)
+    lbl(R + post + 12, Y(PIVOT) + 3.5, "pivot 4'6\"")
+    lbl(R + post + 12, Y(LOCK) + 3.5, "lock 1'0\"", GRN)
+    lbl(L - post - 12, Y(POST_UP - 1.5), "4x4 post", "#a3e635", "end")
+    lbl(L - post - 12, Y(POST_UP - 1.5) + 13, "3 in gap", "#a3e635", "end")
+    lbl(FX, GY + POST_DOWN * VS + 18, "concrete 3 ft; butt on a paver", SLT, "middle")
+
+    # ================= SIDE VIEW (looking along the pivot axis; winch to the left, tree to the right)
+    SX = 720.0
+    b.append(t(SX - 130, 84, "SIDE VIEW", 13, "#f8fafc", "middle", "700"))
+    b.append(t(SX - 130, 99, "winch side left, tree side right", 9.5, SLT, "middle"))
+    face = 3.5 * IN / 2.0
+    ML, MR = SX - face, SX + face
+    b.append(f'<rect x="{SX - 110}" y="{GY}" width="220" height="{POST_DOWN * VS}" fill="#64748b" opacity="0.7"/>')
+    b.append(f'<line x1="{SX - 330}" y1="{GY}" x2="{SX + 160}" y2="{GY}" stroke="#4ade80"/>')
+    b.append(f'<rect x="{ML}" y="{Y(MAST)}" width="{2 * face}" height="{MAST * VS}" fill="#e7bf8a" stroke="{WOOD2}"/>')
+    for j, dash in ((LAMB[-1][1], ""), (LAMB[0][1], ""), (LAMA[0][1], ' stroke-dasharray="3 2"')):
+        b.append(f'<line x1="{ML}" y1="{Y(j)}" x2="{MR}" y2="{Y(j)}" stroke="{WOOD2}" stroke-width="1.2"{dash}/>')
+    b.append(f'<rect x="{ML - 3}" y="{Y(MAST) - 4}" width="{2 * face + 6}" height="5" fill="#94a3b8"/>')
+    for j in (LAMB[0][1], LAMA[0][1]):
+        for d in (-1.5, -0.5, 0.5, 1.5):
+            b.append(f'<circle cx="{SX}" cy="{Y(j + d)}" r="2.6" fill="#f8fafc" stroke="#0f172a" stroke-width="0.6"/>')
+    b.append(f'<rect x="{ML - 1}" y="{Y(POST_UP)}" width="{2 * face + 2}" height="{(POST_UP + POST_DOWN) * VS}" fill="#4d7c0f" stroke="#a3e635"/>')
+    b.append(f'<circle cx="{SX}" cy="{Y(PIVOT)}" r="5" fill="#f8fafc" stroke="#0f172a"/>')
+    b.append(f'<circle cx="{SX}" cy="{Y(LOCK)}" r="4" fill="{GRN}" stroke="#0f172a"/>')
+    gy0 = Y(PIVOT + GIN_AT)
+    gtip = ML - GIN_LEN * VS
+    b.append(f'<polygon points="{ML},{gy0 - 2 * gp} {ML},{Y(PIVOT + GIN_AT + 2.0)} {ML - 2.0 * VS},{gy0 - 2 * gp}" fill="#a3a3a3" opacity="0.85"/>')
+    b.append(f'<rect x="{gtip}" y="{gy0 - 2 * gp}" width="{GIN_LEN * VS}" height="{2 * gp}" fill="{WOOD2}" stroke="#78350f"/>')
+    b.append(f'<circle cx="{gtip}" cy="{gy0 - gp}" r="4" fill="none" stroke="{AMB}" stroke-width="1.6"/>')
+    st_y = Y(PIVOT + STAY_AT)
+    b.append(f'<line x1="{gtip}" y1="{gy0 - gp}" x2="{ML - 3}" y2="{st_y}" stroke="{VIO}" stroke-width="1.8"/>')
+    b.append(f'<circle cx="{ML - 3}" cy="{st_y}" r="3.5" fill="none" stroke="{VIO}" stroke-width="1.6"/>')
+    b.append(f'<line x1="{gtip}" y1="{gy0 - gp}" x2="{gtip - 70}" y2="{gy0 + 30}" stroke="{AMB}" stroke-width="1.8"/>')
+    lbl(gtip - 74, gy0 + 44, "winch line, to the", AMB, "middle")
+    lbl(gtip - 74, gy0 + 57, "winch 18 ft out", AMB, "middle")
+    for h in (MAST - 1.0, MID_GUY):
+        for sgn, x0 in ((-1, ML - 4), (1, MR + 4)):
+            b.append(f'<circle cx="{x0}" cy="{Y(h)}" r="3.5" fill="none" stroke="{RED}" stroke-width="1.6"/>')
+            b.append(f'<line x1="{x0}" y1="{Y(h)}" x2="{x0 + sgn * 80}" y2="{Y(h) + 70}" stroke="{RED}" stroke-width="1.1" stroke-dasharray="5 3"/>')
+    py = Y(MAST - 0.6)
+    b.append(f'<circle cx="{MR + 9}" cy="{py}" r="6" fill="#0f172a" stroke="{CYA}" stroke-width="1.6"/>')
+    cl = Y(7.0)
+    for dx in (4, 14):
+        b.append(f'<line x1="{MR + dx}" y1="{py}" x2="{MR + dx}" y2="{cl}" stroke="{CYA}" stroke-width="1"/>')
+    b.append(f'<rect x="{MR}" y="{cl - 3}" width="18" height="6" rx="2" fill="{CYA}"/>')
+    b.append(f'<path d="M{MR + 15},{py} Q{SX + 150},{py - 12} {SX + 300},{py - 40}" fill="none" stroke="{CYA}" stroke-width="1.6" class="rf"/>')
+    b.append(f'<line x1="{MR + 24}" y1="{py + 10}" x2="{MR + 24}" y2="{Y(PIVOT + 2.5)}" stroke="#334155" stroke-width="3" stroke-dasharray="14 4"/>')
+    b.append(f'<path d="M{MR + 24},{Y(PIVOT + 2.5)} C{MR + 80},{Y(PIVOT + 1.5)} {MR + 80},{Y(0.6)} {MR + 30},{GY}" fill="none" stroke="#334155" stroke-width="3"/>')
+    rx = MR + 34
+    for ft, text, col in [(MAST - 0.6, "pulley, endless-loop halyard", CYA), (MAST - 2.2, "guy eyes at 31 ft", RED),
+                          (PIVOT + STAY_AT, "stay eye 22'6\"", VIO), (19.0, "coax taped every 3 ft", "#94a3b8"),
+                          (MID_GUY, "guy eyes at 16 ft", RED), (LAMA[0][1] - 1.9, "4 x ⅜ in bolts per splice", "#f8fafc"),
+                          (7.0, "halyard cleat 7 ft", CYA), (PIVOT + 0.9, "slack loop at the hinge", "#94a3b8")]:
+        lbl(rx + 60, Y(ft) + 3.5, text, col)
+    lbl(gtip + 4, gy0 + 14, f"gin pole: doubled 2x4, {GIN_LEN:.0f} ft", WOOD2)
+    lbl(ML - 2.0 * VS - 6, Y(PIVOT + GIN_AT + 1.4), "gussets", "#a3a3a3", "end")
+    lbl((gtip + ML) / 2 - 40, (gy0 + st_y) / 2 - 12, "stay rope", VIO, "end")
+    lbl(SX + 300, py - 48, "wire to the tree", CYA, "end")
+
+    # ================= details (right column)
+    DX = 1050.0
+
+    def box(y0, h, title):
+        b.append(f'<rect x="{DX - 20}" y="{y0}" width="180" height="{h}" rx="8" fill="#0b1220" stroke="#334155"/>')
+        b.append(t(DX - 8, y0 + 16, title, 10, "#f8fafc", weight="700"))
+    y0 = 140
+    box(y0, 190, "Top detail")
+    tx0, ty0 = DX + 30, y0 + 40
+    b.append(f'<rect x="{tx0}" y="{ty0}" width="28" height="100" fill="{WOOD}" stroke="{WOOD2}"/>')
+    b.append(f'<rect x="{tx0 - 4}" y="{ty0 - 6}" width="36" height="6" fill="#94a3b8"/>')
+    b.append(f'<circle cx="{tx0 + 40}" cy="{ty0 + 16}" r="8" fill="#0f172a" stroke="{CYA}" stroke-width="1.6"/>')
+    b.append(f'<line x1="{tx0 + 28}" y1="{ty0 + 16}" x2="{tx0 + 33}" y2="{ty0 + 16}" stroke="{CYA}" stroke-width="2"/>')
+    for yy, col in ((ty0 + 46, RED), (ty0 + 62, GRN)):
+        b.append(f'<line x1="{tx0 - 8}" y1="{yy}" x2="{tx0 + 36}" y2="{yy}" stroke="#f8fafc" stroke-width="2"/>')
+        b.append(f'<circle cx="{tx0 - 12}" cy="{yy}" r="4" fill="none" stroke="{col}" stroke-width="1.6"/>')
+    lbl(tx0 + 52, ty0 - 2, "cap", "#94a3b8")
+    lbl(tx0 + 52, ty0 + 20, "pulley", CYA)
+    lbl(tx0 + 52, ty0 + 50, "eye: F/B", RED)
+    lbl(tx0 + 52, ty0 + 66, "eye: sides", GRN)
+    lbl(DX - 8, y0 + 154, "two ⅜ in eye bolts at 90°,", "#e2e8f0")
+    lbl(DX - 8, y0 + 168, "3 in apart, fender washers;", SLT)
+    lbl(DX - 8, y0 + 182, "spare halyard beside it", SLT)
+    y0 = 350
+    box(y0, 190, "Gin-pole joint")
+    jx, jy = DX + 96, y0 + 40
+    b.append(f'<rect x="{jx}" y="{jy}" width="22" height="100" fill="#e7bf8a" stroke="{WOOD2}"/>')
+    b.append(f'<rect x="{jx - 96}" y="{jy + 88}" width="96" height="22" fill="{WOOD2}" stroke="#78350f"/>')
+    b.append(f'<polygon points="{jx},{jy + 88} {jx},{jy + 8} {jx - 80},{jy + 88}" fill="#a3a3a3" opacity="0.85"/>')
+    for (px, py2) in ((jx + 11, jy + 30), (jx + 11, jy + 60), (jx - 30, jy + 99), (jx - 60, jy + 99), (jx - 25, jy + 70)):
+        b.append(f'<circle cx="{px}" cy="{py2}" r="2.6" fill="#f8fafc" stroke="#0f172a" stroke-width="0.6"/>')
+    b.append(t(jx - 34, jy + 56, "gusset", 9, "#1c1917", "middle", "700", 'class="nh"'))
+    lbl(DX - 8, y0 + 172, "2 ft ply, both sides,", "#e2e8f0")
+    lbl(DX - 8, y0 + 186, "glued + ⅜ in bolts", SLT)
+    y0 = 560
+    box(y0, 150, "Section through the mast")
+    s = 9.0
+    sx, sy = DX + 4, y0 + 34
+    b.append(f'<rect x="{sx}" y="{sy}" width="{1.5 * s}" height="{3.5 * s}" fill="{WOOD}" stroke="{WOOD2}"/>')
+    b.append(f'<rect x="{sx + 1.5 * s}" y="{sy}" width="{1.5 * s}" height="{3.5 * s}" fill="#e7bf8a" stroke="{WOOD2}"/>')
+    b.append(f'<line x1="{sx + 1.5 * s}" y1="{sy}" x2="{sx + 1.5 * s}" y2="{sy + 3.5 * s}" stroke="{AMB}" stroke-width="1.6"/>')
+    b.append(f'<line x1="{sx - 4}" y1="{sy + 1.0 * s}" x2="{sx + 2.4 * s}" y2="{sy + 1.0 * s}" stroke="#f8fafc" stroke-width="1.4"/>')
+    b.append(f'<line x1="{sx + 3 * s + 4}" y1="{sy + 2.5 * s}" x2="{sx + 0.6 * s}" y2="{sy + 2.5 * s}" stroke="#f8fafc" stroke-width="1.4"/>')
+    lbl(sx + 3 * s + 14, sy + 8, "glue line", AMB)
+    lbl(sx + 3 * s + 14, sy + 22, "3 in screws,", "#f8fafc")
+    lbl(sx + 3 * s + 14, sy + 35, "alternate sides", "#f8fafc")
+    lbl(DX - 8, y0 + 100, "3 x 3.5 in: A + B glued", "#e2e8f0")
+    lbl(DX - 8, y0 + 116, "PL Premium / Titebond III", SLT)
+    lbl(DX - 8, y0 + 132, "screws every 12 in", SLT)
+
+    ny = 985
+    for i, s2 in enumerate([
+        "Heights to scale (1 grid square ≈ 1.7 ft); member thickness drawn about 3x so the bolts and layers show.",
+        "Front view: the two layers side by side between the posts; the pivot bolt goes through post, both layers, post.",
+        "Side view: the near post hides the mast below 5 ft; the coax has a slack loop so the mast tilts without pulling it.",
+    ]):
+        b.append(t(40, ny + i * 18, s2, 10, "#cbd5e1"))
+    return svg(W, H, "Tilt-up wooden mast: front and side views",
+               "Raised and locked. Side guys show in the front view, front/back guys in the side view.",
+               "\n".join(b))
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, fn in [("mast-elevation", elevation), ("mast-plan", plan)]:
+    for name, fn in [("mast-elevation", elevation), ("mast-plan", plan), ("mast-views", views)]:
         (OUT / f"{name}.svg").write_text(fn())
         print("wrote", OUT / f"{name}.svg")

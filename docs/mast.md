@@ -28,6 +28,18 @@ a brake winch 18 ft away. Cranking pulls the gin-pole tip down toward the winch,
 These figures assume about 77 lb of mast with its balance point 10'8" above the pivot. The 4'6" of
 butt below the pivot works as a small counterweight. A 1,000 lb brake winch loafs at these loads.
 
+## Front and side views
+
+<object data="../assets/diagrams/mast-views.svg" type="image/svg+xml" class="rf-diagram" style="aspect-ratio:1220/1080"></object>
+
+[Open full size](assets/diagrams/mast-views.svg){ target=_blank }
+
+**Front view**, from the winch: the two glued layers sit side by side in the 3 in gap between the posts, and the
+pivot bolt runs through post, layer A, layer B and post. Above 24 ft only layer A continues. The side guys show here.
+**Side view**, along the pivot axis: the gin pole sticks out toward the winch, with gussets, the stay up to 22'6"
+and the winch line down to the winch. The halyard pulley and the coax are on the tree side. The front and back guys
+show here.
+
 ## Plan, tabernacle, cut layout
 
 <object data="../assets/diagrams/mast-plan.svg" type="image/svg+xml" class="rf-diagram" style="aspect-ratio:1000/860"></object>
@@ -70,8 +82,8 @@ Guy rope lengths, before the 3–4 ft per guy you'll want for knots:
 
 ## Shopping list (rough)
 
-Prices are rough, so check locally. The total is roughly **$350–500**, mostly the winch, posts,
-concrete and rope. That's more than the $200–250 I guessed in chat before working it out.
+Prices are rough, so check locally. The total is roughly **$450–600**, mostly the winch (about $160–240),
+posts, concrete and rope. That's well above the $200–250 I guessed in chat before working it out.
 
 - **Lumber:** 2x4 x 16 ft x 3 and 2x4 x 8 ft x 1, straight kiln-dried Douglas fir (the mast); 2x4 x 10 ft x 2
   (gin pole); 2x4 x 8 ft x 3 (crutch); ¾ in exterior plywood, half a sheet (gussets).
@@ -83,10 +95,30 @@ concrete and rope. That's more than the $200–250 I guessed in chat before work
   3 in exterior screws; 2 tubes of PL Premium; exterior primer and paint.
 - **Rope:** 300 ft ¼ in UV-stabilized polyester double-braid (guys); 75 ft of 3/16–¼ in (halyard loop);
   25 ft ⅜ in (stay). The winch needs at least 25 ft of strap or rope.
-- **Winch:** a hand **brake** winch rated about 1,000–1,500 lb. Use a brake winch, not a ratchet trailer
-  winch: a brake winch holds the load when you let go of the handle while lowering. A ratchet winch makes
-  you release the pawl and hold the handle, and it can spin back hard.
+- **Winch:** a hand **brake** winch, 1,000–1,500 lb, with no minimum-load requirement (see below).
 - **Pulley:** a marine block sized for the halyard.
+
+## The winch
+
+Use a **brake winch**, not a ratchet trailer winch. A brake winch holds the load wherever you stop cranking, both
+going up and coming down. With a ratchet winch you release the pawl and hold the handle on the way down, and it can
+spin back hard.
+
+!!! warning "Pick one with no minimum load"
+    Dutton-Lainson's DLB brake winches (DLB1200A, about $95–200) say they need a **50 lb minimum load** for the brake
+    to work. This mast pulls about 110 lb at the start but under 50 lb from about 60° to vertical, and that's
+    exactly where lowering begins. Fulton's **K-series** brake winches say they need no minimum line load.
+
+| Winch | Rating | Rough price (Dec 2026) | Notes |
+|---|---|---|---|
+| **Fulton K-series 143006** | 1,000 lb, 4:1 | about $160 | Covered gears. Plenty for this mast |
+| **Fulton K-series 143100 / 143101** | 1,500 lb, 5.1:1 | about $225–275 | Headroom for a beam on top |
+| Dutton-Lainson DLB1200A | 1,200 lb, 5.4:1 | about $95–200 | 50 lb minimum load: only if you keep tension on it |
+
+Where to get them: trailer and boat-lift suppliers online (etrailer.com, TowUniverse, TrailerJacks, Amazon), marine
+dealers, and sometimes farm stores (Tractor Supply, Northern Tool; stock comes and goes). Fulton K-series winches come
+**without** a strap or rope: buy about 35 ft of 2 in polyester winch strap, or ¼ in rope, sized to the drum. Bolt the
+winch to the winch post with ⅜ in carriage bolts, at about 2 ft up.
 
 ## Build order
 
