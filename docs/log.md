@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-26 (night) SDR band shown stale
+- Rich moved the SDR to 80 m, but his Dashboard and Operate still said 40. Only the console that clicks redrew;
+  other pages, and moves found by the 60 s `!band` poll, got just a "site" Activity line. Now `_sdr_apply` publishes
+  **`sdr_band`** when the band really changes, and every console re-reads its on-air view (`oaLoad`) and state
+  (`e1d4cc9`). A quiet SDR waterfall tile now says "nothing to decode on 80 m" instead of 14.105. Checked live with a
+  second client switching 40 → 80: the open page followed both times.
+
 ## 2026-12-26 (night) JS8 SNR? took two frames
 - Rich's `SNR?` to KF7MIX and VE3AVF each keyed 2 × 15 s. JF8Call's `transmitMessage()` appends ` ` + a 3-character
   CRC to every directed message except ACK, so `KF7MIX SNR?` spilled into a second frame. The other op probably
