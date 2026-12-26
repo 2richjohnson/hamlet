@@ -13,6 +13,13 @@ Newest first.
   moves the passband to 1450–1950 Hz. It doesn't change the dial or TX. It may reset on a mode change or when the knob is turned. Needs a
   code fix (rig.py: shift with the 500 Hz filter, or a wider PKTLSB passband). The console's "quiet" warning
   (< −45 dBFS) is misleading on a 500 Hz filter, because only 500 Hz of noise comes through.
+- First Terminal connect on Net 105: **W4ERJ-7 → KE0GB-1** (BBS, Colorado Springs, ~1,400 mi). The SDR monitor's
+  Direwolf (.232) copied the whole exchange: UA (connected), we sent `?` and then `BBS`, KE0GB-1 acked the `?`
+  (RR n(r)=1), but **none of its data frames (I-frames) decoded**, on either the FT-991A or the SDR. Our RRs kept
+  saying n(r)=0, and after 10 retries Direwolf dropped the link (DM). Short frames got through but long ones didn't,
+  so the path was marginal. HAMLET worked correctly. Ideas: the Terminal could explain "connected, but none of their
+  text has arrived"; try nearer or stronger stations; the FT-991A's vertical hears far fewer stations than the
+  SDR's long wire (1 vs ~15 in the last hour).
 
 ## 2026-12-26 Games ideas
 - New page [Games (idea)](games.md). **Link hunt** (Rich's idea): a player sends `HUNT` over JS8 and gets live
