@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-26 (night) JS8 SNR? took two frames
+- Rich's `SNR?` to KF7MIX and VE3AVF each keyed 2 × 15 s. JF8Call's `transmitMessage()` appends ` ` + a 3-character
+  CRC to every directed message except ACK, so `KF7MIX SNR?` spilled into a second frame. The other op probably
+  saw the 3 stray characters too.
+- Fixed (`6052485`, live): standard JS8Call queries and answers (`SNR? GRID? INFO? STATUS? HEARING? ACK`, and
+  HAMLET's `SNR -18`/`GRID EM93`... replies) go through `tx.send` **with a `submode` field**, which skips the
+  checksum. `"current"` falls back to JF8Call's configured speed (`parseSubmode`). Free text keeps the checksum. The
+  fake JF8Call now models it (`sent_on_air()`).
+- Also seen: SWR 2.8–2.9 on 7.078 with the long wire (26 W of 30 W set, ALC ~0.94).
+
 ## 2026-12-26 (night) SDR packet follows the band to Net 40
 - SDR monitor (.232) 40 m preset: centre **7.055 → 7.063 MHz** and **pkt=7.104** (Net 40, LSB, 1600/1800). Every
   receiver passes sdrmulti's span checks; the window for the centre is only 7.0624–7.064. Backup
