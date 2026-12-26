@@ -822,7 +822,13 @@ function oaRender() {
   const r = oaRadio(), glance = oaGlanceHtml();
   const modes = r.modes.filter(m => !m.receive_only && m.freqs.length);
   const sel = modes.find(m => m.channel === OApick.channel) || modes[0];
-  if (!sel) { el.innerHTML = `<div class="glance">${glance}</div><div class="card small muted" style="margin-bottom:14px">${esc(r.name)} has no mode with a frequency yet (Radios tab).</div>`; return; }
+  if (!sel) {  // nothing to tune here: an SDR monitor mode (receive only, it follows the SDR's band), or no freqs yet
+    const ro = r.modes.length && r.modes.every(m => m.receive_only);
+    const msg = ro ? `<b>${esc(r.name)}</b> is a receive-only SDR mode: nothing to tune here. It follows the SDR monitor's band${SDRM.length ? " (buttons below)" : ""}.`
+                   : `${esc(r.name)} has no mode with a frequency yet (Radios tab).`;
+    el.innerHTML = `<div class="glance">${glance}</div><div class="card small muted" style="margin-bottom:14px">${msg}</div>${oaSdrHtml()}`;
+    oaSdrWire(); return;
+  }
   OApick.channel = sel.channel;
   const f = sel.freqs.find(x => x.band === OApick.band) || sel.freqs[0];
   OApick.band = f.band;
