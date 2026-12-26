@@ -10,9 +10,10 @@ _U_NAMES = {0x2F: "SABM", 0x6F: "SABME", 0x43: "DISC", 0x63: "UA", 0x0F: "DM", 0
             0xE3: "TEST"}
 
 
-def frame_label(control: int) -> str:
-    """A short plain label for a connected-mode frame, for the Monitor ("" for UI frames). Modulo-8 control."""
-    pf = " · poll" if control & 0x10 else ""
+def frame_label(control: int, cmd: bool | None = None) -> str:
+    """A short plain label for a connected-mode frame, for the Monitor ("" for UI frames). Modulo-8 control.
+    The P/F bit reads "poll" on a command (answer me now) and "final" on a response (this is my answer)."""
+    pf = (" · poll" if cmd else " · final" if cmd is False else " · P/F") if control & 0x10 else ""
     if control & 0x01 == 0:  # I-frame: the text itself
         return f"text #{(control >> 1) & 7}"
     nr = (control >> 5) & 7
@@ -25,24 +26,6 @@ def frame_label(control: int) -> str:
             "DM": "DM not connected", "FRMR": "FRMR frame error"}.get(name, name)
 
 
-def agw_monitor_text(text: str) -> dict | None:
-    """Parse Direwolf's AGW monitor text for a frame it sent ('T'):
-    ' 1:Fm W4ERJ-7 To KE0GB-1 Via X <I C S0 R0 pid=F0 Len=2 >[21:07:23]\\r?\\r' -> src, dst, path, frame, info."""
-    import re
-    m = re.search(r"Fm (\S+) To (\S+)(?: Via (\S+))?\s*<(\w+)([^>]*)>(?:\[[^\]]*\])?\r?(.*)", text, re.S)
-    if not m:
-        return None
-    kind, rest = m[4].upper(), m[5]
-    n = lambda k: (re.search(rf"\b{k}(\d+)", rest) or [None, "?"])[1]
-    poll = " · poll" if re.search(r"\bP\b", rest) else ""
-    frame = {"I": f"text #{n('S')}", "RR": f"RR ack, wants #{n('R')}{poll}", "RNR": f"RNR busy, wants #{n('R')}",
-             "REJ": f"REJ resend from #{n('R')}", "SABM": "SABM connect", "SABME": "SABME connect",
-             "DISC": "DISC disconnect", "UA": "UA ok", "DM": "DM not connected", "FRMR": "FRMR frame error",
-             "UI": ""}.get(kind, kind)
-    info = m[6].rstrip("\r\n").replace("\r", "\n") if kind in ("I", "UI") else ""
-    return {"src": m[1], "dst": m[2], "path": m[3].split(",") if m[3] else [], "frame": frame, "info": info}
-
-
 @dataclass
 class Frame:
     src: str
@@ -51,6 +34,7 @@ class Frame:
     info: bytes = b""
     pid: int | None = NO_L3_PID
     control: int = UI_CONTROL
+    cmd: bool | None = None  # AX.25 v2 command (True) or response (False), from the C bits; None if unknown
 
     @property
     def is_ui(self) -> bool:
@@ -106,11 +90,13 @@ def _call(chunk: bytes) -> tuple[str, int]:
 
 def decode(raw: bytes) -> Frame:
     calls: list[str] = []
+    cbits: list[int] = []
     i = 0
     while True:
         if i + 7 > len(raw):
             raise ValueError("truncated address field")
         call, b = _call(raw[i:i + 7])
+        cbits.append(b & 0x80)
         if len(calls) >= 2 and b & 0x80:
             call += "*"
         calls.append(call)
@@ -127,4 +113,5 @@ def decode(raw: bytes) -> Frame:
         pid, info = raw[i + 1], raw[i + 2:]
     else:
         pid, info = None, b""
-    return Frame(src=calls[1], dst=calls[0], path=calls[2:], info=info, pid=pid, control=control)
+    cmd = True if cbits[0] and not cbits[1] else False if cbits[1] and not cbits[0] else None
+    return Frame(src=calls[1], dst=calls[0], path=calls[2:], info=info, pid=pid, control=control, cmd=cmd)

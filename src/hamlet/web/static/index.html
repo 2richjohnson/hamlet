@@ -1125,7 +1125,7 @@ function addMonitor(e) {
   if ($("#monpause").checked) return;
   const d = document.createElement("div"); d.className = e.dir; d.dataset.ch = e.channel;
   d.dataset.mine = monMine(e) ? "1" : "";
-  d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()}${e.auto ? " (auto)" : ""} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}${e.frame ? " [" + e.frame + "]" : ""}: ${e.info}`;
+  d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()}${e.auto ? " (auto)" : ""}${e.heard_on ? " (heard on " + e.heard_on + ")" : ""} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}${e.frame ? " [" + e.frame + "]" : ""}: ${e.info}`;
   d.style.display = monShown(d) ? "" : "none";  // kept even when hidden, so changing the filter shows it
   const m = $("#monitor"); m.prepend(d); while (m.children.length > 800) m.lastChild.remove();
   clearTimeout(addMonitor.t); addMonitor.t = setTimeout(monFilter, 300);

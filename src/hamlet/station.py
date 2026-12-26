@@ -15,7 +15,7 @@ from . import aprs
 from .agw import AgwDecoder, AgwFrame, pack
 from .vara import VaraLink
 from .links import MessageLink, TextEvent, load_profile
-from .ax25 import Frame, agw_monitor_text, decode, encode, frame_label
+from .ax25 import Frame, decode, encode, frame_label
 from .bus import Bus
 from .config import Channel, Config
 from .engine import Engine, Reply
@@ -334,17 +334,13 @@ class Station:
         return "sent"
 
     def _monitor(self, d: str, ch: Channel | None, f: Frame) -> None:
-        self.bus.publish("monitor", dir=d, channel=ch.key if ch else "?", net=self.net_of(ch.key) if ch else "", src=f.src, dst=f.dst,
-                         path=f.path, info=_txt(f.info), frame=frame_label(f.control))
-
-    def _monitor_sent(self, ch: Channel | None, text: str) -> None:
-        """A connected-mode frame Direwolf sent for us (AGW 'T'): connects, the sysop's text, acks, polls. UI frames
-        are left out: HAMLET sends those over KISS and already shows them."""
-        p = agw_monitor_text(text)
-        if not p or not p["frame"]:
-            return
-        self.bus.publish("monitor", dir="tx", channel=ch.key if ch else "?", net=self.net_of(ch.key) if ch else "",
-                         src=p["src"], dst=p["dst"], path=p["path"], info=p["info"], frame=p["frame"])
+        # Direwolf (1.7) doesn't report the connected-mode frames it sends for us (AGW 'T' is UI frames only), so
+        # our own connects, text, acks and polls show up only where another receiver (the SDR monitor) hears them:
+        # shown as TX, heard on the SDR, which is also proof they went out.
+        sdr = d == "rx" and ch is not None and (ch.receive_only or ch.remote) and self._mine(f.src)
+        self.bus.publish("monitor", dir="tx" if sdr else d, channel=ch.key if ch else "?", net=self.net_of(ch.key) if ch else "",
+                         src=f.src, dst=f.dst, path=f.path, info=_txt(f.info), frame=frame_label(f.control, f.cmd),
+                         **({"heard_on": "SDR"} if sdr else {}))
 
     def _on_air(self, ch: Channel) -> bool:
         """Is this mode the one its radio is on? (Modes of one radio share a Direwolf channel.)"""
@@ -1360,7 +1356,6 @@ class Station:
         remote, own = f.call_from.upper(), f.call_to.upper()
         ch = self.cfg.by_port(f.port)
         if f.kind == "T":  # a frame Direwolf just transmitted (monitoring)
-            self._monitor_sent(ch, _txt(f.data))
             m = re.search(r"Fm (\S+) To (\S+)[^<]*<SABM", _txt(f.data))
             if m and (f.port, m[2].upper()) in self._pending_out:
                 key = (f.port, m[2].upper())
