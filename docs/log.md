@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-26 (evening) KE0GB-1 attempt 3
+- **Banner came through:** `[BPQ-6.0.26.1-B2FWIHJM$] Welcome to KE0GB's BPQ BBS on the Raspb…` (text #0, #1). Then
+  none of KE0GB-1's frames #2 onward decoded in 2 minutes, though its short RR polls did, and it acked Rich's `I`.
+  The link dropped after 10 retries (DM).
+- The connect took 7 SABMs (~1.5 min). SABME got FRMR (BPQ doesn't do AX.25 v2.2) and Direwolf fell back to SABM.
+- Even with FRACK 12, Direwolf's polls came every 3–9 s once connected. Direwolf adapts its retry timer to the round
+  trip it measures, so FRACK only sets where it starts.
+- **Found:** Direwolf 1.7 sends AGW `T` (own frames) for UI frames only (wb2osz/direwolf#585), so the Monitor's
+  "sent frames" from `502ff17` never showed. They now come from the SDR monitor's copy, marked
+  `TX (heard on SDR)` (`0696c81`). P/F now reads "poll" or "final" from the C bits. The old "calling … (attempt n)"
+  Terminal counter depended on `T`, so it has never worked on real Direwolf.
+
 ## 2026-12-26 (evening) HF packet fixes, live on .187 (`502ff17`)
 - The Terminal had sent `?`/`BBS`/`MH`/`I` (the server's event history shows the echoes), but KE0GB-1's text never
   decoded. Likely cause: **FRACK 5** made W4ERJ-7 poll every 6–7 s, keying up over KE0GB-1's long 300-baud replies.
