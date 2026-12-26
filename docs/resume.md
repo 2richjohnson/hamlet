@@ -29,6 +29,10 @@ Paused 2026-12-24 night after relay chat (to-do 53 piece 3, built and deployed).
   (`text.get_rx`, display only, never answered). **CW is thin:** fldigi-cw copies one signal at 14.060 with squelch 30,
   so mostly noise; the real CW source is the skimmer (to-do 51), which can feed the same pane. Olivia copied a real
   N0AN/K5US QSO 2026-12-24.
+- **RSID on the SDR Olivia** (`6675cd7`, live 2026-12-26): `rsid = true` on `olisdr` (listen-only channels only;
+  config refuses it elsewhere). fldigi-oli on .232 has RSIDWIDESEARCH 1 + DISABLE_RSID_WARNING_DIALOG_BOX 1
+  (backup `fldigi_def.xml.pre-rsid`); .187 config backup `hamlet.toml.pre-rsid`. HAMLET polls fldigi every 5 s:
+  another Olivia format -> shown ("... (RSID)", log kind `rsid`); another family -> put back; 15 quiet min -> home.
 - **SDR monitor band switch** (`c1c582a`, live; monitor Pi now **.232**): Dashboard "SDR monitor" bar with
   20/40/80 m buttons. sdrmulti `--band` presets (40: centre 7.055, JS8 7.078, PSK 7.070, Olivia 7.072, CW 7.0293;
   80: centre 3.557, JS8 3.578, PSK 3.580, Olivia 3.5815, CW 3.5293; HF packet quiet off 20 m), live retune via
