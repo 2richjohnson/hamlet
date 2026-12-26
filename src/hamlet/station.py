@@ -15,7 +15,7 @@ from . import aprs
 from .agw import AgwDecoder, AgwFrame, pack
 from .vara import VaraLink
 from .links import MessageLink, TextEvent, load_profile
-from .ax25 import Frame, decode, encode
+from .ax25 import Frame, agw_monitor_text, decode, encode, frame_label
 from .bus import Bus
 from .config import Channel, Config
 from .engine import Engine, Reply
@@ -138,6 +138,9 @@ class Station:
         self._live_inflight: set[int] = set()
         self.sessions: dict[str, PktSession] = {}
         self.terms: dict[str, TermSession] = {}
+        # The Terminal's screen, kept here so a reloaded or reconnected console can show what it missed
+        self.term_log: collections.deque = collections.deque(maxlen=400)
+        bus.taps.append(lambda ev: self.term_log.append(ev) if ev.get("type") == "term" else None)
         self._pending_out: set[tuple[int, str]] = set()
         self._attempts: dict[tuple[int, str], int] = {}
         self.pages: dict[str, float] = {}
@@ -332,7 +335,16 @@ class Station:
 
     def _monitor(self, d: str, ch: Channel | None, f: Frame) -> None:
         self.bus.publish("monitor", dir=d, channel=ch.key if ch else "?", net=self.net_of(ch.key) if ch else "", src=f.src, dst=f.dst,
-                         path=f.path, info=_txt(f.info))
+                         path=f.path, info=_txt(f.info), frame=frame_label(f.control))
+
+    def _monitor_sent(self, ch: Channel | None, text: str) -> None:
+        """A connected-mode frame Direwolf sent for us (AGW 'T'): connects, the sysop's text, acks, polls. UI frames
+        are left out: HAMLET sends those over KISS and already shows them."""
+        p = agw_monitor_text(text)
+        if not p or not p["frame"]:
+            return
+        self.bus.publish("monitor", dir="tx", channel=ch.key if ch else "?", net=self.net_of(ch.key) if ch else "",
+                         src=p["src"], dst=p["dst"], path=p["path"], info=p["info"], frame=p["frame"])
 
     def _on_air(self, ch: Channel) -> bool:
         """Is this mode the one its radio is on? (Modes of one radio share a Direwolf channel.)"""
@@ -1348,6 +1360,7 @@ class Station:
         remote, own = f.call_from.upper(), f.call_to.upper()
         ch = self.cfg.by_port(f.port)
         if f.kind == "T":  # a frame Direwolf just transmitted (monitoring)
+            self._monitor_sent(ch, _txt(f.data))
             m = re.search(r"Fm (\S+) To (\S+)[^<]*<SABM", _txt(f.data))
             if m and (f.port, m[2].upper()) in self._pending_out:
                 key = (f.port, m[2].upper())

@@ -341,6 +341,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             "qrv": h.store.qrv_list(20),
             "messages": h.store.all_messages(300),
             "events": list(h.bus.history)[-300:],
+            "term_log": list(h.station.term_log),
             "sim": dw is not None,
             "sim_js8": js8 is not None,
             "rig": rig_info(),

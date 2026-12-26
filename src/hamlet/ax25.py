@@ -6,6 +6,42 @@ from dataclasses import dataclass, field
 UI_CONTROL = 0x03
 NO_L3_PID = 0xF0
 
+_U_NAMES = {0x2F: "SABM", 0x6F: "SABME", 0x43: "DISC", 0x63: "UA", 0x0F: "DM", 0x87: "FRMR", 0x03: "", 0xAF: "XID",
+            0xE3: "TEST"}
+
+
+def frame_label(control: int) -> str:
+    """A short plain label for a connected-mode frame, for the Monitor ("" for UI frames). Modulo-8 control."""
+    pf = " · poll" if control & 0x10 else ""
+    if control & 0x01 == 0:  # I-frame: the text itself
+        return f"text #{(control >> 1) & 7}"
+    nr = (control >> 5) & 7
+    if control & 0x03 == 0x01:  # S-frames
+        kind = (control >> 2) & 3
+        return {0: f"RR ack, wants #{nr}", 1: f"RNR busy, wants #{nr}", 2: f"REJ resend from #{nr}",
+                3: f"SREJ #{nr}"}[kind] + pf
+    name = _U_NAMES.get(control & 0xEF, f"U {control:#04x}")
+    return {"SABM": "SABM connect", "SABME": "SABME connect", "DISC": "DISC disconnect", "UA": "UA ok",
+            "DM": "DM not connected", "FRMR": "FRMR frame error"}.get(name, name)
+
+
+def agw_monitor_text(text: str) -> dict | None:
+    """Parse Direwolf's AGW monitor text for a frame it sent ('T'):
+    ' 1:Fm W4ERJ-7 To KE0GB-1 Via X <I C S0 R0 pid=F0 Len=2 >[21:07:23]\\r?\\r' -> src, dst, path, frame, info."""
+    import re
+    m = re.search(r"Fm (\S+) To (\S+)(?: Via (\S+))?\s*<(\w+)([^>]*)>(?:\[[^\]]*\])?\r?(.*)", text, re.S)
+    if not m:
+        return None
+    kind, rest = m[4].upper(), m[5]
+    n = lambda k: (re.search(rf"\b{k}(\d+)", rest) or [None, "?"])[1]
+    poll = " · poll" if re.search(r"\bP\b", rest) else ""
+    frame = {"I": f"text #{n('S')}", "RR": f"RR ack, wants #{n('R')}{poll}", "RNR": f"RNR busy, wants #{n('R')}",
+             "REJ": f"REJ resend from #{n('R')}", "SABM": "SABM connect", "SABME": "SABME connect",
+             "DISC": "DISC disconnect", "UA": "UA ok", "DM": "DM not connected", "FRMR": "FRMR frame error",
+             "UI": ""}.get(kind, kind)
+    info = m[6].rstrip("\r\n").replace("\r", "\n") if kind in ("I", "UI") else ""
+    return {"src": m[1], "dst": m[2], "path": m[3].split(",") if m[3] else [], "frame": frame, "info": info}
+
 
 @dataclass
 class Frame:

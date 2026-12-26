@@ -86,7 +86,9 @@ def direwolf_conf(cfg: Config, instance: int = 0) -> str:
             out += ["# HF packet (Network 105 norms): short frames, one at a time.",
                     *(["# Note: Direwolf's connected-mode settings below are global (they apply to every channel)."]
                       if len(groups) > 1 else []),
-                    "PACLEN 60", "MAXFRAME 1", "FRACK 5", "RETRY 10"]
+                    "# FRACK: seconds to wait for an ack before asking again. At 300 baud a long reply is on the air for",
+                    "# several seconds; a short FRACK keys up over it (and the radio can't hear while it sends).",
+                    "PACLEN 60", "MAXFRAME 1", "FRACK 12", "RETRY 10"]
         out.append("")
     out += [f"AGWPORT {inst.agw_port}", f"KISSPORT {inst.kiss_port}", ""]
     return "\n".join(out)

@@ -50,8 +50,10 @@ def net_label(mhz: float | None, mode: str | None = None) -> str:
 
 
 MODES = ("PKTLSB", "PKTUSB", "LSB", "USB", "CW", "FM", "PKTFM", "AM")
-PASSBAND = {"PKTUSB": 3000, "USB": 3000, "LSB": 3000, "PKTLSB": 500, "CW": 500}  # Hz; JS8/VARA need the
-# full 3 kHz, 300-baud packet is happier narrow. Radios otherwise pick their own default (often 500 in DATA).
+PASSBAND = {"PKTUSB": 3000, "USB": 3000, "LSB": 3000, "PKTLSB": 1200, "CW": 500}  # Hz; JS8/VARA need the
+# full 3 kHz, 300-baud packet is happier narrow, but not 500: radios centre that filter on 1500 Hz and the tones are
+# 1600/1800, so the 1800 Hz tone sat on the edge (FT-991A: ~19 dB down). 1200 Hz (the FT-991A rounds 1000 up to it)
+# passes ~800-2100 Hz on radios centred at 1500. Radios otherwise pick their own default (often 500 in DATA).
 STALE_S = 10  # older readings are not trusted by the guard
 
 

@@ -1125,7 +1125,7 @@ function addMonitor(e) {
   if ($("#monpause").checked) return;
   const d = document.createElement("div"); d.className = e.dir; d.dataset.ch = e.channel;
   d.dataset.mine = monMine(e) ? "1" : "";
-  d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()}${e.auto ? " (auto)" : ""} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}: ${e.info}`;
+  d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()}${e.auto ? " (auto)" : ""} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}${e.frame ? " [" + e.frame + "]" : ""}: ${e.info}`;
   d.style.display = monShown(d) ? "" : "none";  // kept even when hidden, so changing the filter shows it
   const m = $("#monitor"); m.prepend(d); while (m.children.length > 800) m.lastChild.remove();
   clearTimeout(addMonitor.t); addMonitor.t = setTimeout(monFilter, 300);
@@ -1180,6 +1180,14 @@ $("#chatsend").onclick = async () => {
 $("#chattext").onkeydown = e => { if (e.key === "Enter") $("#chatsend").click(); };
 
 // --- terminal
+// Rebuild the screen from the station's copy (after a reload or a dropped connection, so nothing goes missing)
+function termRebuild() {
+  const log = (S && S.term_log) || []; if (!log.length) return;
+  const call = termCall || log[log.length - 1].call; termCall = call;
+  $("#tscreen").textContent = "";
+  log.filter(e => e.call === call).forEach(e => termOut(e.dir === "out" ? "> " + e.text : e.text + (/[\n\r]$/.test(e.text) ? "" : "\n")));
+  const last = log.filter(e => e.call === call && e.state).pop(); if (last) termState(last);
+}
 function termOut(t) { const s = $("#tscreen"); s.textContent += t.replace(/\r/g, "\n"); s.scrollTop = 1e9; }
 $("#tconn").onclick = async () => {  // "K1AJD-7" or "K1AJD-7 VIA KP2L-10" (through a digipeater; "V" works too)
   const w = $("#tcall").value.trim().toUpperCase().replace(/^C(ONNECT)?\s+/, "").split(/[\s,]+/).filter(Boolean);
@@ -2461,19 +2469,23 @@ function mwfStart() {
 }
 function mwfStop() { Object.values(MWF).forEach(m => { if (m.ws) { const w = m.ws; m.ws = null; w.close(); } }); if (LS.tile && LS.tile !== "main") lsOff(); }
 // --- listen: play one radio's receive audio (the same 8 kHz stream the waterfall draws). Receive only: nothing goes back.
-const LS = {tile: null, ctx: null, gain: null, next: 0};
+const LS = {tile: null, ctx: null, gain: null, next: 0, rms: 0};
 function lsBtns() { document.querySelectorAll(".lsb").forEach(b => { const on = b.id === "ls-" + LS.tile; b.classList.toggle("on", on); b.textContent = on ? "🔇" : "🔊"; b.title = on ? "Stop listening" : "Listen to this radio"; }); }
-function lsOff() { LS.tile = null; LS.next = 0; lsBtns(); }
+function lsOff() { LS.tile = null; LS.next = 0; LS.rms = 0; lsBtns(); }
 function lsToggle(tile) {
   if (LS.tile === tile) { lsOff(); return; }
   if (!LS.ctx) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { toast("This browser can't play audio"); return; }
-    LS.ctx = new AC(); LS.gain = LS.ctx.createGain(); LS.gain.gain.value = 0.9; LS.gain.connect(LS.ctx.destination);
+    // Auto level: radios and modes differ a lot (a 500 Hz packet filter passes far less noise than JS8's 3 kHz), so
+    // the gain follows the audio to one listening level; a limiter catches sudden strong signals.
+    LS.ctx = new AC(); LS.gain = LS.ctx.createGain(); LS.gain.gain.value = 0.9;
+    const lim = LS.ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.ratio.value = 12;
+    LS.gain.connect(lim); lim.connect(LS.ctx.destination);
   }
   LS.ctx.resume();
   const streaming = tile === "main" ? !!WF.ws : !!(MWF[tile] && MWF[tile].ws);
   if (!streaming) { if (!WF.ws) $("#wfgo").click(); else mwfStart(); }  // start the waterfalls first (starting resets them)
-  LS.tile = tile; LS.next = 0; lsBtns();
+  LS.tile = tile; LS.next = 0; LS.rms = 0; lsBtns();
   toast("🔊 Listening (about half a second behind the radio)");
 }
 function lsFeed(f) {
@@ -2482,6 +2494,11 @@ function lsFeed(f) {
   if (LS.next < now + 0.05 || LS.next > now + 1.5) LS.next = now + 0.35;  // start, or catch up after a gap: a small cushion against jitter
   const b = c.createBuffer(1, f.length, WFRATE); b.copyToChannel ? b.copyToChannel(f, 0) : b.getChannelData(0).set(f);
   const src = c.createBufferSource(); src.buffer = b; src.connect(LS.gain); src.start(LS.next); LS.next += b.duration;
+  let s = 0; for (let i = 0; i < f.length; i++) s += f[i] * f[i];
+  const r = Math.sqrt(s / f.length);  // follow loud audio fast, quiet audio slowly
+  LS.rms = !LS.rms ? r : r > LS.rms ? LS.rms * 0.5 + r * 0.5 : LS.rms * 0.97 + r * 0.03;
+  const g = Math.min(30, Math.max(0.3, 0.1 / (LS.rms + 1e-6)));  // aim for about -20 dBFS
+  LS.gain.gain.setTargetAtTime(g, LS.next - b.duration, 0.2);
 }
 function mwfRow(k, x) {
   const m = MWF[k], cv = $("#mwf-" + k + " canvas"), ctx = cv && cv.getContext && cv.getContext("2d"); if (!ctx) return;
@@ -3233,9 +3250,10 @@ function connectWS() {
   const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
   ws.onmessage = m => onEvent(JSON.parse(m.data));
   ws.onclose = () => setTimeout(connectWS, 2000);
-  ws.onopen = refresh;
+  ws.onopen = () => refresh().then(termRebuild);
 }
 refresh().then(() => {
+  termRebuild();
   (S.events || []).forEach(e => { if (e.type === "monitor") addMonitor(e); else addActivity(e); });
   const start = (S.console && S.console.start_tab) || "flow", b = document.querySelector(`nav button[data-t=${start}]`);
   if (b && start !== "dash") b.click();   // the tab chosen under Workflow: "Open HAMLET on"
