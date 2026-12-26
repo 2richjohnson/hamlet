@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-26 FT-991A receive audio
+- Rich: the FT-991A waterfall was too quiet. The USB CODEC has no capture control (only playback `PCM`), so the gain
+  has to come from the radio: menu **073 DATA OUT LEVEL 50 → 100** (CAT `EX073100;`, receive only). On 14.105
+  PKTLSB (Net 105 packet) the input went from −66 to −29 dBFS RMS (peak −14, no clipping). Preamp still IPO, ATT
+  off, RF gain max. `jf8call` was stopped (since 09:17).
+
 ## 2026-12-26 Games ideas
 - New page [Games (idea)](games.md). **Link hunt** (Rich's idea): a player sends `HUNT` over JS8 and gets live
   targets (HAMLETs, BBSes, chatters HAMLET has heard); points for links HAMLET can confirm, most for a real
