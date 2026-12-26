@@ -846,6 +846,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                                                                     mhz=c.freqs[0][0], side=c.freqs[0][1])
                     if h.station.sdr_off.get(c.key):
                         st["quiet"] = f"nothing to decode on {h.station.sdr_off[c.key]} m"
+                    else:  # (the view can share dicts with the saved state: an old "quiet" must not stick)
+                        st.pop("quiet", None)
         return v
 
     @app.post("/api/onair", dependencies=A)

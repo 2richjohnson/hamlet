@@ -142,3 +142,8 @@ def test_dashboard_tiles_follow_the_band(mon):
     st = {m["channel"]: v["state"].get(r["key"]) for r in v["radios"] for m in r["modes"]}
     assert st["olisdr"]["mhz"] == 3.5815 and "quiet" not in st["olisdr"]
     assert st["js8sdr"]["quiet"] == "nothing to decode on 80 m"
+    # back on a band where it has a frequency: the old "quiet" must not stick
+    assert c.post("/api/sdr/band", json={"monitor": f"127.0.0.1:{fm.port}", "band": "40"}).status_code == 200
+    v = c.get("/api/onair").json()
+    st = {m["channel"]: v["state"].get(r["key"]) for r in v["radios"] for m in r["modes"]}
+    assert "quiet" not in st["js8sdr"]
