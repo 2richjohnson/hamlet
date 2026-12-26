@@ -655,6 +655,14 @@ Everything on it is **receive only**; linger is on.
     no encryption, callsign IDs; or MeshCom) is ham-to-ham and could cross freely. No 433 LoRa activity seen locally
     yet (our 144.39 receiver can't hear LoRa anyway). Mockup + Rich's OK before building.
 
+56. **TO DO (agreed 2026-12-26): report the SDR monitor's decodes to PSKReporter.** Spots heard by the monitor Pi
+    (Olivia, PSK31, JS8, CW; whichever band the SDR band switch is on) sent as W4ERJ, receiver locator EM93cs,
+    antenna "long wire / RSP1A". Receive only: fine unattended. Reuse the existing heard events (`HeardScanner` hits,
+    JS8 spots) with the dial + audio offset as the frequency; PSKReporter's UDP IPFIX format (report.pskreporter.info
+    :4739), batched every ~5 min, one report per call/band/mode per 30 min (their rule). Switch in Switchboard,
+    default off. CW only with the twice-seen rule; skip calls that fail the callsign shape. Small add-on, not a
+    subsystem: tests against a fake collector first.
+
     **PIECE 1 BUILT + DEPLOYED to .228 (2026-12-24, `7ff2717`):** Operate v2 = one pane per radio whose current mode is
     JS8/fldigi/APRS (derived from `/api/onair` state; follows Go, never retunes), side by side or one at a time
     (`[console] op_layout`), stations as chips, on-air preview (JS8 sanitizer, APRS split), macros, per-pane STOP TX,
