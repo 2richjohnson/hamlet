@@ -7,6 +7,12 @@ Newest first.
   has to come from the radio: menu **073 DATA OUT LEVEL 50 → 100** (CAT `EX073100;`, receive only). On 14.105
   PKTLSB (Net 105 packet) the input went from −66 to −29 dBFS RMS (peak −14, no clipping). Preamp still IPO, ATT
   off, RF gain max. `jf8call` was stopped (since 09:17).
+- Over longer samples the level was −42 to −53 dBFS, with a few signal bursts near −29 that the first reading caught. **Found a bug:** HAMLET sets
+  `PKTLSB 500`, and the FT-991A centres that filter on 1500 Hz (EX065 OTHER SHIFT 1500), so it passes about 1250–1750
+  Hz. The 300-baud mark tone at 1800 Hz was about 19 dB down. Live fix: **IF SHIFT +200** (CAT `IS0+0200;`), which
+  moves the passband to 1450–1950 Hz. It doesn't change the dial or TX. It may reset on a mode change or when the knob is turned. Needs a
+  code fix (rig.py: shift with the 500 Hz filter, or a wider PKTLSB passband). The console's "quiet" warning
+  (< −45 dBFS) is misleading on a 500 Hz filter, because only 500 Hz of noise comes through.
 
 ## 2026-12-26 Games ideas
 - New page [Games (idea)](games.md). **Link hunt** (Rich's idea): a player sends `HUNT` over JS8 and gets live
