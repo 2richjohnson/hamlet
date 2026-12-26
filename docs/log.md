@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-26 (night) KF7PSM-1 attempt, SDR vs FT-991A
+- W4ERJ-7 → KF7PSM-1 (LVMESH node) **connected** at 22:39:17 and got `LVMESH:KF7PSM-7} Connected to KF7PSM-1`. At
+  22:39:22 the **rig was retuned to 14.1047** (probably a waterfall click). That put both sides 300 Hz off: nothing
+  decoded either way (the SDR lost our frames too), and Direwolf dropped the link at 22:41:57. Idea: block or confirm
+  click-to-tune while a connected session is up on that radio.
+- KF7PSM sends **FX.25**; Direwolf decodes it with error correction (SDR log: "FX.25", bytes fixed per decoder).
+- 21:46–22:39Z, the FT-991A on the improved long wire decoded **37** frames, the SDR **20** (11 both, 26 FT-991A only,
+  8 SDR only). In the afternoon on the vertical it was about 1 vs 15.
+
 ## 2026-12-26 (evening) Multi-decoder test: inconclusive, not switched
 - Rich asked whether other TNCs do better on HF 300 baud. Short answer: only a little. With no FEC, a deep fade loses the frame
   on any TNC. UZ7HO SoundModem / QtSoundModem has a good HF reputation (word of mouth). It speaks KISS/AGW, so an A/B
