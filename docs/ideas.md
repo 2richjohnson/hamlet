@@ -52,3 +52,57 @@ monitored this way (needs a modem per band). Pi 4 too slow for a wide multi-band
 per mode: JS8, PSK31, VARA HF monitor via XARA `--monitor`, later HF packet and CW decoders), band picked in the
 console. Built: JS8 + PSK31 on 20 m (see resume "SDR monitor Pi"). VARA monitor too heavy for a Pi 4.
 
+## Noodled 2026-12-26 (not agreed; ideas only)
+
+### Bring your own modem ("modem 99")
+A new mode plugs into HAMLET instead of hunting for users on a calling frequency: it gets MSG, CALL, relay chat, the
+map and Monitor at once, and APRS/JS8 hams can reach its users. Two ways in: **KISS** if it carries AX.25 (nearly
+free), or a small **JSON-lines modem protocol** (`hello`, `rx`, `tx`, `tx_done`/`tx_fail`, `busy`, `stop`).
+The modem runs as its own program; **the guard approves every transmission**; HAMLET can do the station ID. Ship a
+written spec, a fake reference modem and a conformance test, not a plug-in system.
+
+### Replaceable parts
+Every piece replaceable through published interfaces: rigctld (rig), KISS / modem protocol (modems), a versioned
+`/api/v1` + event stream (web pages), per-tab override folder (`~/.local/share/hamlet/web/map/` replaces the map),
+conformance tests per interface (`hamlet test rig`), scoped tokens for add-ons. The **guard is not casually
+swappable** (it carries the Part 97 load). Keep the core one program; separate only at the published interfaces.
+See also [Protocol audit](protocol-audit.md) and the draft spec on w4erj.com/spec.
+
+### Waterfall ID ("Video ID")
+fldigi can paint the mode name or a short text (`W4ERJ HAMLET`) on the waterfall at the start of an over, in PSK31,
+Olivia or any fldigi mode; anyone reads it by eye. Needs: a per-mode setting (off by default), its 500 Hz limit,
+the guard counting the wider start (§97.221(c) ≤ 500 Hz for unattended replies), and TX timing allowing the extra
+seconds. Same family as the CW beacon (to-do 52). Full pictures painted on the waterfall are an *image* emission:
+phone/image segments only, so not on the data frequencies.
+
+### Pictures
+- **Best fit:** an image attachment over **VARA** (or packet) as a file: minutes, error-free. Small feature.
+- fldigi's own picture modes (FSQ, MFSK16/32, THOR, IFKP) work today with no HAMLET code: analog-style, noisy but
+  graceful.
+- Not over JS8: ~5-15 bit/s, a thumbnail takes 15-45 min and ties up 14.078.
+- **Text pictures** (below) for the slow modes.
+
+### Text pictures for slow modes
+Pictures made of characters, so they ride any text mode and stay readable without software:
+**ASCII art** (the old RTTY-art tradition; a 40x16 picture is ~650 characters: ~2 min on PSK31, ~5 min Olivia
+8/250), **vector drawing commands** (a page says `LINE 0,0 40,10 / CIRCLE 20,8 5 / TEXT 2,2 EM93` and a client
+draws it: a simple map is ~200 characters; prior art: NAPLPS, the 1980s videotex format), and a tiny **1-bit
+bitmap** as run-length text for icons. Fits the microsite: a page could carry an optional `@art:` block served only
+on fast modes, and a drawing block a client renders. Decide later whether it's worth it.
+
+### Games (an add-on, not core)
+Turn-based games over any mode with HAMLET as referee and post office: **chess** first (`CHESS K1ABC NEW`,
+`CHESS e4`, `CHESS BOARD`; moves checked by a chess library, games saved as PGN), then checkers, tic-tac-toe,
+Battleship, a daily word puzzle, a **ham licence quiz**, a grid-square hunt. Playable by typing (no client), with an
+optional board page using the API. Correspondence pace (store-and-forward, not relay chat); keep rapid play off
+144.390. Messages between hams: no wagering, plain text, identified; HF outside the automatic-control segments only
+while attended. Build as the **first add-on** once the extensibility work exists (`x-W4ERJ-chess/0`).
+
+### Other ideas from today
+- PSKReporter reporting from the SDR monitor: on the to-do list (56).
+- Pi Zero (no Wi-Fi) jobs: fill-in digipeater for W4ERJ only (`DIGIPEAT 0 0 ^WIDE1-1$ ^WIDE1-1$` + `FILTER 0 0
+  b/W4ERJ*`), APRS tracker, APRS weather/telemetry, a small 2 m packet node, a test beacon, a GPS time server.
+  Build the card on the .220 Pi (32-bit OS), read-only filesystem, then move it.
+- A second SDR in the workshop: one network (workshop router as an access point), watch for powerline-adapter noise
+  on HF.
+
