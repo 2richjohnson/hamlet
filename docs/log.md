@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-26 (evening) HF packet fixes, live on .187 (`502ff17`)
+- The Terminal had sent `?`/`BBS`/`MH`/`I` (the server's event history shows the echoes), but KE0GB-1's text never
+  decoded. Likely cause: **FRACK 5** made W4ERJ-7 poll every 6–7 s, keying up over KE0GB-1's long 300-baud replies.
+  Now **FRACK 12** (generated config, so it sticks).
+- **PKTLSB filter 500 → 1200 Hz** (code). The FT-991A gives 1200 for 1000; it passes ~800–2100 Hz, both tones within
+  ~3 dB, no IF shift needed. IF shift set back to 0.
+- **Monitor:** shows the connected-mode frames Direwolf sends for us (AGW `T`) as TX lines, and labels every
+  frame: `[SABM connect]`, `[UA ok]`, `[text #0]`, `[RR ack, wants #1 · poll]`, `[DM not connected]`.
+- **Terminal:** the station keeps the screen (`term_log`, 400 lines). The console rebuilds it on load and after a
+  dropped WebSocket, so lines aren't lost.
+- **Listen:** auto level (gain follows the audio to about −20 dBFS, ×0.3–×30, plus a limiter). The 500 Hz packet
+  audio was much quieter than JS8's 3 kHz.
+- Rich has the FT-991A on an improved long wire. 545 tests pass.
+
 ## 2026-12-26 FT-991A receive audio
 - Rich: the FT-991A waterfall was too quiet. The USB CODEC has no capture control (only playback `PCM`), so the gain
   has to come from the radio: menu **073 DATA OUT LEVEL 50 → 100** (CAT `EX073100;`, receive only). On 14.105
