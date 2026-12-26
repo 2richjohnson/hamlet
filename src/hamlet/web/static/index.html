@@ -363,6 +363,8 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .msel{margin:0 6px 0 2px;white-space:nowrap}
 .sdr-band{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px}
 .sdr-band .seg{display:inline-flex;gap:4px}
+.hclock{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;font-variant-numeric:tabular-nums;font-size:13px;min-width:92px}
+.hclock b{font-weight:600;letter-spacing:.3px}.hclock i{font-style:normal;color:var(--muted,#8b98a5);font-size:11px}
 .sb-relay{border-left-color:var(--teal);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .sb-end{margin-left:auto;padding:2px 10px}
 .sb-d{grid-column:1/-1;font-size:12px;color:var(--muted);margin:-3px 0 4px}
@@ -407,6 +409,7 @@ body.nd-room main{padding-bottom:220px}
   <span class="pill" id="pjs8" style="display:none">JS8</span>
   <span class="pill sim" id="psim" style="display:none">SIMULATOR</span>
   <button class="pill" id="pctl" title="Control state (Part 97). Click to toggle." style="cursor:pointer;background:none">UNATTENDED</button>
+  <div class="hclock" id="hclock" title="Local time (this computer) and UTC"><span><b id="hc-l">--:--</b> <i id="hc-z"></i></span><span><b id="hc-u">--:--</b> <i>UTC</i></span></div>
 </header>
 <div id="annveil"><div class="pop">
   <h3 id="an-t" style="margin:0 0 4px"></h3><div class="small muted" id="an-s"></div>
@@ -787,6 +790,13 @@ let refreshT; function soon() { clearTimeout(refreshT); refreshT = setTimeout(re
 // --- Radio first (onair.py): pick a radio, a band, a mode; Go puts the radio there and runs only that mode
 let OA = null, OAsel = null, OApick = {band: "", channel: ""}, OAtags = {}, OAres = "";
 const OA_SIDE = s => s === "USB" || s === "LSB" ? `${s} (DATA-${s[0]})` : "FM";
+function hClock() {
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  $("#hc-l").textContent = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  $("#hc-u").textContent = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+  $("#hc-z").textContent = (d.toLocaleTimeString("en-US", {timeZoneName: "short"}).split(" ").pop()) || "local";
+}
+setInterval(hClock, 1000); setTimeout(hClock, 0);
 let SDRM = [];  // SDR monitor Pis and their band (receive only)
 async function oaLoad() { try { OA = await api("/api/onair"); } catch (e) { return; }
   try { SDRM = (await api("/api/sdr")).monitors.filter(m => m.bands.length > 1); } catch (e) { SDRM = []; }
