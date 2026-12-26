@@ -76,3 +76,18 @@ class FakeJF8Call:
 
     def sent_text(self) -> list[str]:
         return [m["data"]["text"] for m in self.cmds if m.get("cmd") == "tx.send"]
+
+    def sent_on_air(self) -> list[str]:
+        """What real JF8Call (0.6.6) puts on the air for each tx.send: without a "submode" field it goes through
+        transmitMessage(), which appends " " + a 3-character CRC to any directed message except ACK."""
+        out = []
+        for m in self.cmds:
+            if m.get("cmd") != "tx.send":
+                continue
+            t, d = m["data"]["text"], m["data"]
+            dest, _, body = t.partition(" ")
+            directed = bool(body) and dest.upper() != self.callsign
+            if "submode" not in d and directed and body.split(": ")[-1].strip().upper() != "ACK":
+                t += " CRC"  # stands in for the real checksum characters
+            out.append(t)
+        return out

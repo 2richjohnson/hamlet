@@ -63,7 +63,15 @@ def _txt(b: bytes) -> str:
     return b.decode("utf-8", "replace") if b else ""
 
 
-AUTO_REPLIED = {"SNR?", "INFO?", "GRID?", "STATUS?", "HEARING?"}  # the JS8 program answers these (profile: app_answers)
+AUTO_REPLIED = {"SNR?", "INFO?", "GRID?", "STATUS?", "HEARING?"}
+_JS8_STD_WORDS = {"SNR?", "INFO?", "GRID?", "STATUS?", "HEARING?", "SNR", "INFO", "GRID", "STATUS", "HEARING", "ACK"}
+
+
+def js8_standard(text: str) -> bool:
+    """A standard JS8Call query or answer ("SNR?", "SNR -18", "GRID EM93"...): sent without JF8Call's checksum, so it
+    stays one frame and reads the way JS8Call sends it."""
+    w = text.strip().upper().split()
+    return bool(w) and w[0] in _JS8_STD_WORDS  # the JS8 program answers these (profile: app_answers)
 
 
 US_CALL = __import__("re").compile(r"^(?:[KNW][A-Z]{0,2}|A[A-L][A-Z]?)[0-9][A-Z]{1,3}$")
@@ -809,7 +817,8 @@ class Station:
         if not self._allowed(ch, kind, f"{to} {text}".encode("utf-8", "replace")):
             return False
         link = self.links.get(ch.key)
-        if not link or not link.command("send", to=to, text=text):
+        plain = js8_standard(text) and "send_plain" in getattr(getattr(link, "p", None), "commands", {})
+        if not link or not link.command("send_plain" if plain else "send", to=to, text=text):
             self.bus.publish("error", text=f"{ch.name}: program not connected")
             return False
         self._js8_ours[ch.key] = time.time()
