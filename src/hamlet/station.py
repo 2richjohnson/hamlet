@@ -865,6 +865,7 @@ class Station:
     def _sdr_apply(self, mon: str, st: dict) -> None:
         if not st.get("ok") or not st.get("band"):
             return
+        moved = (self._sdr.get(mon) or {}).get("band") not in (None, st["band"])
         self._sdr[mon] = st
         rx = st.get("rx") or {}
         for ch, name in self._sdr_chans(mon):
@@ -879,6 +880,8 @@ class Station:
             side = (self._sdr_home[ch.key].split() + ["USB"])[1]
             f = f"{dial / 1e6:.4f}"
             ch.freq = (f[:-1] if f.endswith("0") else f) + " " + side
+        if moved:  # every open console redraws (the one that clicked does anyway; others and poll-found moves too)
+            self.bus.publish("sdr_band", monitor=mon, band=st["band"], text=f"SDR monitor now on {st['band']} m")
 
     def sdr_monitors(self) -> list[dict]:
         from .sdrband import monitor_of
@@ -906,7 +909,6 @@ class Station:
             return False, st
         self._sdr_apply(mon, st)
         self.store.log("sdr", "sdr", f"SDR monitor {mon} on {band} m")
-        self.bus.publish("site", text=f"SDR monitor now on {band} m")
         return True, st
 
     async def _sdr_loop(self) -> None:

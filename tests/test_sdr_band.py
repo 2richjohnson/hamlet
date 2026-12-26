@@ -147,3 +147,17 @@ def test_dashboard_tiles_follow_the_band(mon):
     v = c.get("/api/onair").json()
     st = {m["channel"]: v["state"].get(r["key"]) for r in v["radios"] for m in r["modes"]}
     assert "quiet" not in st["js8sdr"]
+
+
+async def test_a_band_change_tells_every_console(mon):
+    """Only the console that clicked used to redraw; a move from another console or found by the poll didn't."""
+    h, fm = mon
+    q = h.bus.subscribe()
+    mon_id = f"127.0.0.1:{fm.port}"
+    await h.station.sdr_refresh()                     # learn where it is: not a move
+    assert not [e for e in h.bus.history if e["type"] == "sdr_band"]
+    ok, _ = await h.station.sdr_set_band(mon_id, "80")
+    assert ok
+    ev = [e for e in h.bus.history if e["type"] == "sdr_band"]
+    assert len(ev) == 1 and ev[0]["band"] == "80"
+    h.bus.unsubscribe(q)

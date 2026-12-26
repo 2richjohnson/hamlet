@@ -1108,7 +1108,7 @@ function fillPorts() {
 }
 
 // --- monitor & activity
-const ACT = {guard:"⛔ Guard", attend:"Control", notified:"Notice acked", aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", qrv:"QRV", hello:"HELLO"};
+const ACT = {guard:"⛔ Guard", attend:"Control", notified:"Notice acked", aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", sdr_band:"SDR", qrv:"QRV", hello:"HELLO"};
 function monShown(d) {  // a line is shown when it matches the channel filter, the RX/TX choice and "this hamlet only"
   const f = $("#monchan").value, dir = $("#mondir").value;
   return (!f || d.dataset.ch === f) && (!dir || d.className === dir) && (!$("#monmine").checked || d.dataset.mine === "1");
@@ -2442,7 +2442,8 @@ function mwfHead(k) {
   const dial = st && st.mhz ? +st.mhz : f && f.mhz;
   // CW is named by the signal's own frequency (dial + the decoder's audio offset), as hams quote it: 14.060, not 14.059
   const cw = c && c.kind === "keyboard" && c.preset === "cw";
-  el.querySelector(".mwhat").innerHTML = `${esc(live.mode)}${f ? ` · <span class="mono">${cw ? (dial + (c.carrier || 700) / 1e6).toFixed(3) + " CW"
+  el.querySelector(".mwhat").innerHTML = st && st.quiet ? `${esc(live.mode)} · <span class="warnc">${esc(st.quiet)}</span>`  // SDR: no freq on this band
+    : `${esc(live.mode)}${f ? ` · <span class="mono">${cw ? (dial + (c.carrier || 700) / 1e6).toFixed(3) + " CW"
     : dial.toFixed(3) + " " + esc((st && st.side) || f.side || "FM")}</span>` : ""}`;
   const wrap = el.querySelector(".mwfwrap"); wrap.querySelectorAll(".tone").forEach(e => e.remove());
   mwfTones(live).forEach(t => { const d = document.createElement("div"); d.className = "tone"; d.title = `${what} · ${t} Hz audio`;
@@ -3239,6 +3240,7 @@ function onEvent(e) {
     case "rig": if (RIG && e.net && e.net !== RIG.net) soon();
       renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;
     case "heard": mapSoon(); return;
+    case "sdr_band": oaLoad(); soon(); break;  // an SDR monitor moved band (from any console, or noticed by the poll)
     case "sim": simAir(e); return;
     case "chat": (chats[e.call] = chats[e.call] || []).push({dir:e.dir, text:e.text}); if (e.call === chatWho) renderChat(); else soon(); return;
     case "term": if (e.call === termCall || !termCall) { termCall = e.call; termOut(e.dir === "out" ? "> " + e.text : e.text + (e.text.endsWith("\n") || e.text.endsWith("\r") ? "" : "\n")); termState(e); } return;
