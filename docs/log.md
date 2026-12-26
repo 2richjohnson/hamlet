@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-26 (night) SDR packet follows the band to Net 40
+- SDR monitor (.232) 40 m preset: centre **7.055 → 7.063 MHz** and **pkt=7.104** (Net 40, LSB, 1600/1800). Every
+  receiver passes sdrmulti's span checks; the window for the centre is only 7.0624–7.064. Backup
+  `sdr-multi.service.pre-net40`. A restart can hit "no available RSP devices found" once; `Restart=always` gets it
+  back in ~5 s.
+- Net 80 (3.596 **USB**) not added. The pkt receiver is LSB-only. LSB dial 3.5994 would swap mark and space (fine
+  under NRZI), but it would show a dial that doesn't match the published one, and the 80 m centre has to move ≥ 3.5576.
+- Fixed (`8ebc587`): the on-air view wrote "quiet" into the saved state and never cleared it, so SDR · HF packet kept
+  saying "nothing to decode on 40 m" after it got a 40 m frequency.
+- Fixed (`a86d74f`): clicking an SDR card on the Dashboard hid the SDR band buttons.
+
 ## 2026-12-26 (night) KF7PSM-1 attempt, SDR vs FT-991A
 - W4ERJ-7 → KF7PSM-1 (LVMESH node) **connected** at 22:39:17 and got `LVMESH:KF7PSM-7} Connected to KF7PSM-1`. At
   22:39:22 the **rig was retuned to 14.1047** (probably a waterfall click). That put both sides 300 Hz off: nothing
