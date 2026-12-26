@@ -1,0 +1,141 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+  .card{border:1px solid var(--border);background:var(--card);border-radius:10px;padding:12px 14px}
+  h3{margin:0 0 2px;font-size:15px}
+  .sub{color:var(--muted-foreground);font-size:12px;margin-bottom:8px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted-foreground);margin:8px 0 4px}
+  pre{margin:0;font:11.5px/1.25 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto;
+      background:color-mix(in srgb,var(--foreground) 5%,transparent);border-radius:6px;padding:8px}
+  pre.wrapx{white-space:pre-wrap;word-break:break-all}
+  .out{display:flex;justify-content:center;align-items:center;padding:6px;border-radius:6px;
+       background:color-mix(in srgb,var(--foreground) 5%,transparent)}
+  .stat{font-size:12px;margin-top:6px}
+  .stat b{color:var(--accent)}
+</style></head><body>
+<div class="wrap">
+
+  <div class="card">
+    <h3>1 · Drawing commands (vector)</h3>
+    <div class="sub">What's sent is the text; a client draws it. A person can still read it.</div>
+    <div class="lbl">Sent on the air</div>
+    <pre id="vsrc"></pre>
+    <div class="lbl">What the client draws</div>
+    <div class="out"><svg id="vout" viewBox="0 0 80 40" width="100%" style="max-width:320px"></svg></div>
+    <div class="stat" id="vstat"></div>
+  </div>
+
+  <div class="card">
+    <h3>2 · ASCII art</h3>
+    <div class="sub">Any receiver shows it as is: no software needed.</div>
+    <div class="lbl">Sent on the air = what you see</div>
+    <pre id="asrc"></pre>
+    <div class="stat" id="astat"></div>
+  </div>
+
+  <div class="card">
+    <h3>3 · 1-bit bitmap as run-length text</h3>
+    <div class="sub">Small, but only a decoder makes it a picture.</div>
+    <div class="lbl">Sent on the air</div>
+    <pre id="bsrc" class="wrapx"></pre>
+    <div class="lbl">What the decoder draws (24×24)</div>
+    <div class="out"><canvas id="bout" width="24" height="24" style="width:144px;height:144px;image-rendering:pixelated"></canvas></div>
+    <div class="stat" id="bstat"></div>
+  </div>
+
+</div>
+<script>
+const cps = {psk: 5, oli: 1.5, js8: 13/15};  // characters per second, roughly
+const times = n => `≈ ${Math.ceil(n/cps.psk)} s PSK31 · ${Math.ceil(n/cps.oli/60*10)/10} min Olivia 8/250 · ${Math.ceil(n/cps.js8/60)} min JS8`;
+
+// ---------- 1. vector: parse the very text shown, draw it ----------
+const V = `HAMLET DRAW 80x40 W4ERJ
+LINE 6,34 74,34
+BOX 12,22 16,12
+LINE 10,22 20,14 30,22
+LINE 52,34 56,6 60,34
+LINE 53,26 59,26
+LINE 54,16 58,16
+LINE 30,10 56,6 70,12
+CIRCLE 56,6 2
+TEXT 4,8 W4ERJ EM93
+TEXT 14,39 HOUSE
+TEXT 46,39 20M VERT`;
+document.getElementById("vsrc").textContent = V;
+const svg = document.getElementById("vout"), NS = "http://www.w3.org/2000/svg";
+const add = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]);
+  if (txt) e.textContent = txt; svg.appendChild(e); };
+const fg = getComputedStyle(document.body).getPropertyValue("--foreground") || "currentColor";
+for (const ln of V.split("\n").slice(1)) {
+  const [cmd, ...rest] = ln.split(" ");
+  const pts = rest.filter(x => /^\d+,\d+$/.test(x)).map(x => x.split(",").map(Number));
+  const st = {fill: "none", stroke: "var(--accent)", "stroke-width": 0.8, "stroke-linejoin": "round"};
+  if (cmd === "LINE") add("polyline", {...st, points: pts.map(p => p.join(",")).join(" ")});
+  if (cmd === "BOX") { const [[x, y], [w, h]] = pts; add("rect", {...st, x, y, width: w, height: h}); }
+  if (cmd === "CIRCLE") add("circle", {...st, cx: pts[0][0], cy: pts[0][1], r: +rest[1]});
+  if (cmd === "TEXT") { const [x, y] = rest[0].split(",").map(Number);
+    add("text", {x, y, "font-size": 4, fill: "var(--foreground)", "font-family": "ui-monospace,monospace"}, rest.slice(1).join(" ")); }
+}
+document.getElementById("vstat").innerHTML = `<b>${V.length}</b> characters · ${times(V.length)}`;
+
+// ---------- 2. ASCII art ----------
+const A = String.raw`            \ | /
+           --(*)--
+   /\         |
+  /  \       /|\
+ /____\     / | \
+ | [] |    /  |  \
+ |____|   /___|___\
+~~~~~~~~~~~~~~~~~~~~~~
+ W4ERJ  EM93  HAMLET
+ 20 m vertical
+ Visit: W4ERJ DE
+ YOURCALL MENU K`;
+document.getElementById("asrc").textContent = A;
+document.getElementById("astat").innerHTML = `<b>${A.length}</b> characters · ${times(A.length)}`;
+
+// ---------- 3. bitmap: pixel art -> run-length text -> decode and draw ----------
+const ART = [
+"........................",
+"..........######........",
+"........##......##......",
+"......##..######..##....",
+".....#..##......##..#...",
+"....#..#..######..#..#..",
+"....#.#..#......#..#.#..",
+"....#.#.#...##...#.#.#..",
+"....#.#.#..####..#.#.#..",
+"....#.#.#...##...#.#.#..",
+".........#..##..#.......",
+"..........#.##.#........",
+"...........####.........",
+"...........#..#.........",
+"..........#....#........",
+"..........#.##.#........",
+".........#..##..#.......",
+".........#..##..#.......",
+"........#...##...#......",
+"........#...##...#......",
+".......#....##....#.....",
+".......#....##....#.....",
+"....################....",
+"........................"];
+// encode: rows joined; alternating runs starting with white; runs as letters a=1..z=26 (APRS/JS8-safe-ish text)
+const bits = ART.join("").split("").map(c => c === "#" ? 1 : 0);
+let runs = [], cur = 0, n = 0;
+for (const b of bits) { if (b === cur) n++; else { runs.push(n); cur = b; n = 1; } }
+runs.push(n);
+const enc = r => { let s = ""; while (r > 26) { s += "z" + "A"; r -= 26; } return s + String.fromCharCode(96 + r); };
+// "zA": a run of 26 then a zero-length run of the other colour, so long runs still fit one alphabet
+const code = "BMP 24 " + runs.map(r => r === 0 ? "" : enc(r)).join("");
+document.getElementById("bsrc").textContent = code;
+// decode exactly what was shown
+const body = code.split(" ")[2]; let px = [], col = 0;
+for (const ch of body) { if (ch === "A") { col ^= 1; continue; } const r = ch.charCodeAt(0) - 96;
+  for (let i = 0; i < r; i++) px.push(col); col ^= 1; }
+const cv = document.getElementById("bout"), cx = cv.getContext("2d"), on = getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#f2a93b";
+px.forEach((b, i) => { if (b) { cx.fillStyle = on; cx.fillRect(i % 24, Math.floor(i / 24), 1, 1); } });
+document.getElementById("bstat").innerHTML = `<b>${code.length}</b> characters (for ${24*24} pixels) · ${times(code.length)}`;
+</script>
+</body></html>
