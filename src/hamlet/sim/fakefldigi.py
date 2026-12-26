@@ -36,6 +36,7 @@ class FakeFldigi:
         reg(lambda: self.names, "modem.get_names")
         reg(self._set_modem, "modem.set_by_name")
         reg(lambda: self.modem, "modem.get_name")
+        reg(lambda: self.carrier, "modem.get_carrier")
         reg(self._setter("carrier"), "modem.set_carrier")
         reg(self._setter("rsid"), "main.set_rsid")
         reg(self._setter("txid"), "main.set_txid")

@@ -206,13 +206,19 @@ class KeyboardLink:
 
     def __init__(self, profile: KeyboardProfile, preset: str, mycall: str, on_over, url: str = "",
                  carrier: int = 1500, on_state=None, on_rx=None, poll_s: float = 0.5, idle_s: float = 6.0,
-                 proxy_factory=None, on_backlog=None):
+                 proxy_factory=None, on_backlog=None, rsid: bool = False, on_detect=None):
         if preset not in MODES:
             raise ValueError(f"unknown keyboard preset {preset!r} (one of {', '.join(MODES)})")
         self.p, self.preset, self.carrier = profile, preset, carrier
         self.url = url or profile.url
         self.on_over, self.on_state, self.on_rx = on_over, on_state, on_rx
         self.on_backlog = on_backlog  # gets fldigi's recent receive window on connect: for display only
+        # RSID (listen-only channels): fldigi follows a sender's RSID burst to his format and offset. We show it,
+        # undo a jump to another mode family, and go home to the preset after a quiet spell.
+        self.rsid, self.on_detect = rsid, on_detect
+        self.detected: dict | None = None  # {"modem", "carrier", "ts"} while fldigi sits on an RSID-detected format
+        self.rsid_poll_s, self.rsid_home_s = 5.0, 15 * 60
+        self._rsid_t, self._last_rx = 0.0, time.monotonic()
         self.poll_s = poll_s
         self.framer = Framer(mycall, idle_s)
         self.up = False
@@ -241,7 +247,8 @@ class KeyboardLink:
             raise ProfileError(f"fldigi has no mode for preset {self.preset} (looked for "
                                f"{', '.join(self.p.modes.get(self.preset, [])) or 'nothing in the profile'})")
         await self.call("set_modem", modem)
-        for name, args in (("set_carrier", (int(self.carrier),)), ("set_rsid", (False,)), ("set_txid", (False,)),
+        self.detected = None
+        for name, args in (("set_carrier", (int(self.carrier),)), ("set_rsid", (bool(self.rsid),)), ("set_txid", (False,)),
                            ("set_squelch", (True,)), ("set_afc", (True,))):  # AFC: callers a little off still decode
             if name in self.p.methods:
                 with contextlib.suppress(Exception):
@@ -255,6 +262,39 @@ class KeyboardLink:
         await self.call("rx")  # throw away whatever was received before we were here
         self.modem, self.error = modem, ""
         self._state(True)
+
+    @property
+    def family(self) -> str:
+        return re.match(r"[A-Z]+", MODES[self.preset].label.upper()).group(0)  # OLIVIA, PSK, RTTY, MFSK, THOR, CW
+
+    async def _go_home(self) -> None:
+        await self.call("set_modem", self.modem)
+        await self.call("set_carrier", int(self.carrier))
+        self.detected = None
+
+    async def _rsid_check(self) -> None:
+        if "modem_name" not in self.p.methods:
+            return
+        name = str(await self.call("modem_name"))
+        car = int(await self.call("modem_carrier")) if "modem_carrier" in self.p.methods else self.carrier
+        if name == self.modem:
+            if self.detected and self.detected["modem"] != name:
+                self.detected = None
+            return
+        if self.family not in _norm(name):  # e.g. a PSK31 RSID heard by the Olivia decoder: not this channel's job
+            await self._go_home()
+            if self.on_detect:
+                self.on_detect(None, f"RSID switched fldigi to {name}: put back on {self.modem}")
+            return
+        if self.detected is None or self.detected["modem"] != name or self.detected["carrier"] != car:
+            self.detected = {"modem": name, "carrier": car, "ts": time.time()}
+            self._last_rx = time.monotonic()
+            if self.on_detect:
+                self.on_detect(self.detected, f"RSID: {name} at {car} Hz")
+        elif time.monotonic() - self._last_rx > self.rsid_home_s:  # quiet: back to the preset and its offset
+            await self._go_home()
+            if self.on_detect:
+                self.on_detect(None, f"RSID: quiet, back to {self.modem} at {self.carrier} Hz")
 
     def _state(self, up: bool) -> None:
         if up != self.up:
@@ -270,8 +310,13 @@ class KeyboardLink:
                     if not self.transmitting:
                         data = await self.call("rx")
                         chars = bytes(data.data if hasattr(data, "data") else data or b"").decode("utf-8", "replace")
+                        if chars:
+                            self._last_rx = time.monotonic()
                         if chars and self.on_rx:
                             self.on_rx(chars)
+                        if self.rsid and time.monotonic() - self._rsid_t >= self.rsid_poll_s:
+                            self._rsid_t = time.monotonic()
+                            await self._rsid_check()
                         for over in self.framer.feed(chars) + self.framer.tick():
                             self.on_over(over)
                     await asyncio.sleep(self.poll_s)
@@ -335,15 +380,18 @@ def fldigi_defaults(call: str, device: str = "", xmlrpc_port: int = 7362) -> str
             "<TRANSMITRSID>0</TRANSMITRSID>\n</FLDIGI_DEFS>\n")
 
 
-def merge_fldigi_defaults(existing: str, call: str, device: str = "") -> str:
-    """Set HAMLET's keys in an fldigi_def.xml, keeping everything else fldigi saved there."""
-    want = {"MYCALL": call, "CONFIRMEXIT": "0", "SAVECONFIG": "0", "RSIDWIDESEARCH": "0", "TRANSMITRSID": "0"}
+def merge_fldigi_defaults(existing: str, call: str, device: str = "", rsid: bool = False) -> str:
+    """Set HAMLET's keys in an fldigi_def.xml, keeping everything else fldigi saved there.
+    `rsid` (listen-only): search the whole passband for RSID bursts, and never pop up fldigi's RSID warning
+    (it would sit unseen on the invisible display)."""
+    want = {"MYCALL": call, "CONFIRMEXIT": "0", "SAVECONFIG": "0", "RSIDWIDESEARCH": "1" if rsid else "0",
+            "TRANSMITRSID": "0"}
+    if rsid:
+        want["DISABLE_RSID_WARNING_DIALOG_BOX"] = "1"
     if device:
         want.update({"AUDIOIO": "1", "PORTINDEVICE": device, "PORTININDEX": "-1",
                      "PORTOUTDEVICE": device, "PORTOUTINDEX": "-1"})
-    if "<FLDIGI_DEFS>" not in existing:
-        return fldigi_defaults(call, device)
-    out = existing
+    out = existing if "<FLDIGI_DEFS>" in existing else fldigi_defaults(call, device)
     for tag, val in want.items():
         v = val.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         if re.search(rf"<{tag}>.*?</{tag}>", out, re.S):

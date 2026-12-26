@@ -1049,7 +1049,9 @@ class Station:
 
         return KeyboardLink(prof, ch.preset, ch.call, lambda o: self._on_over(ch, o),
                             url=ch.url or f"http://{ch.host}:{ch.api_port}/", carrier=ch.carrier,
-                            on_state=state, on_rx=rx, on_backlog=lambda t: self.kb_text.setdefault(ch.key, t[-8000:]))
+                            on_state=state, on_rx=rx, on_backlog=lambda t: self.kb_text.setdefault(ch.key, t[-8000:]),
+                            rsid=ch.rsid, on_detect=lambda d, text: (self.store.log(ch.key, "rsid", text),
+                                                                     self.bus.publish("rsid", channel=ch.key, text=text, detected=d)))
 
     def _on_over(self, ch: Channel, over) -> None:
         """A whole over addressed to us on a keyboard mode: `W4ERJ DE K1ABC <text> K`."""
@@ -1083,6 +1085,8 @@ class Station:
         side = (near[1] if near else "") or "USB"
         if mode and side not in mode:
             return False, f"radio is in {mode}, this mode needs {side}"
+        if link.detected:
+            return True, f"{ch.mode} on {link.detected['modem']} at {link.detected['carrier']} Hz (RSID)"
         return True, f"{ch.mode} on {link.modem}"
 
     # ---------------------------------------------------------------- HAMLET HELLO: finding other hamlets

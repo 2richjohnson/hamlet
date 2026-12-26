@@ -344,7 +344,7 @@ class Applier:
                     files[self.unit_dir / f"fldigi-{ch.key}.service"] = fldigi_unit(new, ch, exe)
                     defs = fldigi_config_dir(new, ch) / "fldigi_def.xml"
                     files[defs] = merge_fldigi_defaults(defs.read_text() if defs.exists() else "", ch.call,
-                                                        fldigi_device(new, ch))
+                                                        fldigi_device(new, ch), rsid=ch.rsid)
         return files
 
     async def apply(self, edit: dict) -> dict:

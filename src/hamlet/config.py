@@ -60,6 +60,7 @@ class Channel:
     bw: int = 2300  # vara: HF bandwidth 500 | 2300 | 2750 (Hz)
     preset: str = ""  # keyboard: which mode (psk31, olivia-8-250, rtty45...: hamlet.keyboard.MODES)
     carrier: int = 1500  # keyboard: audio offset (Hz) the mode sits at above the dial
+    rsid: bool = False  # keyboard, receive-only: let fldigi follow RSID bursts to other formats of the same mode
     monitor: str = ""  # waterfall/🔊 audio from another computer: "tcp://host:port/name" (SDR monitor Pi)
     force_remote: bool = False  # remote = true: treat as another computer's even at a local address (SSH tunnel, tests)
 
@@ -286,6 +287,7 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      driver=c.get("driver", "js8call"), url=c.get("url", ""),
                      receive_only=bool(c.get("receive_only", False)), bw=int(c.get("bw", 2300)),
                      preset=str(c.get("preset", "")).lower(), carrier=int(c.get("carrier", 1500)),
+                     rsid=bool(c.get("rsid", False)),
                      monitor=str(c.get("monitor", "")), force_remote=bool(c.get("remote", False)))
         if ch.kind == "vara":
             if "driver" not in c:
@@ -303,6 +305,9 @@ def parse_config(text: str, path: Path | None = None) -> Config:
             if MODES[ch.preset].rx_only and not ch.receive_only:
                 raise ConfigError(f"channel {ch.key}: {MODES[ch.preset].label} is listen-only in HAMLET "
                                   f"(set receive_only = true)")
+            if ch.rsid and not ch.receive_only:
+                raise ConfigError(f"channel {ch.key}: rsid = true is for listen-only channels (set receive_only = true): "
+                                  "RSID retunes fldigi, which mustn't happen under a transmitting channel")
             if not 200 <= ch.carrier <= 2800:
                 raise ConfigError(f"channel {ch.key}: carrier (audio offset) must be 200-2800 Hz")
         if ch.kind not in KINDS:

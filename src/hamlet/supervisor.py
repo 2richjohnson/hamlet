@@ -122,7 +122,7 @@ def programs_for(cfg: Config) -> list[Program]:
                     d.mkdir(parents=True, exist_ok=True)
                     f = d / "fldigi_def.xml"
                     f.write_text(merge_fldigi_defaults(f.read_text() if f.exists() else "", ch.call,
-                                                       fldigi_device(cfg, ch)))
+                                                       fldigi_device(cfg, ch), rsid=ch.rsid))
                 xvfb = None if IS_WINDOWS else find_program("xvfb-run", extra)
                 out.append(Program(f"fldigi-{ch.key}", fldigi_cmd(cfg, ch, exe, xvfb)))
     known = {p.name for p in out}
