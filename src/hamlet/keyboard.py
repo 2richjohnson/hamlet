@@ -158,20 +158,29 @@ class HeardScanner:
     For the map and CALL only, never answered. `repeat` (CW): a call counts only once seen twice, noise makes calls."""
 
     _pat = re.compile(rf"(?:\b({CALL})\s+)?\bDE\s+({CALL})\b", re.I)
+    _cw = re.compile(rf"(?:\b({CALL})\s+)?\bDE\s*({CALL})\b", re.I)  # CW often runs DE into the call: "DEW2WJ"
 
     def __init__(self, repeat: bool = False):
         self.repeat, self.tail, self.seen = repeat, "", {}
+        self.context: dict[str, str] = {}  # call -> the decoded line it was found in (for Monitor)
+
+    def _ctx(self, work: str, a: int, b: int) -> str:
+        lo = max(work.rfind("\n", 0, a) + 1, a - 60)
+        hi = work.find("\n", b)
+        hi = min(hi if hi >= 0 else len(work), b + 60)
+        return " ".join(work[lo:hi].split())
 
     def feed(self, chars: str) -> list[tuple[str, str]]:
-        buf = (self.tail + chars.replace("\r", " ").replace("\n", " "))
-        cut = max(buf.rfind(" "), 0)  # only whole words: the rest may be half-received
+        buf = (self.tail + chars.replace("\r", "\n"))
+        cut = max(buf.rfind(" "), buf.rfind("\n"), 0)  # only whole words: the rest may be half-received
         hang = re.search(r"(\S+\s+)?\bDE\s*$", buf[:cut], re.I)  # "... K5US DE" with the call still to come
         if hang:
             cut = hang.start()
         work, self.tail = buf[:cut], buf[cut:][-80:]
         out = []
-        for m in self._pat.finditer(work):
+        for m in (self._cw if self.repeat else self._pat).finditer(work):
             frm, to = m.group(2).upper(), (m.group(1) or "").upper()
+            self.context[frm] = self._ctx(work, m.start(), m.end())
             if to in ("CQ", "DE") or not re.search(r"\d", to):
                 to = ""
             if self.repeat:
@@ -182,6 +191,8 @@ class HeardScanner:
                 out.append((frm, to))
         if len(self.seen) > 500:
             self.seen.clear()
+        if len(self.context) > 200:
+            self.context = {k: v for k, v in self.context.items() if k in dict(out)}
         return out
 
 

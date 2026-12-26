@@ -1035,6 +1035,10 @@ class Station:
             for frm, to in scan.feed(chars):  # the map and CALL: who's on, whoever he's working
                 if self._mine(frm):
                     continue
+                line = scan.context.get(frm, "")
+                cq = not to and re.search(r"\bCQ\b", line, re.I)
+                self.bus.publish("monitor", dir="rx", channel=ch.key, src=frm, dst=to or ("CQ" if cq else "*"),
+                                 path=[], info=line[:200])  # someone else's over: shown, never answered
                 if self.heard is not None:
                     self.heard.observe_direct(ch.key, ch.band, frm, "keyboard", text=f"{ch.mode}: " + (f"working {to}" if to else "on the air"))
                     if to:

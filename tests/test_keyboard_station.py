@@ -200,3 +200,36 @@ async def test_a_qso_between_others_is_put_on_the_map(tmp_path):
         await h.station.stop()
         fake.stop()
         await rig.stop()
+
+
+
+# Rich, 2026-12-26: CW/PSK/Olivia decodes in Operate never showed in Monitor; CW "DEW2WJ" (run together) was missed.
+def test_cw_de_run_into_the_call():
+    from hamlet.keyboard import HeardScanner
+    sc = HeardScanner(repeat=True)
+    assert sc.feed("CQ CQ CQ DEW2WJ W 2WJ W 2WEW E GQ CQ CQ DEW2WJ W 2WJ CQ K ") == [("W2WJ", "")]
+    assert HeardScanner().feed("hello dear k5abc said DEK5 ") == []  # not on the clean modes
+
+
+def test_scanner_keeps_the_line_it_found():
+    from hamlet.keyboard import HeardScanner
+    sc = HeardScanner()
+    sc.feed("ee t noise\nCQ CQ CQ de KD5CS KD5CS KD5CS pse k\n more noise ")
+    assert "CQ CQ CQ de KD5CS" in sc.context["KD5CS"] and "noise" not in sc.context["KD5CS"]
+
+
+async def test_others_qso_shows_in_monitor(tmp_path):
+    h, fake, rig = await make(tmp_path, extra="receive_only = true")
+    q = h.bus.subscribe()
+    try:
+        fake.hear("CQ CQ CQ de KD5CS KD5CS KD5CS pse k \n")
+        await until(lambda: any(s["call"] == "KD5CS" for s in h.heard.snapshot()["stations"]))
+        evs = []
+        while not q.empty():
+            evs.append(q.get_nowait())
+        mon = [e for e in evs if e.get("type") == "monitor" and e.get("src") == "KD5CS"]
+        assert mon and mon[0]["dir"] == "rx" and mon[0]["dst"] == "CQ" and "KD5CS" in mon[0]["info"]
+    finally:
+        await h.station.stop()
+        fake.stop()
+        await rig.stop()
