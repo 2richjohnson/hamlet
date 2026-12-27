@@ -4,8 +4,8 @@ A 30–32 ft mast that one person can raise and lower, for wire antennas: the Bu
 apex of a dipole. There are two versions with the same geometry:
 
 - **Option A: laminated 2x4s** (this part of the page): 32 ft, about 77 lb, raised with a brake winch.
-- **[Option A2: chain-link top rail](#option-a2-chain-link-pipe-mast)**: 30'6", about 37 lb, raised with a 4:1
-  rope tackle. It's cheaper, lighter and quicker to build.
+- **[Option A2: chain-link top rail](#option-a2-chain-link-pipe-mast)**: 30'6", about 37 lb, with a fourth rail as
+  the gin pole and a small brake winch (or a 4:1 rope tackle). It's cheaper, lighter and quicker to build.
 
 !!! warning "Draft, not engineered"
     The dimensions and loads below are worked out from simple geometry, not a stamped design. The numbers
@@ -170,9 +170,10 @@ wire), and put the front guy opposite the antenna's pull, so that guy carries th
 ## Option A2: chain-link pipe mast
 
 The same tilt-up idea built from three chain-link **top rails** (10'6" each, joined at their swaged ends) on a
-single fence **terminal post**. It's half the weight of the wooden mast, so a 4:1 rope tackle with a cam cleat
-replaces the winch. You told me 20 ft is doable by hand and 30 ft isn't: the hinge, the side guys and the tackle
-are what make 30 ft a one-person job.
+single fence **terminal post**, with a **fourth rail as the gin pole**, held across the mast in a chain-link
+**boulevard clamp**. It's half the weight of the wooden mast, so the pulls are small: a 1,000 lb brake winch is
+loafing, and a 4:1 rope tackle works too. You told me 20 ft is doable by hand and 30 ft isn't: the hinge, the side
+guys and the gin pole are what make 30 ft a one-person job.
 
 ### Side view: how it goes up
 
@@ -180,14 +181,15 @@ are what make 30 ft a one-person job.
 
 [Open full size](assets/diagrams/pipe-elevation.svg){ target=_blank }
 
-| Mast angle | Line from the gin pole | In your hand (4:1, with friction) |
+| Mast angle | Winch line | With a 4:1 tackle instead (in your hand) |
 |---|---|---|
-| 0° (on the crutch) | about 84 lb | about 26 lb |
-| 30° | about 56 lb | about 17 lb |
-| 60° | about 30 lb | about 9 lb |
-| 90° | 0 | 0 |
+| 0° (on the crutch) | about 69 lb | about 22 lb |
+| 30° | about 44 lb | about 14 lb |
+| 60° | about 20 lb | about 6 lb |
+| 90° | 0 (the gin pole's weight leans the mast onto the back guys) | 0 |
 
-These assume 1⅝ in 16-gauge rail (about 1.1 lb/ft), so about 37 lb with the top hardware. The 1⅜ in 17-gauge rail
+These assume 1⅝ in 16-gauge rail (about 1.1 lb/ft): about 37 lb of mast with the top hardware, plus the 11 lb gin
+pole. The 10 ft gin pole pulls less than the 8 ft wooden one would. The 1⅜ in 17-gauge rail
 is lighter (about 0.8 lb/ft) and also works, but it's floppier: bolt the joints well, and keep the guys at two levels.
 
 ### Front and side views
@@ -210,9 +212,10 @@ is lighter (about 0.8 lb/ft) and also works, but it's floppier: bolt the joints 
 | Joints | Swaged end **up** (water sheds), a ¼ x 2½ in bolt 3 in from the end, plus a #12 self-drilling screw at 90° |
 | Post | 2⅜ in chain-link terminal post, 7 ft: 4 ft up, 3 ft in a 10 in concrete hole, dome cap |
 | Pivot / lock | ½ x 5 in bolt at 3'8" through post, ¼ in washer spacer and mast (nylock, snug, not tight); ½ in pin with a hitch clip at 1'0" |
-| Gin pole | 8 ft 2x4 on a 2 ft 2x4 backer, held to the pipe by two 1⅝ in U-bolts, ¾ in ply gussets; butt at 5'2" |
-| Stay | Gin-pole tip to the mast at 23'8" (about 20 ft of rope). Higher than on the wooden mast: pipe bends more lying flat |
-| Tackle | 4:1: two double blocks, one with a becket and cam cleat (a sailboat boom-vang set), about 100 ft of 5/16 in line; anchor 15 ft out |
+| Gin pole | A 4th top rail cut to 10 ft, crossing the mast at 5'2" in a 1⅝ x 1⅝ in **boulevard clamp**, on the side **away from the post**. A #12 self-drilling screw through each clamp half into its pipe; cap on the end |
+| Stay | Gin-pole tip to the mast at 23'8" (about 21 ft of rope). Higher than on the wooden mast: pipe bends more lying flat |
+| Winch | Brake winch (Fulton K-series 1,000 lb, no minimum load) on a 4x4 post, 3 ft in concrete, drum 2 ft up, 15 ft out on the winch side; 25–35 ft of 2 in strap |
+| Or a tackle | 4:1: two double blocks, one with a becket and cam cleat (a sailboat boom-vang set), 100 ft of 5/16 in line, to a ground anchor 15 ft out |
 | Guys | 15 ft and the top, 4 directions, anchors 20 ft out. Snug (20–30 lb), not bar-tight |
 | Side anchors | 6 ft steel T-posts driven 2 ft, **exactly on the pivot-bolt line**, guy tied at 3'8" |
 | Crutch | 16 ft out on the tree side, top at 3'8" |
@@ -222,16 +225,16 @@ Guy lengths before knots: front/back 36.5 ft (top) and 25 ft (15 ft level); side
 
 ### Shopping list (pipe, rough)
 
-The total is roughly **$250–350**.
+The total is roughly **$250–350** with the tackle, or **$350–450** with the brake winch.
 
 - 3 chain-link top rails, 1⅝ in x 10'6" (16 ga if you can find it; 1⅜ in works)
 - 1 terminal post, 2⅜ in x 7 ft, a dome cap, and 2–3 bags of 80 lb concrete
 - Hardware: a ½ x 5 in bolt with nylock and washers; a ½ in pin with a hitch clip; two ¼ x 2½ in bolts with nylocks;
   #12 self-drilling screws; two 1⅝ in U-bolts; about 5 ⅜ in eye bolts; cold-galvanizing paint for the drill holes
-- Gin pole: a 2x4 x 8 ft, a 2 ft 2x4 backer, and scraps of ¾ in exterior plywood
-- 4:1 tackle with a cam cleat (sailboat boom-vang set, or two double blocks plus a cam cleat), about $40–80, plus
-  100 ft of 5/16 in polyester line
-- 2 steel T-posts (6 ft), 3 screw-in ground anchors (front, back, tackle)
+- Gin pole: a 4th top rail, a 1⅝ x 1⅝ in boulevard clamp (check the size at the fence supply), and a rail cap
+- Either a Fulton K-series 1,000 lb brake winch (about $160), a 4x4 x 6 ft post and 2 bags of concrete for it,
+  and 25–35 ft of 2 in strap; or a 4:1 tackle with a cam cleat (about $40–80) and 100 ft of 5/16 in line
+- 2 steel T-posts (6 ft), 2 screw-in ground anchors (front, back), plus a third if you use the tackle
 - About 250 ft of ¼ in UV-stabilized polyester rope for the guys; a 3 in pulley and 75 ft for the halyard loop
 - A crutch: two 2x4s in an X
 - Ground rod and clamp for the post (see below)
@@ -242,15 +245,20 @@ The total is roughly **$250–350**.
    together, with the mast clamped plumb beside it on the ¼ in washer.
 2. **Assemble the rails** on the ground, swaged ends up. Drill and bolt each joint, add the screw at 90°, and
    paint the holes.
-3. **Fit the top:** cap, pulley eye, two guy eyes. Fit the mid guy eyes at 15 ft. Clamp the backer and gin pole on
-   at 5'2" (gussets glued and bolted the day before).
+3. **Fit the top:** cap, pulley eye, two guy eyes. Fit the mid guy eyes at 15 ft. Clamp the gin pole across the mast
+   at 5'2", on the side away from the post, square to the mast, and put the two screws through the clamp.
 4. **Drive the side T-posts** 20 ft out each way, sighting along the pivot bolt so they sit exactly on its line.
-   Set the front, back and tackle anchors.
+   Set the front and back anchors, and the winch post (or the tackle anchor) 15 ft out on the winch side.
 5. **Raise:** mast on the crutch, lock pin out. Side guys tied at their marked length to the T-posts at 3'8".
-   Back guys at their marked vertical length. Front guys loose. Pull the tackle. It holds in the cam cleat whenever
-   you let go. At vertical the back guys stop it: lock pin in, tie the front guys, and slack the tackle a little.
-6. **Lower:** take up the tackle, untie the front guys, pull the lock pin, push the mast past vertical toward the
-   crutch, and ease the line out through your hand (cam cleat open).
+   Back guys at their marked vertical length. Front guys loose. Crank the winch (or pull the tackle). The brake
+   holds whenever you let go. At vertical the back guys stop it: lock pin in, tie the front guys, and slack the winch
+   a little.
+6. **Lower:** take up the winch until snug, untie the front guys, pull the lock pin. The gin pole's weight holds the
+   mast against the back guys, so give it a push (or a tug on a back guy) toward the crutch, then crank out.
+
+!!! warning "The gin pole is at head height"
+    With the mast up, the gin pole sticks out 10 ft toward the winch at about 5 ft. Put a bright cap or a tennis
+    ball on the end, and keep mowers and visitors clear. It has to stay on: you need it to lower the mast.
 
 !!! warning "Steel mast: ground it, and check the tuning"
     Drive a ground rod beside the post, clamp it to the post, and bond it to your station and house ground (NEC

@@ -259,8 +259,8 @@ def views():
     b.append(f'<rect x="{wx - 5}" y="{Y(WINCH[1] + 0.6)}" width="10" height="{(WINCH[1] + 0.6) * VS}" fill="{WOOD2}"/>')
     b.append(f'<rect x="{wx - 10}" y="{Y(WINCH[1]) - 8}" width="20" height="14" rx="3" fill="#334155" stroke="{AMB}"/>')
     b.append(f'<line x1="{gtip + 10}" y1="{gy0 - gp}" x2="{wx}" y2="{Y(WINCH[1])}" stroke="{AMB}" stroke-width="1.8"/>')
-    lbl(wx, GY + 16, f"brake winch, {-WINCH[0]:.0f} ft out", AMB, "middle")
-    lbl(wx, GY + 30, "on a 4x4 post", AMB, "middle")
+    lbl(wx - 8, GY + 16, f"brake winch, {-WINCH[0]:.0f} ft out", AMB)
+    lbl(wx - 8, GY + 30, "on a 4x4 post", AMB)
     for h in (MAST - 0.5, MID_GUY):
         for sgn, x0 in ((-1, ML - 4), (1, MR + 4)):
             b.append(f'<circle cx="{x0}" cy="{Y(h)}" r="3.5" fill="none" stroke="{RED}" stroke-width="1.6"/>')
@@ -282,7 +282,7 @@ def views():
                           (JOINTS[0] + 0.25, "joint bolt", "#f8fafc"), (6.5, f"halyard cleat {fi(6.5)}", CYA),
                           (PIVOT + 0.9, "slack loop at the hinge", "#94a3b8")]:
         lbl(rx, Y(ft) + 3.5, text, col)
-    lbl(gtip + 24, gy0 + 14, f"gin pole: a 4th rail cut to {GIN_LEN:.0f} ft, cap on the end", STEEL)
+    lbl(gtip + 24, gy0 + 14, f"gin pole: 4th rail cut to {GIN_LEN:.0f} ft", STEEL)
     lbl(ML - 10, gy0 - 2 * gp - 12, "boulevard clamp", AMB, "end")
     lbl((gtip + ML) / 2 - 40, (gy0 + st_y) / 2 - 12, "stay rope", VIO, "end")
 
@@ -378,23 +378,28 @@ def details():
     note(x0 + 160, y0 + 286, ["lower rail"], STEEL)
     note(x0 + 14, y0 + 344, ["6 in overlap. Paint the drill holes."], SLT)
 
-    # C: gin-pole joint
-    x0, y0 = box(2, "C  Gin pole on the mast")
-    mx2 = x0 + 230
-    b.append(f'<rect x="{mx2 - 12}" y="{y0 + 40}" width="24" height="300" fill="{STEEL}" stroke="{STEEL2}"/>')
-    b.append(f'<rect x="{mx2 - 12 - 28}" y="{y0 + 70}" width="28" height="220" fill="{WOOD}" stroke="{WOOD2}"/>')
-    for yy in (y0 + 92, y0 + 268):
-        b.append(f'<path d="M{mx2 - 44},{yy - 6} L{mx2 + 12},{yy - 6} A12,12 0 0 1 {mx2 + 12},{yy + 6} L{mx2 - 44},{yy + 6}" fill="none" stroke="#f8fafc" stroke-width="2.4"/>')
-    gy1 = y0 + 230
-    b.append(f'<rect x="{x0 + 14}" y="{gy1}" width="{mx2 - 40 - (x0 + 14)}" height="34" fill="{WOOD2}" stroke="#78350f"/>')
-    b.append(f'<polygon points="{mx2 - 40},{gy1} {mx2 - 40},{gy1 - 100} {mx2 - 140},{gy1}" fill="#a3a3a3" opacity="0.85"/>')
-    for (qx, qy) in ((mx2 - 54, gy1 - 70), (mx2 - 54, gy1 - 30), (mx2 - 100, gy1 - 14), (mx2 - 66, gy1 + 17), (mx2 - 120, gy1 + 17)):
-        b.append(f'<circle cx="{qx}" cy="{qy}" r="3" fill="#f8fafc" stroke="#0f172a" stroke-width="0.6"/>')
-    b.append(f'<circle cx="{x0 + 24}" cy="{gy1 + 17}" r="5" fill="#0f172a" stroke="{AMB}" stroke-width="1.6"/>')
-    note(x0 + 14, y0 + 54, ["1⅝ in U-bolts (2)", "clamp a 2 ft 2x4", "backer to the pipe"], "#f8fafc")
-    note(x0 + 14, y0 + 304, ["8 ft 2x4 gin pole, ¾ in ply gussets", "both sides, glued + ⅜ in bolts;", "eye at the tip for the tackle block"], "#cbd5e1")
-    b.append(t(mx2 - 76, gy1 - 34, "gusset", 9, "#1c1917", "middle", "700", 'class="nh"'))
-
+    # C: gin pole in a boulevard clamp
+    x0, y0 = box(2, "C  Gin pole in a clamp")
+    mx2 = x0 + 92                                 # side view: mast vertical, gin pole crossing behind it
+    gyc = y0 + 150
+    b.append(f'<rect x="{x0 + 14}" y="{gyc - 12}" width="{mx2 + 40 - (x0 + 14)}" height="24" fill="{STEEL}" stroke="{STEEL2}"/>')
+    b.append(f'<rect x="{mx2 - 12}" y="{y0 + 44}" width="24" height="200" fill="{STEEL}" stroke="{STEEL2}"/>')
+    b.append(f'<rect x="{mx2 - 17}" y="{gyc - 19}" width="34" height="38" rx="5" fill="none" stroke="{AMB}" stroke-width="2.6"/>')
+    b.append(f'<circle cx="{mx2}" cy="{gyc}" r="3.5" fill="#f8fafc" stroke="#0f172a"/>')
+    b.append(f'<circle cx="{mx2 + 26}" cy="{gyc}" r="2.4" fill="{AMB}" stroke="#0f172a" stroke-width="0.5"/>')
+    b.append(f'<circle cx="{mx2}" cy="{gyc - 30}" r="2.4" fill="{AMB}" stroke="#0f172a" stroke-width="0.5"/>')
+    b.append(t(mx2, y0 + 258, "side view", 9, SLT, "middle"))
+    b.append(t(x0 + 20, gyc + 30, "gin pole", 9, STEEL))
+    b.append(t(mx2 + 18, y0 + 56, "mast", 9, STEEL))
+    tvx, tvy = x0 + 228, y0 + 120                  # top view: the two pipes side by side, the clamp round both
+    b.append(f'<circle cx="{tvx}" cy="{tvy}" r="16" fill="{STEEL}" stroke="{STEEL2}"/>')
+    b.append(f'<rect x="{tvx - 60}" y="{tvy + 18}" width="120" height="32" fill="{STEEL}" stroke="{STEEL2}"/>')
+    b.append(f'<path d="M{tvx - 30},{tvy + 2} A30,22 0 0 1 {tvx + 30},{tvy + 2} L{tvx + 30},{tvy + 56} L{tvx - 30},{tvy + 56} z" fill="none" stroke="{AMB}" stroke-width="2.6"/>')
+    b.append(f'<line x1="{tvx - 38}" y1="{tvy + 62}" x2="{tvx + 38}" y2="{tvy + 62}" stroke="#f8fafc" stroke-width="2.4"/>')
+    b.append(t(tvx, tvy + 80, "top view (bolt below)", 9, SLT, "middle"))
+    b.append(t(tvx + 36, tvy - 8, "mast", 9, STEEL))
+    b.append(t(tvx, tvy + 38, "gin pole", 9, "#1c1917", "middle", "700", 'class="nh"'))
+    note(x0 + 14, y0 + 276, ["1⅝ x 1⅝ in boulevard clamp, its bolt", "through both halves. A #12 self-drilling", "screw through each half into its pipe", "so it can't slip or turn. Pole on the side", "away from the post; cap on its end."], "#cbd5e1")
     # D: top + guy eyes
     x0, y0 = box(3, "D  Top and guy eyes")
     mx3 = x0 + 110
@@ -411,25 +416,25 @@ def details():
     note(x0 + 160, y0 + 182, ["⅜ in eye bolt at", "90°, 3 in lower:", "side guys"], GRN)
     note(x0 + 14, y0 + 260, ["Or chain-link brace bands with", "a carriage bolt: they clamp on", "without drilling. Same at 15 ft.", "Spare halyard beside the first."], SLT)
 
-    # E: tackle
-    x0, y0 = box(4, "E  4:1 tackle with cam cleat")
-    ax, ay = x0 + 70, y0 + 300
-    b.append(f'<line x1="{x0 + 14}" y1="{ay + 20}" x2="{x0 + BW - 14}" y2="{ay + 20}" stroke="#4ade80"/>')
-    b.append(f'<rect x="{ax - 4}" y="{ay}" width="8" height="20" fill="{AMB}"/>')
-    tx2, ty2 = x0 + 220, y0 + 70
-    for dx in (-6, -2, 2, 6):
-        b.append(f'<line x1="{tx2 + dx}" y1="{ty2}" x2="{ax + dx}" y2="{ay - 14}" stroke="{AMB}" stroke-width="1"/>')
-    b.append(f'<rect x="{tx2 - 11}" y="{ty2 - 16}" width="22" height="22" rx="10" fill="#0f172a" stroke="{AMB}" stroke-width="1.8"/>')
-    b.append(f'<rect x="{ax - 11}" y="{ay - 22}" width="22" height="22" rx="10" fill="#0f172a" stroke="{AMB}" stroke-width="1.8"/>')
-    b.append(f'<path d="M{ax + 11},{ay - 12} q14,-2 22,-6" stroke="#f8fafc" stroke-width="3" fill="none"/>')
-    b.append(f'<path d="M{ax + 33},{ay - 18} Q{ax + 80},{ay - 30} {ax + 120},{ay - 10}" stroke="{AMB}" stroke-width="1.4" fill="none"/>')
-    b.append(t(tx2 - 16, ty2 - 2, "double block at", 9.5, AMB, "end"))
-    b.append(t(tx2 - 16, ty2 + 12, "the gin-pole tip", 9.5, AMB, "end"))
-    note(x0 + 150, ay - 74, ["double block +", "becket + cam", "cleat (a sailboat", "boom-vang set)"], "#f8fafc")
-    b.append(t(ax + 124, ay - 4, "pull here", 9.5, "#e2e8f0"))
-    b.append(t(ax, ay + 36, "ground anchor 15 ft out", 9.5, AMB, "middle"))
-    note(x0 + 14, y0 + 40, ["100 ft of 5/16 in", "polyester line"], SLT)
-
+    # E: brake winch on its post
+    x0, y0 = box(4, "E  Brake winch on a post")
+    gy4 = y0 + 270
+    wpx = x0 + 70
+    b.append(f'<rect x="{x0 + 14}" y="{gy4}" width="{BW - 28}" height="70" fill="#64748b" opacity="0.55"/>')
+    b.append(f'<line x1="{x0 + 14}" y1="{gy4}" x2="{x0 + BW - 14}" y2="{gy4}" stroke="#4ade80"/>')
+    b.append(f'<rect x="{wpx - 14}" y="{gy4 - 130}" width="28" height="{130 + 66}" fill="{WOOD}" stroke="{WOOD2}"/>')
+    wy = gy4 - 2 * 48                               # drum at 2 ft (48 px/ft)
+    b.append(f'<rect x="{wpx + 14}" y="{wy - 22}" width="40" height="44" rx="5" fill="#334155" stroke="{AMB}" stroke-width="1.8"/>')
+    b.append(f'<circle cx="{wpx + 34}" cy="{wy}" r="13" fill="#0f172a" stroke="{AMB}" stroke-width="1.6"/>')
+    b.append(f'<line x1="{wpx + 34}" y1="{wy}" x2="{wpx + 62}" y2="{wy + 26}" stroke="#e2e8f0" stroke-width="3"/>')
+    b.append(f'<circle cx="{wpx + 62}" cy="{wy + 26}" r="4" fill="#e2e8f0"/>')
+    for yy in (wy - 14, wy + 14):
+        b.append(f'<circle cx="{wpx}" cy="{yy}" r="3" fill="#f8fafc" stroke="#0f172a" stroke-width="0.6"/>')
+    b.append(f'<line x1="{wpx + 34}" y1="{wy - 13}" x2="{x0 + BW - 20}" y2="{y0 + 90}" stroke="{AMB}" stroke-width="3"/>')
+    b.append(t(x0 + BW - 22, y0 + 80, "strap to the gin-pole tip", 9.5, AMB, "end"))
+    note(x0 + 150, wy + 44, ["drum about 2 ft up", "crank: clockwise up,", "brake holds on release"], "#e2e8f0")
+    note(x0 + 14, y0 + 44, ["Fulton K-series (no minimum", "load), 1,000 lb is plenty."], "#cbd5e1")
+    note(x0 + 150, gy4 + 20, ["4x4 PT post, 3 ft in", "concrete; ⅜ in carriage", "bolts; 25–35 ft of", "2 in polyester strap"], SLT)
     # F: side anchor
     x0, y0 = box(5, "F  Side guy anchors")
     gy3 = y0 + 280
@@ -447,7 +452,7 @@ def details():
     b.append(t(x0 + BW - 24, tie_y - 42, "to the mast", 9.5, GRN, "end"))
     b.append(t(tpx + 14, gy3 + 30, "2 ft driven", 9, "#e2e8f0"))
     return svg(W, H, "Chain-link pipe mast: details",
-               "Hinge, joint, gin pole, top, tackle and side anchors. Not to a single scale.", "\n".join(b))
+               "Hinge, joint, gin-pole clamp, top, winch and side anchors. Not to a single scale.", "\n".join(b))
 
 
 if __name__ == "__main__":

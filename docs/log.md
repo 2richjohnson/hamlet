@@ -140,7 +140,8 @@ Newest first.
   `tools/gen_mast_diagrams.py`. Added front/side views and a brake-winch section (pick one with no minimum load).
 - Option A2 on the same page: three chain-link top rails (30'6", about 37 lb) on a terminal-post hinge, 4:1 tackle
   with a cam cleat (about 26 lb in hand at the start), T-post side anchors on the pivot line. Raising geometry, front/side
-  views and a detail sheet from `tools/gen_pipe_mast_diagrams.py`.
+  views and a detail sheet from `tools/gen_pipe_mast_diagrams.py`. Then: a 4th rail as the gin pole (boulevard clamp,
+  side away from the post) and a brake winch 15 ft out, about 69 lb at the start; the tackle stays as the cheap option.
 
 ## 2026-12-24 (day) JS8 queries
 - Found: JF8Call only auto-answers `@SNR?`; JS8Call sends `W4ERJ SNR?`, so KF7MIX's query (40 m, -25 dB) went
