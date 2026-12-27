@@ -1,9 +1,35 @@
-# Pick Up Here (2026-12-24 evening: Operate v2, Switchboard, Needs you)
+# Pick Up Here (2026-12-26 night: HF packet fixes, transmit audio control)
 
 Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
-Paused 2026-12-24 night after relay chat (to-do 53 piece 3, built and deployed). Older history is further down.
+Paused 2026-12-26 night after the transmit audio control (to-do 46, built and deployed). Older history is further down.
 
-## Now (2026-12-24)
+## Now (2026-12-26)
+
+- **Addresses:** main Pi is now **`rich@192.168.1.67`** (was .187, same host key; found through the SDR Pi's
+  connections), console `http://192.168.1.67:8090`. SDR monitor Pi **.232**. Rich to reserve both in the router.
+  Update only with `tools/pi_update.sh rich@192.168.1.67`.
+- **Released:** still **0.6.3** on PyPI. main is far ahead and all of it is live on .67. **0.6.4 is due.**
+- **Station state at pause:** FT-991A on JS8 7.078 PKTUSB, on the **improved long wire**. It now out-hears the SDR
+  on HF packet: 37 vs 20 frames in an hour. FT-991A menu 073 DATA OUT LEVEL **100**, IF shift 0. Pi CODEC playback
+  **−32 dB**, saved as `[radios.CODEC] tx_db`. SWR **2.8** on 7.078. SDR monitor on **80 m** (40 m preset now centre
+  7.063 with Net 40 at 7.104 LSB). Relay still ON.
+- **Built today (all live):** PKTLSB filter 500 → **1200 Hz** (500 cut the 1800 Hz tone ~19 dB); **FRACK 12**;
+  Monitor shows our own connected-mode frames from the SDR copy, `TX (heard on SDR)` (Direwolf 1.7's AGW `T` is UI
+  only), plus frame labels; Terminal screen survives reloads (`term_log`); listen auto-level; SDR band buttons on
+  SDR cards; SDR "quiet" no longer sticks; every console follows SDR band changes (`sdr_band`); JS8 standard
+  queries skip JF8Call's checksum (one frame); **transmit audio −3/−1/+1/+3 + Auto audio in Tune** (`f5a853d`).
+  Notes page **Games** (link hunt, treasure hunt, MUD).
+- **HF packet results:** KE0GB-1 (BPQ BBS, CO) connected and its banner came through, then fades. KF7PSM-1
+  connected fine, but a waterfall click retuned the rig 300 Hz mid-session and the link died.
+- **Not verified on the air:** Auto audio in a real Tune; the ALC hint thresholds 0.15/0.40 (Rich to compare with
+  the radio's ALC zone); `SNR?` now one frame; TX-heard-on-SDR lines during a connect; Net 40 decodes on the SDR.
+- **Offered, not built:** guard against retuning while a connected session is up (confirm on waterfall click);
+  FX.25 transmit (check Net 105 compatibility first); Net 80 (3.596 **USB**) on the SDR (pkt receiver is LSB-only);
+  short JS8 HAMLET macro (now 85 chars = 8 frames); re-run `tools/dw_ab.py` in a busy hour (7@30 vs A+, FIX_BITS),
+  maybe QtSoundModem A/B on the SDR Pi.
+- **Backups tonight:** `~/hamlet-pi-backup/2026-12-26-pause/` (pi67-config.tgz, pi232-monitor-config.tgz).
+
+## Earlier (2026-12-24)
 
 - **JS8 queries (2026-12-24 day):** real JF8Call only answers `@SNR?`; JS8Call's `SNR?` went unanswered (KF7MIX on 40 m).
   HAMLET now answers JS8Call-style SNR?/GRID?/INFO?/STATUS?/HEARING? itself (profile `app_answers`). See the log.
