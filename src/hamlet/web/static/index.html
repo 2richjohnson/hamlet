@@ -684,7 +684,7 @@ body.nd-room main{padding-bottom:220px}
 <section id="site">
   <div class="two">
     <div class="card"><h3>site.txt</h3>
-      <textarea id="sitetext" rows="26" spellcheck="false"></textarea>
+      <textarea id="sitetext" rows="26" spellcheck="false" autocomplete="off"></textarea>
       <div class="row" style="margin-top:8px"><button class="btn pri" id="sitesave">Save &amp; publish</button><button class="btn" id="sitereload">Revert</button><span id="sitemsg" class="small"></span></div>
       <details class="small muted" style="margin-top:10px"><summary>Format</summary>
 <pre class="mono">=== page-id          start a page (root is required)
@@ -740,6 +740,8 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const hhmm = ts => { const d = new Date(ts*1000); return d.toISOString().slice(11,16)+"Z"; };
 const ago = ts => { const s = Date.now()/1000 - ts; return s<60? "just now" : s<3600? Math.floor(s/60)+" min ago" : s<86400? Math.floor(s/3600)+" h ago" : Math.floor(s/86400)+" d ago"; };
 let S = null, chats = {}, chatWho = "", termCall = "", previewData = null;
+// Show script errors on the page (a phone has no developer console): one failing line can leave a whole tab blank.
+window.addEventListener("error", e => { try { toast("Console error: " + (e.message || e.error) + (e.lineno ? " (line " + e.lineno + ")" : "")); } catch (_) {} });
 
 async function api(path, opts={}) {
   if (opts.json !== undefined) { opts.body = JSON.stringify(opts.json); opts.headers = {"content-type":"application/json"}; opts.method = opts.method || "POST"; }
@@ -755,7 +757,8 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   if (b.scrollIntoView) b.scrollIntoView({block: "nearest", inline: "center", behavior: "smooth"});
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === b.dataset.t || s.id === b.dataset.t + "-tab"));
-  if (b.dataset.t === "site" && !$("#sitetext").value) loadSite();
+  if (b.dataset.t === "site") { if (!$("#sitetext").value) loadSite(); else preview(); }  // a browser can restore the
+  // textarea after a reload (phones do), which used to skip loading AND the preview, leaving the three boxes empty
   if (b.dataset.t === "map") showMap();
   if (b.dataset.t === "term") termQuick();
   if (b.dataset.t === "op") opShow();
@@ -1300,7 +1303,9 @@ async function loadSite() { const r = await api("/api/site"); $("#sitetext").val
 $("#sitereload").onclick = loadSite;
 let prevT; $("#sitetext").oninput = () => { clearTimeout(prevT); prevT = setTimeout(preview, 300); };
 async function preview() {
-  const r = await api("/api/preview", {json:{text:$("#sitetext").value}});
+  let r;
+  try { r = await api("/api/preview", {json:{text:$("#sitetext").value}}); }
+  catch (e) { $("#preverr").textContent = "Preview failed: " + e.message; return; }
   $("#preverr").textContent = r.error || "";
   if (r.error) return;
   previewData = r.pages;
