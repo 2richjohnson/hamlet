@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-27 VARA on the SDR monitor (built)
+- Test: receive-only `xara-monitor` (no audio out, no PTT) on the FT-991A's shared input and on the SDR. In about an
+  hour on 20 m it heard VarAC CQs (KF0CDR-9, KD9KYL-9, WD9DUI-13, FM4TI-15) and VarAC broadcast beacons (KJ0CFW DM78,
+  N8NVL EN73, WR9R EM69, W0JPO EM18, KQ4QWH FM05, K7MRE CN88, KC4AP EL98). No BPQ node identified itself on VARA.
+  SDR Pi CPU with only VARA running: ~1 core, load ~1.7/4, 69-72 C (soft temperature limit flag set since boot).
+- VarAC beacon payload as heard (undocumented, 9 samples): 2 digits, a letter, 4-char grid, 2 chars, callsign
+  (`20KEN73WRN8NVL` = N8NVL EN73). HAMLET reads call and grid only; anything else is shown as it came.
+- `tools/sdrmulti.py`: `--monitors NAME=units@bands` sets (all = JS8/PSK31/Olivia/CW/packet on 20/40/80; vara =
+  `vara-mon` on v20/v40/v80 = 14.105/7.105/3.595 USB), `!monitors`, `!rotate MIN` (5-240, 0 off), `!feed vara`
+  (follows xara-monitor's JSON log, tagged with the band). Set and rotation survive a restart.
+- HAMLET: channel `varasdr` (kind vara, driver monitor, receive only) reads the feed: VARA CQs, VarAC beacons and
+  identified sessions go to Traffic (Decoded, Stations, Map at the grid). Dashboard SDR card: All modes / VARA only,
+  and "rotate bands every 15 min" in VARA only. Tests: `test_sdr_vara.py`, 5 new in `test_sdrmulti_band.py`.
+- Left on: SDR in all modes. The FT-991A listener (`vara-listen` on .68, logs to `~/varalisten/991.jsonl`) stops by
+  itself after 12 h; it isn't wired into HAMLET.
+
 ## 2026-12-27 Console: five tabs + Setup (option B, built)
 - 12 tabs → **Dashboard · Operate · Terminal · Traffic · Messages · ⚙ Setup**. Traffic holds Decoded (was Monitor),
   Stations (Recently heard), Map, Hamlets (Other hamlets), Station log (Activity). Setup holds Radios, Site editor,

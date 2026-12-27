@@ -1,0 +1,14 @@
+[Unit]
+Description=xara-monitor: VARA HF listener (VarAC CQs, beacons), receive only (no audio out, no PTT), fed by the SDR
+After=sdr-multi.service
+
+[Service]
+ExecStart=%h/bin/xara-monitor --audio alsa --capture sdr_vara --hf 2300 --json
+StandardOutput=append:%h/varalisten/sdr.jsonl
+StandardError=append:%h/varalisten/sdr.err
+Nice=5
+KillSignal=SIGINT
+TimeoutStopSec=5
+SuccessExitStatus=130 SIGINT
+Restart=on-failure
+RestartSec=10
