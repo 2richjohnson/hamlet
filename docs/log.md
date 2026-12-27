@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-27 HF packet to KU0HN-1; Tune fixes (`56f4b10`, `7f1d958`)
+- Main Pi moved again: **192.168.1.68** (same host key).
+- KU0HN-1 connect: 4 SABMs to connect, `BBS` I-frame sent 8 times before it was acked, its BBS reply never decoded
+  here. Every packet TX read SWR 3.8–4.3, about 21 W of 30, ALC pegged. The FT-991A had been power-cycled at 07:59,
+  so its USB codec came back at Linux's −26 dB, not the saved −32.
+- Tune only made ~1 W at a 30 W setting: its tone was ~10 dB quieter than Direwolf (gen_packets peaks at full
+  scale). Auto audio could only go down, so it said "clean". The tone ran out a moment before the timer, so each
+  Tune ended "error".
+- Fixes: Tune button never silently dead (says to tick both boxes); tone level 0.3 → 0.9; Auto audio raises a weak
+  drive to the set power, backs off one step at ALC, and stops without changes if SWR > 2.5; tone ending at the
+  limit is normal; the Tune log line now carries the error and Auto outcome; saved `tx_db` re-applied every 20 s if
+  the card drifts (never mid-TX). Live check: set −30 dB by hand → back to −32 within 20 s, logged.
+- Not yet tried on air: the louder Tune, and Auto going up. The real 20 m SWR at 30 W is still unknown.
+
 ## 2026-12-26 (night) Transmit audio from the console (to-do 46)
 - New `txaudio.py`: each transmitting radio's sound-card playback level in dB, read and set with `amixer` (it picks
   the dB scale from `contents`; the CODEC uses PCM, the AIOC both "AIOC Audio Out Volume" indexes). `GET/POST

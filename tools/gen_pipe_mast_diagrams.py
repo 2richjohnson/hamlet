@@ -22,9 +22,10 @@ TOP_LB = 4.0                             # pulley, eyes, cap, halyard
 PIVOT = 3 + 8 / 12                       # 3'8"
 LOCK = 1.0
 POST_UP, POST_DOWN = 4.0, 3.0            # 7 ft terminal post: 4 ft up, 3 ft in concrete
-GIN_AT, GIN_LEN = 1.5, 8.0
+GIN_AT, GIN_LEN = 1.5, 10.0                # a 4th top rail, cut to 10 ft, crossing the mast in a clamp
 STAY_AT = 20.0                           # past the pivot: 23'8" from the butt
-TACKLE = (-15.0, 0.5)                    # tackle anchor: 15 ft out, 6 in up
+WINCH = (-15.0, 2.0)                     # brake winch on a 4x4 post: 15 ft out, drum 2 ft up
+GIN_LB = 10.0 * LB_FT
 ANCHOR_R = 20.0
 MID_GUY = 15.0
 CRUTCH = 16.0
@@ -63,10 +64,12 @@ def pull_table():
     for th in (0, 30, 60, 90):
         _, _, G = pose(th)
         rv = (G[0], G[1] - PIVOT)
-        d = (TACKLE[0] - G[0], TACKLE[1] - G[1])
+        d = (WINCH[0] - G[0], WINCH[1] - G[1])
         L = math.hypot(*d)
         lever = (rv[0] * d[1] - rv[1] * d[0]) / L
-        need = w * (com - PIVOT) * math.cos(math.radians(th))
+        r = math.radians(th)
+        gin_x = GIN_AT * math.cos(r) - GIN_LEN / 2 * math.sin(r)  # the gin pole's own weight, about the pivot
+        need = w * (com - PIVOT) * math.cos(r) + GIN_LB * gin_x
         rows.append((th, need / lever, L))
     return rows
 
@@ -88,9 +91,10 @@ def elevation():
     for ax, name in [(-ANCHOR_R, "front anchor"), (ANCHOR_R, "back anchor")]:
         b.append(f'<circle cx="{X(ax)}" cy="{GY}" r="5" fill="{RED}"/>')
         b.append(t(X(ax), GY + 32, f"{name} {ANCHOR_R:.0f} ft", 9, RED, "middle"))
-    tx, ty = TACKLE
-    b.append(f'<rect x="{X(tx) - 3}" y="{Y(ty + 0.8)}" width="6" height="{(ty + 0.8) * S}" fill="{AMB}"/>')
-    b.append(t(X(tx), GY + 16, f"tackle anchor {-tx:.0f} ft", 9, AMB, "middle"))
+    tx, ty = WINCH
+    b.append(f'<rect x="{X(tx) - 5}" y="{Y(ty + 0.6)}" width="10" height="{(ty + 0.6) * S}" fill="{WOOD2}"/>')
+    b.append(f'<rect x="{X(tx) - 9}" y="{Y(ty) - 7}" width="18" height="12" rx="3" fill="#334155" stroke="{AMB}"/>')
+    b.append(t(X(tx), GY + 16, f"brake winch {-tx:.0f} ft out", 9, AMB, "middle"))
 
     def mast(theta, ghost):
         at, base, tip = pose(theta)
@@ -101,14 +105,11 @@ def elevation():
         for j in JOINTS:
             p1, p2 = at(j - PIVOT), at(j + LAP - PIVOT)
             g.append(f'<line x1="{X(p1[0])}" y1="{Y(p1[1])}" x2="{X(p2[0])}" y2="{Y(p2[1])}" stroke="{STEEL2}" stroke-width="7"/>')
-        g.append(f'<line x1="{X(base[0])}" y1="{Y(base[1])}" x2="{X(tip[0])}" y2="{Y(tip[1])}" stroke="{WOOD2}" stroke-width="4.5"/>')
+        g.append(f'<line x1="{X(base[0])}" y1="{Y(base[1])}" x2="{X(tip[0])}" y2="{Y(tip[1])}" stroke="{STEEL}" stroke-width="3.5"/>')
         st = at(STAY_AT)
         g.append(f'<line x1="{X(tip[0])}" y1="{Y(tip[1])}" x2="{X(st[0])}" y2="{Y(st[1])}" stroke="{VIO}" stroke-width="1.6"/>')
-        # tackle: two blocks with a 4-part purchase between
-        bx, by = X(tx) + 0.0, Y(ty + 0.8)
-        g.append(f'<line x1="{X(tip[0]) - 1.5}" y1="{Y(tip[1])}" x2="{bx - 1.5}" y2="{by}" stroke="{AMB}" stroke-width="1"/>')
-        g.append(f'<line x1="{X(tip[0]) + 1.5}" y1="{Y(tip[1])}" x2="{bx + 1.5}" y2="{by}" stroke="{AMB}" stroke-width="1"/>')
-        g.append(f'<circle cx="{X(tip[0])}" cy="{Y(tip[1])}" r="4" fill="#0f172a" stroke="{AMB}" stroke-width="1.6"/>')
+        g.append(f'<line x1="{X(tip[0])}" y1="{Y(tip[1])}" x2="{X(tx)}" y2="{Y(ty)}" stroke="{AMB}" stroke-width="1.8"/>')
+        g.append(f'<circle cx="{X(tip[0])}" cy="{Y(tip[1])}" r="3.5" fill="none" stroke="{AMB}" stroke-width="1.6"/>')
         g.append(f'<circle cx="{X(top[0])}" cy="{Y(top[1])}" r="4" fill="none" stroke="{CYA}" stroke-width="1.5"/>')
         g.append("</g>")
         return "".join(g), at
@@ -121,7 +122,6 @@ def elevation():
             b.append(f'<line x1="{X(0)}" y1="{Y(h)}" x2="{X(ax)}" y2="{GY}" stroke="{RED}" stroke-width="1.1" stroke-dasharray="6 4"/>')
     b.append(f'<path d="M{X(0)},{Y(MAST - 0.5)} Q{X(14)},{Y(MAST - 1.5)} {W - 10},{Y(MAST - 4)}" fill="none" stroke="{CYA}" stroke-width="1.6" class="rf"/>')
     b.append(s)
-    b.append(f'<circle cx="{X(tx)}" cy="{Y(ty + 0.8)}" r="4.5" fill="#0f172a" stroke="{AMB}" stroke-width="1.6"/>')
     b.append(f'<rect x="{X(0) + 3}" y="{Y(POST_UP)}" width="8" height="{(POST_UP + POST_DOWN) * S}" fill="{POST}" stroke="#e2e8f0" stroke-width="0.8"/>')
     b.append(f'<circle cx="{X(0) + 3}" cy="{Y(PIVOT)}" r="4.2" fill="#f8fafc" stroke="#0f172a"/>')
     b.append(f'<circle cx="{X(0) + 3}" cy="{Y(LOCK)}" r="3.2" fill="{GRN}" stroke="#0f172a"/>')
@@ -130,9 +130,9 @@ def elevation():
         ((1.3, 25.5), "three 10'6\" top rails, 1⅝ in (16 ga)"),
         ((1.3, JOINTS[1] + 0.25), f"swaged joints at {JOINTS[0]:.0f} and {JOINTS[1]:.0f} ft, bolted"),
         ((-10.0, MID_GUY + 0.0), f"guys at {MID_GUY:.0f} ft and the top, 4 ways"),
-        ((-4.5, PIVOT + GIN_AT + 0.9), f"gin pole: 2x4 x {GIN_LEN:.0f} ft on a U-bolted backer"),
+        ((-5.5, PIVOT + GIN_AT + 0.9), f"gin pole: a 4th rail cut to {GIN_LEN:.0f} ft, in a clamp"),
         ((-5.6, 13.5), f"stay: gin-pole tip to {fi(PIVOT + STAY_AT)} up the mast"),
-        ((-12.0, 3.3), "4:1 tackle + cam cleat, to a ground anchor"),
+        ((-12.3, 4.7), "winch line to a brake winch, 15 ft out"),
         ((1.6, PIVOT + 0.9), f"½ in pivot bolt at {fi(PIVOT)}, post + mast"),
         ((1.6, 2.4), "2⅜ in terminal post, 4 ft up, 3 ft in concrete"),
         ((1.6, LOCK - 0.6), f"lock pin at {fi(LOCK)}: in when up"),
@@ -148,11 +148,11 @@ def elevation():
     b.append(t(X(9.5), Y(MAST - 1.2) - 4, "antenna wire to the tree", 9.5, CYA))
     b.append(t(X(13.6), Y(11.0), "45°", 10, SLT))
     rows = pull_table()
-    b.append(t(48, 812, "Pull on the tackle (estimate, " + f"{weight()[0]:.0f} lb mast):", 10.5, "#f8fafc", weight="700"))
-    line = "   ".join(f"{th}°: {T:.0f} lb on the gin pole, about {T / 4 * 1.25:.0f} lb in your hand" if th == 0 else
-                      f"{th}°: {T:.0f} / {T / 4 * 1.25:.0f} lb" for th, T, _ in rows)
-    b.append(t(48, 832, line, 10, AMB))
-    b.append(t(48, 852, "Hand pull = gin-pole line ÷ 4, plus about 25% for block friction. The cam cleat holds it whenever you let go.",
+    b.append(t(48, 812, "Pull on the winch line (estimate, " + f"{weight()[0]:.0f} lb mast + {GIN_LB:.0f} lb gin pole):", 10.5,
+               "#f8fafc", weight="700"))
+    line = "     ".join(f"{th}°: {max(T, 0):.0f} lb" for th, T, _ in rows)
+    b.append(t(48, 832, line + "   (at 90° the gin pole's weight leans the mast onto the back guys)", 10, AMB))
+    b.append(t(48, 852, "Small loads: use a brake winch that needs no minimum load (Fulton K-series), or the 4:1 tackle with a cam cleat.",
                10, "#cbd5e1"))
     return svg(W, H, "Chain-link pipe mast: side view, raising geometry",
                "Faded: lowered and halfway. Solid: up and locked. Side guys omitted (see the front view).", "\n".join(b))
@@ -181,7 +181,7 @@ def views():
     # ================= FRONT VIEW (from the tackle side; the pivot axis runs left-right)
     FX = 230.0
     b.append(t(FX, 84, "FRONT VIEW", 13, "#f8fafc", "middle", "700"))
-    b.append(t(FX, 99, "from the tackle side", 9.5, SLT, "middle"))
+    b.append(t(FX, 99, "from the winch side", 9.5, SLT, "middle"))
     PX = FX - mr - gap - pr          # post centre, to the left of the mast
     b.append(f'<rect x="{FX - 90}" y="{GY}" width="180" height="{POST_DOWN * VS}" fill="#64748b" opacity="0.7"/>')
     b.append(f'<line x1="{FX - 150}" y1="{GY}" x2="{FX + 150}" y2="{GY}" stroke="#4ade80"/>')
@@ -196,11 +196,11 @@ def views():
     b.append(f'<rect x="{FX - 12}" y="{GY - 5}" width="24" height="5" fill="#cbd5e1"/>')
     for ft, col in ((PIVOT, "#f8fafc"), (LOCK, GRN)):
         b.append(f'<rect x="{PX - pr - 7}" y="{Y(ft) - 3}" width="{FX + mr + 7 - (PX - pr - 7)}" height="6" rx="2" fill="{col}"/>')
-    # gin pole end-on + backer
-    b.append(f'<rect x="{FX - mr - 9}" y="{Y(PIVOT + GIN_AT + 1.5)}" width="9" height="{2.0 * VS}" fill="{WOOD}" stroke="{WOOD2}"/>')
-    b.append(f'<rect x="{FX - mr - 9}" y="{Y(PIVOT + GIN_AT) - 10}" width="{2 * mr + 9}" height="10" fill="{WOOD2}" stroke="#78350f"/>')
-    for h in (PIVOT + GIN_AT + 1.2, PIVOT + GIN_AT - 0.2):
-        b.append(f'<path d="M{FX - mr - 10},{Y(h)} L{FX + mr + 4},{Y(h)}" stroke="#f8fafc" stroke-width="2.2" fill="none"/>')
+    # gin pole end-on: it crosses beside the mast, on the side away from the post, in a boulevard clamp
+    gcx, gcy = FX + 2 * mr, Y(PIVOT + GIN_AT)
+    b.append(f'<rect x="{FX - mr - 3}" y="{gcy - 9}" width="{4 * mr + 6}" height="18" rx="5" fill="none" stroke="{AMB}" stroke-width="2.4"/>')
+    b.append(f'<circle cx="{gcx}" cy="{gcy}" r="{mr}" fill="{STEEL}" stroke="{STEEL2}" stroke-width="1.2"/>')
+    b.append(f'<circle cx="{gcx}" cy="{gcy}" r="{mr - 2}" fill="#334155"/>')
     # side guys
     for h in (MAST - 0.5, MID_GUY):
         for sgn in (-1, 1):
@@ -217,10 +217,10 @@ def views():
         lbl(FX + mr + 44, Y(j + LAP / 2) + 3.5, f"joint {j:.0f} ft: ¼ in bolt", "#f8fafc")
     lbl(FX + mr + 44, Y(MAST) + 4, "pipe cap", "#e2e8f0")
     leader(FX + mr + 2, Y(MAST) - 3, FX + mr + 40, Y(MAST), "#e2e8f0")
-    leader(FX + mr + 2, Y(PIVOT + GIN_AT + 1.2), FX + mr + 40, Y(PIVOT + GIN_AT + 1.8), "#f8fafc")
-    lbl(FX + mr + 44, Y(PIVOT + GIN_AT + 1.8) + 3.5, "U-bolts hold the backer", "#f8fafc")
-    leader(FX + mr - 2, Y(PIVOT + GIN_AT) - 5, FX + mr + 40, Y(PIVOT + GIN_AT) + 8, WOOD2)
-    lbl(FX + mr + 44, Y(PIVOT + GIN_AT) + 11, "gin pole, end-on", WOOD2)
+    leader(FX + 3 * mr + 2, gcy - 7, FX + mr + 50, Y(PIVOT + GIN_AT + 1.4), AMB)
+    lbl(FX + mr + 54, Y(PIVOT + GIN_AT + 1.4) + 3.5, "boulevard clamp", AMB)
+    leader(FX + 3 * mr, gcy + 2, FX + mr + 50, gcy + 10, STEEL)
+    lbl(FX + mr + 54, gcy + 13, "gin pole, end-on", STEEL)
     lbl(FX + mr + 16, Y(PIVOT) + 3.5, f"pivot {fi(PIVOT)}")
     lbl(FX + mr + 16, Y(LOCK) + 3.5, f"lock {fi(LOCK)}", GRN)
     lbl(PX - pr - 12, Y(POST_UP - 1.2), "terminal post", POST, "end")
@@ -230,7 +230,7 @@ def views():
     # ================= SIDE VIEW (along the pivot axis: tackle side left, tree side right)
     SX = 720.0
     b.append(t(SX - 130, 84, "SIDE VIEW", 13, "#f8fafc", "middle", "700"))
-    b.append(t(SX - 130, 99, "tackle side left, tree side right", 9.5, SLT, "middle"))
+    b.append(t(SX - 130, 99, "winch side left, tree side right", 9.5, SLT, "middle"))
     ML, MR = SX - mr, SX + mr
     b.append(f'<rect x="{SX - 100}" y="{GY}" width="200" height="{POST_DOWN * VS}" fill="#64748b" opacity="0.7"/>')
     b.append(f'<line x1="{SX - 300}" y1="{GY}" x2="{SX + 160}" y2="{GY}" stroke="#4ade80"/>')
@@ -243,23 +243,24 @@ def views():
     b.append(f'<rect x="{SX - pr}" y="{Y(POST_UP)}" width="{2 * pr}" height="{(POST_UP + POST_DOWN) * VS}" fill="{POST}" stroke="#e2e8f0" opacity="0.92"/>')
     b.append(f'<circle cx="{SX}" cy="{Y(PIVOT)}" r="5" fill="#f8fafc" stroke="#0f172a"/>')
     b.append(f'<circle cx="{SX}" cy="{Y(LOCK)}" r="4" fill="{GRN}" stroke="#0f172a"/>')
-    # backer, gin pole, gussets, stay, tackle
-    gp = 3.5 * IN / 2
-    gy0 = Y(PIVOT + GIN_AT)
-    gtip = ML - 9 - GIN_LEN * VS
-    b.append(f'<rect x="{ML - 9}" y="{Y(PIVOT + GIN_AT + 1.5)}" width="9" height="{2.0 * VS}" fill="{WOOD}" stroke="{WOOD2}"/>')
-    b.append(f'<polygon points="{ML - 9},{gy0 - 2 * gp} {ML - 9},{Y(PIVOT + GIN_AT + 1.4)} {ML - 9 - 1.0 * VS},{gy0 - 2 * gp}" fill="#a3a3a3" opacity="0.85"/>')
-    b.append(f'<rect x="{gtip}" y="{gy0 - 2 * gp}" width="{GIN_LEN * VS}" height="{2 * gp}" fill="{WOOD2}" stroke="#78350f"/>')
-    for h in (PIVOT + GIN_AT + 1.2, PIVOT + GIN_AT - 0.3):
-        b.append(f'<line x1="{ML - 11}" y1="{Y(h)}" x2="{MR + 3}" y2="{Y(h)}" stroke="#f8fafc" stroke-width="2.2"/>')
-    b.append(f'<circle cx="{gtip}" cy="{gy0 - gp}" r="4" fill="#0f172a" stroke="{AMB}" stroke-width="1.6"/>')
+    # gin pole (behind the mast: on the side away from the post), clamp, stay, winch line
+    gp = mr
+    gy0 = Y(PIVOT + GIN_AT) + gp      # so the pole's centre line sits at the gin-pole height
+    gtip = ML - GIN_LEN * VS
+    b.append(f'<rect x="{gtip}" y="{gy0 - 2 * gp}" width="{GIN_LEN * VS + 2 * mr + 6}" height="{2 * gp}" fill="{STEEL}" stroke="{STEEL2}"/>')
+    b.append(f'<rect x="{ML}" y="{gy0 - 2 * gp - 6}" width="{2 * mr}" height="{2 * gp + 12}" fill="{STEEL}" stroke="{STEEL2}"/>')
+    b.append(f'<rect x="{ML - 4}" y="{gy0 - 2 * gp - 6}" width="{2 * mr + 8}" height="{2 * gp + 12}" rx="3" fill="none" stroke="{AMB}" stroke-width="2.2"/>')
+    b.append(f'<rect x="{gtip - 4}" y="{gy0 - 2 * gp - 1}" width="6" height="{2 * gp + 2}" rx="1" fill="#e2e8f0"/>')
+    b.append(f'<circle cx="{gtip + 10}" cy="{gy0 - gp}" r="3.5" fill="none" stroke="{AMB}" stroke-width="1.6"/>')
     st_y = Y(PIVOT + STAY_AT)
-    b.append(f'<line x1="{gtip}" y1="{gy0 - gp}" x2="{ML - 3}" y2="{st_y}" stroke="{VIO}" stroke-width="1.8"/>')
+    b.append(f'<line x1="{gtip + 10}" y1="{gy0 - gp}" x2="{ML - 3}" y2="{st_y}" stroke="{VIO}" stroke-width="1.8"/>')
     b.append(f'<circle cx="{ML - 3}" cy="{st_y}" r="3.5" fill="none" stroke="{VIO}" stroke-width="1.6"/>')
-    for dx in (-1.5, 1.5):
-        b.append(f'<line x1="{gtip + dx}" y1="{gy0 - gp}" x2="{gtip - 60 + dx}" y2="{gy0 + 34}" stroke="{AMB}" stroke-width="1"/>')
-    lbl(gtip - 64, gy0 + 50, "4:1 tackle to the", AMB, "middle")
-    lbl(gtip - 64, gy0 + 63, "anchor, 15 ft out", AMB, "middle")
+    wx = SX + WINCH[0] * VS
+    b.append(f'<rect x="{wx - 5}" y="{Y(WINCH[1] + 0.6)}" width="10" height="{(WINCH[1] + 0.6) * VS}" fill="{WOOD2}"/>')
+    b.append(f'<rect x="{wx - 10}" y="{Y(WINCH[1]) - 8}" width="20" height="14" rx="3" fill="#334155" stroke="{AMB}"/>')
+    b.append(f'<line x1="{gtip + 10}" y1="{gy0 - gp}" x2="{wx}" y2="{Y(WINCH[1])}" stroke="{AMB}" stroke-width="1.8"/>')
+    lbl(wx, GY + 16, f"brake winch, {-WINCH[0]:.0f} ft out", AMB, "middle")
+    lbl(wx, GY + 30, "on a 4x4 post", AMB, "middle")
     for h in (MAST - 0.5, MID_GUY):
         for sgn, x0 in ((-1, ML - 4), (1, MR + 4)):
             b.append(f'<circle cx="{x0}" cy="{Y(h)}" r="3.5" fill="none" stroke="{RED}" stroke-width="1.6"/>')
@@ -281,10 +282,9 @@ def views():
                           (JOINTS[0] + 0.25, "joint bolt", "#f8fafc"), (6.5, f"halyard cleat {fi(6.5)}", CYA),
                           (PIVOT + 0.9, "slack loop at the hinge", "#94a3b8")]:
         lbl(rx, Y(ft) + 3.5, text, col)
-    lbl(gtip + 4, gy0 + 14, f"gin pole: 2x4, {GIN_LEN:.0f} ft", WOOD2)
-    lbl(ML - 9 - 1.0 * VS - 6, Y(PIVOT + GIN_AT + 1.0), "gussets", "#a3a3a3", "end")
+    lbl(gtip + 24, gy0 + 14, f"gin pole: a 4th rail cut to {GIN_LEN:.0f} ft, cap on the end", STEEL)
+    lbl(ML - 10, gy0 - 2 * gp - 12, "boulevard clamp", AMB, "end")
     lbl((gtip + ML) / 2 - 40, (gy0 + st_y) / 2 - 12, "stay rope", VIO, "end")
-    lbl(ML - 14, Y(PIVOT + GIN_AT + 2.4), "2x4 backer, 2 ft", WOOD, "end")
 
     # ================= numbers (right column)
     DX = 1040.0
@@ -293,8 +293,8 @@ def views():
     w, _ = weight()
     nums = [("mast", fi(MAST)), ("rails", "3 x 10'6\""), ("pipe", "1⅝ in 16 ga"), ("weight", f"about {w:.0f} lb"),
             ("pivot", fi(PIVOT)), ("lock", fi(LOCK)), ("post", "2⅜ in x 7 ft"), ("concrete", "3 ft, 10 in hole"),
-            ("gin pole", f"{GIN_LEN:.0f} ft at {fi(PIVOT + GIN_AT)}"), ("stay to", fi(PIVOT + STAY_AT)),
-            ("tackle", "4:1, 15 ft out"), ("guys", f"{MID_GUY:.0f} ft + top"), ("anchors", f"{ANCHOR_R:.0f} ft out"),
+            ("gin pole", f"{GIN_LEN:.0f} ft rail at {fi(PIVOT + GIN_AT)}"), ("stay to", fi(PIVOT + STAY_AT)),
+            ("winch", "brake, 15 ft out"), ("guys", f"{MID_GUY:.0f} ft + top"), ("anchors", f"{ANCHOR_R:.0f} ft out"),
             ("crutch", f"{CRUTCH:.0f} ft out"), ("side guys", fi(PIVOT) + " eye")]
     for i, (k, v) in enumerate(nums):
         y = 184 + i * 24
@@ -305,7 +305,7 @@ def views():
     for i, s2 in enumerate([
         "Heights to scale (1 grid square = 1.7 ft); pipe and post widths drawn about 3x so the bolts and joints show.",
         "Front view: the post stands beside the mast, and the pivot bolt goes through post, washer, mast. Side guys show here.",
-        "Side view: the post is in front of the mast below 4 ft. Front/back guys, gin pole, stay, tackle and halyard show here.",
+        "Side view: the post is in front of the mast below 4 ft. Front/back guys, gin pole, stay, winch line and halyard show here.",
     ]):
         b.append(t(40, ny + i * 18, s2, 10, "#cbd5e1"))
     return svg(W, H, "Chain-link pipe mast: front and side views",
@@ -456,4 +456,4 @@ if __name__ == "__main__":
         (OUT / f"{name}.svg").write_text(fn())
         print("wrote", OUT / f"{name}.svg")
     for th, T, L in pull_table():
-        print(f"{th:3d}°  gin-pole line {T:5.0f} lb   hand ~{T / 4 * 1.25:4.0f} lb   tackle span {L:4.1f} ft")
+        print(f"{th:3d}°  winch line {T:5.0f} lb   span {L:4.1f} ft")
