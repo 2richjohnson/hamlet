@@ -12,7 +12,20 @@ ZIP=$1
 state() {
   local ptt sess
   ptt=$(rigctl -m 2 -r 127.0.0.1:4532 t 2>/dev/null | tail -1)
-  sess=$(curl -s -m5 localhost:8090/api/state | python3 -c "import json,sys; d=json.load(sys.stdin); print(len(d.get('sessions') or []))" 2>/dev/null || echo "?")
+  # visitors + Terminal links (+ calls still being placed). Needs the console password: without it the API answers
+  # 401, which used to read as "0 sessions" and let an update restart HAMLET in the middle of a connection.
+  sess=$(python3 - <<'PY' 2>/dev/null || echo "?"
+import base64, json, tomllib, urllib.request
+from pathlib import Path
+cfg = tomllib.loads((Path.home() / ".local/share/hamlet/hamlet.toml").read_text())
+pw = (cfg.get("web") or {}).get("password", "")
+rq = urllib.request.Request("http://127.0.0.1:8090/api/state")
+if pw:
+    rq.add_header("Authorization", "Basic " + base64.b64encode(f"sysop:{pw}".encode()).decode())
+st = json.load(urllib.request.urlopen(rq, timeout=5)).get("status") or {}
+print(len(st.get("sessions") or []) + len(st.get("terms") or []))
+PY
+)
   echo "${ptt:-?} ${sess}"
 }
 quiet=0; t0=$(date +%s)
