@@ -3178,16 +3178,31 @@ function tuneRender() {
     </div>
     <div class="small" id="tu-audio" style="margin-top:10px"></div>
     <label class="small" style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="tu-auto"><span><b>Auto audio:</b> while Tune runs, step the transmit audio down 1 dB a second until ALC is clean (backs off one step if the power drops). The result is saved.</span></label>
-    <div class="row" style="margin-top:10px"><button class="btn tune" id="tu-b" disabled onclick="tuneToggle()">Tune</button><span class="small muted">Attended only; the guard checks it like any transmission. <b>Esc</b> stops it.</span></div>
+    <div class="row" style="margin-top:10px"><button class="btn tune" id="tu-b" onclick="tuneToggle()">Tune</button><span class="small muted">Attended only; the guard checks it like any transmission. <b>Esc</b> stops it.</span></div>
     <div id="tu-res"></div>`;
   tuneBtn(); txaRender();
 }
-function tuneOk() { const b = $("#tu-b"); if (b) b.disabled = !TUNE.on && !($("#tu-c1").checked && $("#tu-c2").checked); }
+function tuneReady() { return $("#tu-c1").checked && $("#tu-c2").checked; }
+function tuneOk() {  // never a silently dead button: dim it, and say why when it's pressed (tuneToggle)
+  const b = $("#tu-b"); if (!b) return;
+  const ok = TUNE.on || tuneReady();
+  b.style.opacity = ok ? "" : ".55";
+  b.title = ok ? "" : "Tick both boxes above first";
+  if (ok) for (const id of ["#tu-c1", "#tu-c2"]) { const l = $(id).closest("label"); if (l) l.style.outline = ""; }
+  if (ok && $("#tu-res") && $("#tu-res").dataset.why === "boxes") { $("#tu-res").innerHTML = ""; delete $("#tu-res").dataset.why; }
+}
 function tuneBtn() { const b = $("#tu-b"); if (!b) return; b.classList.toggle("on", TUNE.on); b.textContent = TUNE.on ? "■ TX · stop" : "Tune"; tuneOk(); }
 async function tuneToggle() {
   try {
     if (TUNE.on) { await api("/api/radios/tune", {json: {on: false}}); }
-    else { TUNE.watts = +$("#tu-w").value;
+    else {
+      if (!tuneReady()) {
+        for (const id of ["#tu-c1", "#tu-c2"]) { const l = $(id).closest("label"); if (l && !$(id).checked) l.style.outline = "2px solid var(--red)"; }
+        $("#tu-res").innerHTML = `<div class="alert" style="margin-top:8px">Nothing sent yet: tick both boxes above (frequency clear, antenna connected), then press Tune.</div>`;
+        $("#tu-res").dataset.why = "boxes"; return;
+      }
+      TUNE.watts = +$("#tu-w").value;
+      $("#tu-res").innerHTML = `<div class="small" style="margin-top:8px">Starting: setting ${TUNE.watts} W and keying the radio…</div>`;
       await api("/api/radios/tune", {json: {on: true, watts: TUNE.watts, auto: !!($("#tu-auto") && $("#tu-auto").checked)}}); TUNE.on = true; tuneBtn(); tunePoll(); }
   } catch (e) { $("#tu-res").innerHTML = `<div class="alert" style="margin-top:8px">⛔ ${esc(e.message)}</div>`; }
 }
