@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-26 (night) Main Pi moved again; TX audio down
+- **Main Pi is now 192.168.1.67** (was .187; same ed25519 host key, found through the SDR Pi's connections). A router
+  DHCP reservation would stop this.
+- ALC was ~0.94 on JS8 40 m. Pi CODEC playback **−26 → −32 dB** (`amixer -c CODEC sset PCM 6dB-`), for every FT-991A
+  mode. Other knobs: JF8Call `txPowerPct` 50 (JS8 only), the radio's DT GAIN. SWR was 2.8 on 7.078 at the same time.
+
 ## 2026-12-26 (night) SDR band shown stale
 - Rich moved the SDR to 80 m, but his Dashboard and Operate still said 40. Only the console that clicks redrew;
   other pages, and moves found by the 60 s `!band` poll, got just a "site" Activity line. Now `_sdr_apply` publishes
