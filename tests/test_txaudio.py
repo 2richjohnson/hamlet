@@ -208,3 +208,61 @@ async def test_saved_level_is_put_back_at_start(tmp_path, monkeypatch):
     mixer, logs = FakeMixer({"CODEC": CODEC}), []
     await apply_saved(cfg, TxAudio(mixer), log=logs.append)
     assert TxAudio(mixer).read("CODEC")["db"] == -38.0 and "-38.0 dB" in logs[0]
+
+
+
+# ---- feedback after real transmissions (Rich, 2026-12-27: "is there anyway to get this audio tuning info in some
+# form of feedback so i can adjust?"): a verdict per transmission, the latest per mode, optional auto-lower
+def test_verdicts_and_suggested_steps():
+    from hamlet.txaudio import verdict
+    assert verdict(0.82, 28, 30)["step"] == -3 and verdict(0.82, 28, 30)["level"] == "hot"    # the 22:51Z packet
+    assert verdict(0.5, 28, 30)["step"] == -1
+    assert verdict(0.05, 8, 30) == {"level": "quiet", "text": "too quiet (8 of 30 W): raise 2 dB", "step": 2}
+    assert verdict(0.2, 29, 30)["step"] == -1 and verdict(0.05, 29, 30)["level"] == "good"
+    assert verdict(0.9, 10, 30, swr=3.8)["level"] == "swr" and verdict(0.9, 10, 30, swr=3.8)["step"] == 0
+
+
+def test_txlog_keeps_each_modes_latest_and_auto_lowers_after_three_hot():
+    from hamlet.txaudio import TxLog
+    t = TxLog()
+    hot, ok = {"watts": 28, "swr": 1.2, "alc": 0.8}, {"watts": 29, "swr": 1.1, "alc": 0.1}
+    t.add("CODEC", "Net 105", hot, 30, -31, 100)
+    t.add("CODEC", "JS8 20m", ok, 30, -31, 110)
+    t.add("CODEC", "Net 105", hot, 30, -31, 120)
+    assert [r["mode"] for r in t.per_mode("CODEC")] == ["Net 105", "JS8 20m"]
+    assert t.auto_step("CODEC", 120) == 0            # a good one in between resets the run
+    t.add("CODEC", "Net 105", hot, 30, -31, 130)
+    t.add("CODEC", "Net 105", hot, 30, -31, 140)
+    assert t.auto_step("CODEC", 140) == 1.0 and t.auto_step("CODEC", 141) == 0   # counted again from zero
+    for i in range(30):                              # never more than 6 dB in an hour
+        t.add("CODEC", "Net 105", hot, 30, -31, 200 + i)
+        t.auto_step("CODEC", 200 + i)
+    assert sum(d for _, d in t.lowered["CODEC"]) == 6.0
+
+
+async def test_a_finished_transmission_is_judged_and_auto_lower_is_opt_in(tmp_path, monkeypatch):
+    import asyncio
+    h, c, mixer = api_client(tmp_path, monkeypatch)
+    rig = type("R", (), {"channel": "js8", "on_tx_end": None, "state": {}})()
+    h.rig = rig
+    from hamlet.web.api import create_app
+    from fastapi.testclient import TestClient
+    c = TestClient(create_app(h))
+    radio = c.get("/api/txaudio").json()["radios"][0]["radio"]
+    st = {"net": "Net 105", "power_set_w": 30, "mode": "PKTLSB", "freq": 14105000}
+    rig.on_tx_end({"watts": 28, "swr": 1.2, "alc": 0.82, "samples": 5}, st)
+    row = c.get("/api/txaudio").json()["radios"][0]
+    assert row["recent"][0]["mode"] == "Net 105" and row["recent"][0]["step"] == -3 and not row["auto_lower"]
+    rig.on_tx_end({"watts": 28, "swr": 1.2, "alc": 0.82, "samples": 1}, st)   # a short ack: not judged
+    assert len(c.get("/api/txaudio").json()["radios"][0]["recent"]) == 1
+    assert c.post("/api/txaudio", json={"radio": radio, "auto_lower": True}).json()["auto_lower"]
+    assert "auto_lower = true" in (tmp_path / "hamlet.toml").read_text()
+    for _ in range(2):
+        rig.on_tx_end({"watts": 28, "swr": 1.2, "alc": 0.82, "samples": 5}, st)
+    await asyncio.sleep(0)
+    assert c.get("/api/txaudio").json()["radios"][0]["db"] == -32.0          # 2 in a row since it was turned on
+    rig.on_tx_end({"watts": 28, "swr": 1.2, "alc": 0.82, "samples": 5}, st)
+    for _ in range(20):
+        await asyncio.sleep(0.02)
+    assert c.get("/api/txaudio").json()["radios"][0]["db"] == -33.0
+    assert any("Auto-lower" in r["text"] for r in h.store.recent_log(10))

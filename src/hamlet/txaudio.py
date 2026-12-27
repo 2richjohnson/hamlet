@@ -172,6 +172,63 @@ def radio_of_channel(cfg, ch) -> tuple[str, str] | None:
     return None
 
 
+def verdict(alc: float | None, watts: float | None, watts_set: float | None, swr: float | None = None) -> dict:
+    """One finished transmission -> {level, text, step}: what to do with the audio, in dB (0 = leave it).
+    The same scale as hint() and Auto audio (ALC_OK / ALC_HIGH); `step` is a suggestion, never applied by itself."""
+    if alc is None:
+        return {"level": "none", "text": "no meter reading", "step": 0}
+    if swr is not None and swr > 2.5:
+        return {"level": "swr", "text": f"SWR {swr:.1f}: fix the antenna match first (audio can't)", "step": 0}
+    if alc > ALC_HIGH:
+        step = -3 if alc > 0.7 else -2 if alc > 0.55 else -1
+        return {"level": "hot", "text": f"too hot: lower {-step} dB", "step": step}
+    if watts_set and watts is not None and 0 < watts < 0.85 * watts_set:
+        step = 2 if watts < 0.5 * watts_set else 1
+        return {"level": "quiet", "text": f"too quiet ({watts:.0f} of {watts_set:.0f} W): raise {step} dB", "step": step}
+    if alc > ALC_OK:
+        return {"level": "little", "text": "a little ALC: 1 dB lower is cleaner", "step": -1}
+    return {"level": "good", "text": "good: little or no ALC", "step": 0}
+
+
+class TxLog:
+    """The last transmissions per radio, each with its verdict and the mode it was on (for 'is it one mode or all?').
+    Optional auto-lower: after HOT_RUN hot transmissions in a row, 1 dB down (never up; at most CAP_DB an hour)."""
+    KEEP, HOT_RUN, CAP_DB = 12, 3, 6.0
+
+    def __init__(self):
+        self.rows: dict[str, list[dict]] = {}
+        self.hot: dict[str, int] = {}
+        self.lowered: dict[str, list[tuple[float, float]]] = {}  # radio -> [(when, dB)] auto steps
+
+    def add(self, radio: str, label: str, tx: dict, watts_set: float | None, db: float | None, now: float) -> dict:
+        v = verdict(tx.get("alc"), tx.get("watts"), watts_set, tx.get("swr"))
+        row = {"ts": now, "mode": label, "watts": tx.get("watts"), "swr": tx.get("swr"), "alc": tx.get("alc"),
+               "set_w": watts_set, "db": db, **v}
+        self.rows.setdefault(radio, []).insert(0, row)
+        del self.rows[radio][self.KEEP:]
+        self.hot[radio] = self.hot.get(radio, 0) + 1 if v["level"] == "hot" else 0
+        return row
+
+    def per_mode(self, radio: str) -> list[dict]:
+        seen, out = set(), []
+        for r in self.rows.get(radio, []):
+            if r["mode"] not in seen:
+                seen.add(r["mode"])
+                out.append(r)
+        return out
+
+    def auto_step(self, radio: str, now: float) -> float:
+        """dB to lower now (0 = not yet / capped), for a radio with auto-lower on. Call after add()."""
+        if self.hot.get(radio, 0) < self.HOT_RUN:
+            return 0.0
+        recent = [(t, d) for t, d in self.lowered.get(radio, []) if now - t < 3600]
+        if sum(d for _, d in recent) + 1 > self.CAP_DB:
+            return 0.0
+        self.hot[radio] = 0
+        self.lowered[radio] = recent + [(now, 1.0)]
+        return 1.0
+
+
 class AutoLevel:
     """During Tune, find the audio level for this radio, one step at most once a second (bounded: 15 steps).
 

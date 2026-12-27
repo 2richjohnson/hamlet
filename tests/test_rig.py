@@ -76,6 +76,19 @@ async def test_meters_while_transmitting_and_last_tx_kept(rigd):
     assert "watts" not in st and st["last_tx"]["swr"] == 1.4
 
 
+async def test_the_end_of_a_transmission_is_reported_once(rigd):
+    rig, ended = Rig(port=rigd.port), []
+    rig.on_tx_end = lambda tx, st: ended.append((tx["swr"], st["ptt"]))
+    rigd.ptt = True
+    await rig.refresh()
+    await rig.refresh()
+    assert ended == []
+    rigd.ptt = False
+    await rig.refresh()
+    await rig.refresh()
+    assert ended == [(1.4, False)]
+
+
 async def test_refuses_to_tune_while_transmitting_or_out_of_range(rigd):
     rig = Rig(port=rigd.port)
     with pytest.raises(RigError):

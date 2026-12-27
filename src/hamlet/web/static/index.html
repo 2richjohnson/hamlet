@@ -2730,7 +2730,7 @@ function renderRig(r) {
   $("#rigmeters").innerHTML = m ? `<span class="muted">${r.ptt ? "Transmitting:" : "Last transmission (" + rigAgo(m.ts) + "):"}</span>
      <span class="meter">Power <b>${m.watts != null ? (+m.watts).toFixed(0) + " W" : "?"}</b></span>
      <span class="meter">SWR <b class="${cls(m.swr, 1.5, 2.0)}">${m.swr != null ? (+m.swr).toFixed(1) : "?"}</b></span>
-     <span class="meter">ALC <b class="${cls(m.alc, 0.5, 0.8)}">${m.alc != null ? Math.round(m.alc * 100) + "%" : "?"}</b></span>`
+     <span class="meter">ALC <b class="${cls(m.alc, TXA ? TXA.alc_ok : 0.15, TXA ? TXA.alc_high : 0.4)}">${m.alc != null ? Math.round(m.alc * 100) + "%" : "?"}</b></span>`
      : '<span class="muted">Meters (power, SWR, ALC) show while transmitting.</span>';
   txaRender();
   $("#rigseen").textContent = "updated " + new Date().toLocaleTimeString();
@@ -3276,19 +3276,42 @@ function txaHint(m, set) {  // same rule as txaudio.hint (rough: ALC scales diff
   if (m.alc > TXA.alc_ok) return '<span class="warnc">a little ALC: one more step down is cleaner</span>';
   return '<span class="ok">good: little or no ALC</span>';
 }
-function txaHtml(x, m, set) {
+function txaHtml(x, m, set, tune) {
   if (!x) return "";
   if (!x.ok) return `<span class="muted">Transmit audio: ${esc(x.why || "not available")}</span>`;
   const b = s => `<button class="btn" style="padding:2px 8px" onclick="txaStep('${x.radio}',${s})" title="${s > 0 ? "Raise" : "Lower"} the Pi's audio into the radio by ${Math.abs(s)} dB">${s > 0 ? "+" : "−"}${Math.abs(s)}</button>`;
-  const h = txaHint(m, set);
+  if (tune) { const h = txaHint(m, set);  // the Tune card: live meters only (Tune judges itself)
+    return `<span class="muted">Transmit audio</span> <b class="mono">${(+x.db).toFixed(0)} dB</b> ${b(-3)} ${b(-1)} ${b(1)} ${b(3)}` + (h ? ` <span>· ${h}</span>` : ""); }
+  const h = txaHint(m, set), rec = x.recent || [], last = rec[0];
+  const lv = {good: "ok", little: "warnc", hot: "bad", quiet: "warnc", swr: "bad"};
+  const pct = v => v == null ? "?" : Math.round(v * 100) + "%";
+  const live = typeof RIG !== "undefined" && RIG && RIG.ptt;
+  // the verdict on the last real transmission (not Tune), with a one-click fix; then each mode's latest
+  const verdict = last && !live ? `<div style="margin-top:6px"><span class="muted">Last transmission</span> <b>${esc(last.mode)}</b>
+      <span class="muted">${hhmm(last.ts)}</span> · ALC <b class="${lv[last.level] || ""}">${pct(last.alc)}</b> · ${last.watts != null ? (+last.watts).toFixed(0) : "?"} W
+      · <span class="${lv[last.level] || ""}">${esc(last.text)}</span>
+      ${last.step ? `<button class="btn" style="padding:2px 8px" onclick="txaStep('${x.radio}',${last.step})">Apply ${last.step > 0 ? "+" : "−"}${Math.abs(last.step)} dB</button>` : ""}</div>` : "";
+  const modes = (x.per_mode || []).length > 1 || (x.per_mode || []).length === 1 && rec.length > 1
+    ? `<div class="small" style="margin-top:4px"><span class="muted">By mode:</span> ${x.per_mode.map(r =>
+        `${esc(r.mode)} <b class="${lv[r.level] || ""}" title="${esc(r.text)} · ${hhmm(r.ts)}">${pct(r.alc)}</b>`).join(" · ")}
+        <span class="muted">${(x.per_mode.length > 1 && new Set(x.per_mode.map(r => r.level === "hot")).size > 1)
+          ? "· one mode is out of line: change that program's own level (JS8: JF8Call's power %, VARA: XARA's drive), not this knob"
+          : "· this knob moves every mode on the radio"}</span></div>` : "";
+  const auto = `<label class="small" style="display:inline-flex;gap:6px;margin-top:4px" title="After 3 transmissions in a row with ALC high, lower the audio 1 dB and save it (at most 6 dB an hour). It never raises the level: use Tune's Auto audio, or the buttons, for that.">
+      <input type="checkbox" ${x.auto_lower ? "checked" : ""} onchange="txaAuto('${x.radio}', this.checked)"> Lower it by itself when transmissions run hot</label>`;
   return `<span class="muted">Transmit audio</span> <b class="mono">${(+x.db).toFixed(0)} dB</b> ${b(-3)} ${b(-1)} ${b(1)} ${b(3)}`
-    + (h ? ` <span>· ${h}</span>` : ` <span class="muted">· every mode on this radio; watch ALC on your next transmission</span>`);
+    + (live && h ? ` <span>· ${h}</span>` : !last ? ` <span class="muted">· every mode on this radio; the verdict shows after your next transmission</span>` : "")
+    + verdict + modes + `<div>${auto}</div>`;
+}
+async function txaAuto(radio, on) {
+  try { await api("/api/txaudio", {json: {radio, auto_lower: on}}); toast(on ? "Auto-lower on: 1 dB down after 3 hot transmissions in a row" : "Auto-lower off"); await txaLoad(); }
+  catch (e) { toast(e.message); }
 }
 function txaRender() {
   const x = txaRow(), r = (typeof RIG !== "undefined" && RIG) || {};
   const m = r.ptt ? r : (r.last_tx || null);
   const el = $("#rigaudio"); if (el) el.innerHTML = txaHtml(x, m, r.power_set_w);
-  const t = $("#tu-audio"); if (t) t.innerHTML = txaHtml(x, TUNE.on ? TUNE.meters : null, TUNE.watts);
+  const t = $("#tu-audio"); if (t) t.innerHTML = txaHtml(x, TUNE.on ? TUNE.meters : null, TUNE.watts, true);
 }
 async function txaStep(radio, step) {
   try { const r = await api("/api/txaudio", {json: {radio, step}}); toast(`Transmit audio ${(+r.db).toFixed(0)} dB`); await txaLoad(); }
@@ -3431,7 +3454,7 @@ function onEvent(e) {
       renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;
     case "heard": mapSoon(); return;
     case "sdr_band": oaLoad(); soon(); break;
-    case "txaudio": txaLoad(); break;  // transmit audio changed (here, another console, or Auto during Tune)  // an SDR monitor moved band (from any console, or noticed by the poll)
+    case "txaudio": case "txjudge": txaLoad(); break;  // transmit audio changed (here, another console, or Auto during Tune)  // an SDR monitor moved band (from any console, or noticed by the poll)
     case "sim": simAir(e); return;
     case "chat": (chats[e.call] = chats[e.call] || []).push({dir:e.dir, text:e.text}); if (e.call === chatWho) renderChat(); else soon(); return;
     case "term": if (e.call === termCall || !termCall) { termCall = e.call; termOut(e.dir === "out" ? "> " + e.text : e.text + (e.text.endsWith("\n") || e.text.endsWith("\r") ? "" : "\n")); termState(e); } return;

@@ -66,6 +66,7 @@ class TxAudioReq(BaseModel):
     radio: str
     db: float | None = None     # set to this level, or
     step: float | None = None   # move by this many dB (-3, -1, +1 ...)
+    auto_lower: bool | None = None  # lower 1 dB by itself after 3 hot transmissions in a row (off by default)
 
 
 class AnnounceReq(BaseModel):
@@ -852,6 +853,52 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     # ------------------------------------------------------------- radio setup helpers (radiotools.py)
     from ..radiotools import Tuner, TuneError
     tuner = Tuner(h)
+    from ..txaudio import TxLog
+    txlog = h.txlog = getattr(h, "txlog", None) or TxLog()
+
+    def _tx_end(tx: dict, st: dict) -> None:
+        """A transmission ended: judge its meters for the transmit audio card; maybe auto-lower (opt-in)."""
+        import time as _t
+        from ..txaudio import radio_cards, radio_of_channel
+        if tuner.state.get("on") or (tx.get("samples") or 0) < 3:  # Tune judges itself; a short ack can't be judged
+            return
+        try:
+            ro = radio_of_channel(h.cfg, h.cfg.channel(h.rig.channel))
+        except KeyError:
+            ro = None
+        radio = ro[0] if ro else next(iter(radio_cards(h.cfg)), None)
+        if radio is None:
+            return
+        label = st.get("net") or f"{st.get('mode', '')} {st.get('freq', 0) / 1e6:.3f}".strip()
+        db = (h.cfg.radios.get(radio) or {}).get("tx_db")
+        now = _t.time()
+        row = txlog.add(radio, label, tx, st.get("power_set_w"), db, now)
+        h.bus.publish("txjudge", radio=radio, verdict=row["level"], text=f"{label}: ALC {round((tx.get('alc') or 0) * 100)}%, {row['text']}")
+        if (h.cfg.radios.get(radio) or {}).get("auto_lower") and dw is None:
+            d = txlog.auto_step(radio, now)
+            if d:
+                asyncio.get_running_loop().create_task(_auto_lower(radio, d))
+
+    async def _auto_lower(radio: str, d: float) -> None:
+        from ..txaudio import TxAudio, radio_cards, save_db, FLOOR_DB
+        cards = radio_cards(h.cfg)
+        ok, _ = TxAudio.available()
+        if radio not in cards or not ok:
+            return
+        ta = _txaudio()
+        cur = await asyncio.to_thread(ta.read, cards[radio]["card"])
+        if not cur.get("ok") or cur["db"] - d < max(FLOOR_DB, cur["db_min"]):
+            return
+        res = await asyncio.to_thread(ta.set_db, cards[radio]["card"], cur["db"] - d)
+        if res.get("ok"):
+            save_db(h.cfg, radio, res["db"])
+            name = (h.cfg.radios.get(radio) or {}).get("name") or cards[radio]["name"]
+            h.store.log("system", "txaudio", f"Auto-lower: {name} transmit audio {cur['db']} -> {res['db']} dB "
+                                             f"(3 transmissions in a row with ALC high)")
+            h.bus.publish("txaudio", radio=radio, db=res["db"], text=f"{name} transmit audio lowered to {res['db']} dB (ALC high)")
+
+    if h.rig is not None:
+        h.rig.on_tx_end = _tx_end
     det = {"running": False}
 
     def need_attended():
@@ -923,7 +970,9 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         out = []
         for key, r in radio_cards(h.cfg).items():
             row = {"radio": key, "name": (h.cfg.radios.get(key) or {}).get("name") or r["name"], "card": r["card"],
-                   "saved": (h.cfg.radios.get(key) or {}).get("tx_db")}
+                   "saved": (h.cfg.radios.get(key) or {}).get("tx_db"),
+                   "auto_lower": bool((h.cfg.radios.get(key) or {}).get("auto_lower")),
+                   "recent": txlog.rows.get(key, []), "per_mode": txlog.per_mode(key)}
             if dw is not None:
                 row.update(ok=False, why="the simulator has no sound cards")
             elif not ok:
@@ -951,6 +1000,18 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         ok, why = TxAudio.available()
         if not ok:
             raise HTTPException(409, why)
+        if req.auto_lower is not None and req.db is None and req.step is None:
+            from ..config_edit import set_table_fields
+            if h.cfg.path is not None:
+                new = set_table_fields(h.cfg.path.read_text(encoding="utf-8"), f"radios.{req.radio}", {"auto_lower": req.auto_lower})
+                tmp = h.cfg.path.with_suffix(".tmp")
+                tmp.write_text(new, encoding="utf-8")
+                tmp.replace(h.cfg.path)
+            h.cfg.radios.setdefault(req.radio, {})["auto_lower"] = req.auto_lower
+            txlog.hot[req.radio] = 0  # count hot transmissions from now on
+            h.store.log("system", "txaudio", f"Auto-lower {'on' if req.auto_lower else 'off'} for {req.radio}")
+            h.bus.publish("txaudio", radio=req.radio, text=f"Auto-lower {'on' if req.auto_lower else 'off'}")
+            return {"ok": True, "auto_lower": req.auto_lower}
         if (req.db is None) == (req.step is None):
             raise HTTPException(400, "give either db or step")
         h.station.guard.activity()  # the sysop is at the console

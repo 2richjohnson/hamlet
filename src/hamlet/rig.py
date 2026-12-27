@@ -73,6 +73,7 @@ class Rig:
         self.state: dict = {"up": False}
         self.updated = 0.0
         self._task = None
+        self.on_tx_end = None  # callback(last_tx, state) when a transmission ends (transmit audio feedback)
 
     # ------------------------------------------------------------ wire
     async def _cmd(self, line: str, lines: int = 1) -> list[str]:
@@ -174,6 +175,11 @@ class Rig:
         was = self.state
         self.state = await self.read()
         self.updated = time.time()
+        if was.get("ptt") and not self.state.get("ptt") and self.state.get("last_tx") and self.on_tx_end:
+            try:  # a transmission just ended: its meters, for the transmit audio feedback (txaudio.TxLog)
+                self.on_tx_end(self.state["last_tx"], self.state)
+            except Exception:  # noqa: BLE001 - feedback must never stop the rig loop
+                pass
         if self.bus and (self.state != was):
             self.bus.publish("rig", **self.state)
         return self.state
