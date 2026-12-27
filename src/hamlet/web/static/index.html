@@ -838,7 +838,7 @@ function hClock() {
 setInterval(hClock, 1000); setTimeout(hClock, 0);
 let SDRM = [];  // SDR monitor Pis and their band (receive only)
 async function oaLoad() { try { OA = await api("/api/onair"); } catch (e) { return; }
-  try { SDRM = (await api("/api/sdr")).monitors.filter(m => m.bands.length > 1); } catch (e) { SDRM = []; }
+  try { SDRM = (await api("/api/sdr")).monitors.filter(m => m.bands.length > 1 || (m.monitor_sets || []).length > 1); } catch (e) { SDRM = []; }
   oaRender(); if (S) { renderChans(); wfChannels(); } txaLoad(); }
 function oaRadio() { return OA && (OA.radios.find(r => r.key === OAsel) || OA.radios[0]); }
 function oaNow(r) {
@@ -908,18 +908,38 @@ function oaRender() {
   if (tg === undefined) oaTag(sel, f);
 }
 function oaSdrHtml() {
-  return SDRM.map(m => `<div class="card sdr-band" data-mon="${esc(m.monitor)}"><b>SDR monitor</b> <span class="op-ro">receive only</span>
-      <span class="small muted">listening on ${m.band ? esc(m.band) + " m" : "?"}: every SDR mode follows it</span><span class="spacer"></span>
-      <span class="seg">${m.bands.map(b => `<button class="btn${b === m.band ? " pri" : ""}" data-band="${esc(b)}"${b === m.band ? " aria-pressed=\"true\"" : ""}>${esc(b)} m</button>`).join("")}</span></div>`).join("");
+  const bl = b => String(b).replace(/^v/, "") + " m";   // VARA-only bands are v20/v40/v80 on the SDR Pi
+  return SDRM.map(m => { const sets = m.monitor_sets || [], vara = m.monitors === "vara";
+    const rot = m.rotate ? `rotating every ${m.rotate} min${m.next_rotate ? `, next at ${hhmm(m.next_rotate)}` : ""}` : "";
+    return `<div class="card sdr-band" data-mon="${esc(m.monitor)}"><b>SDR monitor</b> <span class="op-ro">receive only</span>
+      <span class="small muted">listening on ${m.band ? esc(bl(m.band)) : "?"}${vara ? " · VARA only" : ": every SDR mode follows it"}${rot ? " · " + esc(rot) : ""}</span><span class="spacer"></span>
+      ${sets.length > 1 ? `<span class="seg" title="Which decoders the SDR Pi runs. VARA only stops JS8, PSK31, Olivia, CW and packet there and listens for VarAC CQs and beacons (14.105 / 7.105 / 3.595 USB).">${sets.map(x =>
+        `<button class="btn${x === m.monitors ? " pri" : ""}" data-set="${esc(x)}">${x === "all" ? "All modes" : x === "vara" ? "VARA only" : esc(x)}</button>`).join("")}</span>` : ""}
+      <span class="seg">${m.bands.map(b => `<button class="btn${b === m.band ? " pri" : ""}" data-band="${esc(b)}"${b === m.band ? " aria-pressed=\"true\"" : ""}>${esc(bl(b))}</button>`).join("")}</span>
+      ${vara ? `<label class="small" title="Take turns on each band. VarAC beacons come about every 15 minutes, so 15 catches most stations each round."><input type="checkbox" data-rot${m.rotate ? " checked" : ""}> rotate bands every 15 min</label>` : ""}</div>`; }).join("");
 }
 function oaSdrWire() {
   document.querySelectorAll(".sdr-band [data-band]").forEach(b => b.onclick = async () => {
     const mon = b.closest(".sdr-band").dataset.mon, m = SDRM.find(x => x.monitor === mon), band = b.dataset.band;
     if (!m || band === m.band) return;
-    if (!confirm(`Move the SDR monitor to ${band} m? Its ${m.band} m decodes stop until you move it back. Receive only: nothing transmits.`)) return;
+    if (!confirm(`Move the SDR monitor to ${band.replace(/^v/, "")} m? Its ${String(m.band).replace(/^v/, "")} m decodes stop until you move it back. Receive only: nothing transmits.`)) return;
     b.disabled = true;
-    try { await api("/api/sdr/band", {method: "POST", json: {monitor: mon, band}}); toast(`SDR monitor on ${band} m`); } catch (e) { toast(e.message); }
+    try { await api("/api/sdr/band", {method: "POST", json: {monitor: mon, band}}); toast(`SDR monitor on ${band.replace(/^v/, "")} m`); } catch (e) { toast(e.message); }
     await oaLoad(); if (S) refresh();
+  });
+  document.querySelectorAll(".sdr-band [data-set]").forEach(b => b.onclick = async () => {
+    const mon = b.closest(".sdr-band").dataset.mon, m = SDRM.find(x => x.monitor === mon), set = b.dataset.set;
+    if (!m || set === m.monitors) return;
+    if (!confirm(set === "vara" ? "VARA only on the SDR monitor? Its JS8, PSK31, Olivia, CW and packet decoders stop until you switch back. Receive only: nothing transmits."
+                                : "Back to all modes on the SDR monitor? The VARA listener stops.")) return;
+    b.disabled = true;
+    try { await api("/api/sdr/monitors", {method: "POST", json: {monitor: mon, set}}); toast(set === "vara" ? "SDR monitor: VARA only" : "SDR monitor: all modes"); } catch (e) { toast(e.message); }
+    await oaLoad(); if (S) refresh();
+  });
+  document.querySelectorAll(".sdr-band [data-rot]").forEach(c => c.onchange = async () => {
+    const mon = c.closest(".sdr-band").dataset.mon;
+    try { await api("/api/sdr/monitors", {method: "POST", json: {monitor: mon, rotate: c.checked ? 15 : 0}}); toast(c.checked ? "SDR monitor rotates bands every 15 min" : "SDR monitor stays on this band"); } catch (e) { toast(e.message); }
+    await oaLoad();
   });
 }
 function oaGlanceHtml() {

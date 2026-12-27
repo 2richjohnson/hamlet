@@ -27,6 +27,12 @@ ap.add_argument("--band", action="append", default=[], help="NAME=CENTRE_Hz:rx=d
                 " missing from a preset are silent on that band. The first is the default; '!band NAME' on the tap port"
                 " retunes live, '!band' says where it is")
 ap.add_argument("--band-file", default="~/.config/sdrmulti-band", help="remembers the band across restarts")
+ap.add_argument("--monitors", action="append", default=[], help="NAME=unit,unit,...@band,band,...: a set of decoder"
+                " programs (systemd --user units) and the bands they listen on. The first set is the default. '!monitors NAME'"
+                " stops the other sets' units, starts these and moves to one of their bands (receive only: nothing transmits)")
+ap.add_argument("--monitors-file", default="~/.config/sdrmulti-monitors", help="remembers the set and rotation")
+ap.add_argument("--feed", action="append", default=[], help="NAME=PATH: '!feed NAME' on the tap port streams lines added to"
+                " PATH (a decoder's log, e.g. xara-monitor --json), each JSON line tagged with the band it was heard on")
 ap.add_argument("--tap-port", type=int, default=0, help="serve each receiver's audio (8 kHz S16 mono) on this TCP port:"
                 " a client sends the receiver's name and a newline, then reads raw audio (HAMLET's waterfall and 🔊)")
 a = ap.parse_args()
@@ -89,6 +95,13 @@ class Taps:
                         return
                     name += c
                 name = name.strip().decode(errors="replace")
+                if name.startswith("!feed"):  # follow a decoder's log
+                    try:
+                        self.request.settimeout(None)
+                        feed(name[1:].split()[1:2], self.request.sendall)
+                    except OSError:
+                        pass
+                    return
                 if name.startswith("!"):  # a control line, not a listener
                     import json as _j
                     self.request.sendall((_j.dumps(control(name[1:])) + "\n").encode())
@@ -271,27 +284,191 @@ if BANDS:
         r.tune(BANDS[BAND][1].get(r.name), a.center)
 
 
+# --- monitor sets: which decoder programs run (e.g. all modes, or VARA only), and on which bands
+SETS = {}  # name -> (units, bands)
+for spec in a.monitors:
+    try:
+        sname, rest = spec.split("=", 1)
+        units, _, bl = rest.partition("@")
+        SETS[sname] = ([u for u in units.split(",") if u], [b for b in bl.split(",") if b] or [])
+    except ValueError:
+        sys.exit(f"--monitors {spec}: want NAME=unit,unit@band,band")
+for sname, (_, bl) in SETS.items():
+    for b in bl:
+        if b not in BANDS:
+            sys.exit(f"--monitors {sname}: no band {b} (have {', '.join(BANDS) or 'none'})")
+MON_FILE = __import__("os").path.expanduser(a.monitors_file)
+MON = {"set": next(iter(SETS), None), "rotate": 0, "last": {}}
+try:
+    import json as _json
+    MON.update({k: v for k, v in _json.load(open(MON_FILE)).items() if k in MON})
+    if MON["set"] not in SETS:
+        MON["set"] = next(iter(SETS), None)
+except (OSError, ValueError):
+    pass
+ROT = {"t": time.time()}  # when the band last changed (rotation counts from here)
+FEEDS = dict(x.split("=", 1) for x in a.feed)
+
+
+def set_bands(name=None):
+    """The bands a monitor set listens on (no sets: every band)."""
+    name = name or MON["set"]
+    if not SETS:
+        return list(BANDS)
+    return SETS[name][1] or [b for b in BANDS if not any(b in bl for n, (_, bl) in SETS.items() if n != name)]
+
+
+def mon_save():
+    import json, os
+    try:
+        os.makedirs(os.path.dirname(MON_FILE), exist_ok=True)
+        open(MON_FILE, "w").write(json.dumps(MON) + "\n")
+    except OSError as e:
+        print(f"monitors file: {e}", file=sys.stderr)
+
+
+def systemctl(verb, units):
+    if not units:
+        return ""
+    try:
+        r = subprocess.run(["systemctl", "--user", verb, *units], capture_output=True, text=True, timeout=60)
+        return "" if r.returncode == 0 else (r.stderr.strip() or f"systemctl {verb} failed")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return str(e)
+
+
+def apply_set(name):
+    """Stop the other sets' programs, start this one's. Returns an error, or ''."""
+    keep = set(SETS[name][0])
+    stop = sorted({u for n, (us, _) in SETS.items() if n != name for u in us} - keep)
+    err = systemctl("stop", stop)
+    return systemctl("start", SETS[name][0]) or err
+
+
 def state():
-    return {"ok": True, "band": BAND, "bands": list(BANDS), "center": int(a.center),
-            "rx": {r.name: (int(r.dial) if r.on else None) for r in rxs}}
+    st = {"ok": True, "band": BAND, "bands": set_bands() if BANDS else [], "center": int(a.center),
+          "rx": {r.name: (int(r.dial) if r.on else None) for r in rxs}}
+    if SETS:
+        st.update({"monitors": MON["set"], "monitor_sets": list(SETS), "rotate": MON["rotate"],
+                   "feeds": list(FEEDS), "next_rotate": int(ROT["t"] + MON["rotate"] * 60) if MON["rotate"] else None})
+    return st
+
+
+def retune(want):
+    global PENDING
+    PENDING = want
+    t = time.time() + 5
+    while PENDING is not None and time.time() < t:
+        time.sleep(0.05)
+    return BAND == want
 
 
 def control(line):
-    """'band' -> where we are; 'band 40' -> retune there (applied by the main loop between blocks)."""
-    global PENDING
+    """'band' -> where we are; 'band 40' -> retune there (applied by the main loop between blocks);
+    'monitors NAME' -> switch decoder set; 'rotate MIN' -> cycle the set's bands every MIN minutes (0 = stop)."""
     words = line.split()
-    if not words or words[0] != "band":
+    if not words or words[0] not in ("band", "monitors", "rotate"):
         return {"ok": False, "error": f"unknown command {line!r}"}
+    if words[0] == "rotate":
+        if not SETS:
+            return {"ok": False, "error": "no monitor sets here (--monitors)"}
+        try:
+            m = int(words[1]) if len(words) > 1 else 0
+        except ValueError:
+            return {"ok": False, "error": "rotate wants minutes (0 = off)"}
+        if m and not 5 <= m <= 240:
+            return {"ok": False, "error": "rotate every 5-240 minutes, or 0 for off"}
+        MON["rotate"], ROT["t"] = m, time.time()
+        mon_save()
+        return state()
+    if words[0] == "monitors":
+        if len(words) == 1:
+            return state()
+        want = words[1]
+        if want not in SETS:
+            return {"ok": False, "error": f"no monitor set {want} here (have {', '.join(SETS) or 'none'})"}
+        if BAND:
+            MON["last"][MON["set"]] = BAND
+        err = apply_set(want)
+        MON["set"], MON["rotate"] = want, 0 if want != MON["set"] else MON["rotate"]
+        bands = set_bands(want)
+        num = "".join(ch for ch in (BAND or "") if ch.isdigit())
+        target = MON["last"].get(want) if MON["last"].get(want) in bands else next(
+            (b for b in bands if "".join(ch for ch in b if ch.isdigit()) == num), bands[0] if bands else None)
+        mon_save()
+        if target and target != BAND and not retune(target):
+            return {"ok": False, "error": "the SDR didn't retune"}
+        ROT["t"] = time.time()
+        return dict(state(), warning=err) if err else state()
     if len(words) == 1:
         return state()
     want = words[1]
     if want not in BANDS:
         return {"ok": False, "error": f"no band {want} here (have {', '.join(BANDS) or 'none'})"}
-    PENDING = want
-    t = time.time() + 5
-    while PENDING is not None and time.time() < t:
-        time.sleep(0.05)
-    return state() if BAND == want else {"ok": False, "error": "the SDR didn't retune"}
+    if SETS and want not in set_bands():
+        other = next((n for n in SETS if want in set_bands(n)), "?")
+        return {"ok": False, "error": f"band {want} belongs to the '{other}' monitors: switch to them first"}
+    ROT["t"] = time.time()
+    return state() if retune(want) else {"ok": False, "error": "the SDR didn't retune"}
+
+
+def feed(names, send):
+    """Follow a decoder log (like tail -F), sending each new line; JSON lines get the band they were heard on."""
+    import json, os
+    path = os.path.expanduser(FEEDS.get(names[0], "")) if names else ""
+    if not path:
+        send((json.dumps({"ok": False, "error": f"no feed {names[0] if names else ''} (have {', '.join(FEEDS) or 'none'})"}) + "\n").encode())
+        return
+    f, pos, ino, first = None, 0, None, True
+    send((json.dumps({"ok": True, "feed": names[0], "band": BAND}) + "\n").encode())
+    last_ping = time.time()
+    while True:
+        try:
+            stt = os.stat(path)
+            if f is None or stt.st_ino != ino or stt.st_size < pos:
+                if f:
+                    f.close()
+                f, ino = open(path, "rb"), stt.st_ino
+                pos = stt.st_size if first else 0  # new lines only; a new or truncated file from its start
+                first = False
+                f.seek(pos)
+        except OSError:
+            first = False
+            time.sleep(1)
+            continue
+        line = f.readline()
+        if not line or not line.endswith(b"\n"):
+            f.seek(pos)
+            if time.time() - last_ping > 30:  # keepalive: notices a client that went away
+                send(b"\n")
+                last_ping = time.time()
+            time.sleep(0.5)
+            continue
+        pos = f.tell()
+        out = line.rstrip(b"\n")
+        try:
+            rec = json.loads(out)
+            if isinstance(rec, dict):
+                rec["band"] = BAND
+                out = json.dumps(rec).encode()
+        except ValueError:
+            pass
+        send(out + b"\n")
+
+
+def rotate_loop():
+    while True:
+        time.sleep(2)
+        if not MON["rotate"] or PENDING is not None:
+            continue
+        if time.time() - ROT["t"] < MON["rotate"] * 60:
+            continue
+        bands = set_bands()
+        if len(bands) > 1:
+            nxt = bands[(bands.index(BAND) + 1) % len(bands)] if BAND in bands else bands[0]
+            print(f"rotate: {BAND} -> {nxt}", file=sys.stderr, flush=True)
+            retune(nxt)
+        ROT["t"] = time.time()
 
 
 def apply_band(want):
@@ -309,6 +486,16 @@ def apply_band(want):
     except OSError as e:
         print(f"band file: {e}", file=sys.stderr)
     print(f"band {want}: centre {centre/1e6:.4f} MHz", file=sys.stderr, flush=True)
+if SETS:
+    import threading
+    if BAND not in set_bands() and set_bands():  # the saved band belongs to another set
+        BAND = set_bands()[0]
+        a.center = BANDS[BAND][0]
+        for r in rxs:
+            r.tune(BANDS[BAND][1].get(r.name), a.center)
+    threading.Thread(target=lambda: print(f"monitors {MON['set']}: " + (apply_set(MON["set"]) or "running"),
+                                          file=sys.stderr, flush=True), daemon=True).start()
+    threading.Thread(target=rotate_loop, daemon=True).start()
 if a.tap_port:
     TAPS.serve(a.tap_port)
 dev = SoapySDR.Device("driver=sdrplay")

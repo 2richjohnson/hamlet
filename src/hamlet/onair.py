@@ -53,7 +53,7 @@ def program_of(ch) -> str | None:
 def program_label(ch) -> str:
     if ch.kind in ("aprs", "packet"):
         return "Direwolf"
-    return {"xara": "XARA", "fldigi": "fldigi", "jf8call": "JF8Call", "js8call": "JS8Call"}.get(ch.driver or "", ch.driver or ch.kind)
+    return {"xara": "XARA", "monitor": "xara-monitor", "fldigi": "fldigi", "jf8call": "JF8Call", "js8call": "JS8Call"}.get(ch.driver or "", ch.driver or ch.kind)
 
 
 def default_name(key: str, chs: list) -> str:

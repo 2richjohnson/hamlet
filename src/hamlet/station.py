@@ -135,6 +135,7 @@ class Station:
         self._sdr: dict[str, dict] = {}   # SDR monitor "host:port" -> its last "!band" answer
         self.sdr_off: dict[str, str] = {}  # channel -> band it has nothing to do on (its receiver is silent)
         self._sdr_home: dict[str, str] = {}  # channel -> freq from hamlet.toml (its home band)
+        self._vara_snr: dict[str, tuple[float, float | None]] = {}  # VARA monitor channel -> (when, SN of the last burst)
         self._js8_busy: dict[str, float] = {}        # channel -> last directed traffic between others (no acks then)
         self._js8_asked: dict[str, list] = {}  # channel -> [(ts, from, cmd, snr)] queries to us, not yet answered
         self._js8_tx_seen: dict[str, float] = {}  # channel -> last transmission accounted for (one line per send)
@@ -191,6 +192,8 @@ class Station:
             elif c.kind == "keyboard":
                 self.keyboards[c.key] = self._make_keyboard(c)
                 coros.append(self.keyboards[c.key].run())
+            elif c.kind == "vara" and c.driver == "monitor":  # an SDR monitor's VARA listener: receive only
+                coros.append(self._vara_mon_loop(c))
             elif c.kind == "vara":
                 self.vara[c.key] = VaraLink(c.host, c.api_port or 8300, c.call, c.bw if c.band == "hf" else 0,
                                             on_event=lambda ev, ch=c: self._on_vara(ch, ev))
@@ -912,8 +915,98 @@ class Station:
             if m and m[0] not in [x["monitor"] for x in mons]:
                 st = self._sdr.get(m[0], {})
                 mons.append({"monitor": m[0], "band": st.get("band"), "bands": st.get("bands", []),
-                             "channels": [c.key for c, _ in self._sdr_chans(m[0])]})
+                             "channels": [c.key for c, _ in self._sdr_chans(m[0])],
+                             "monitors": st.get("monitors"), "monitor_sets": st.get("monitor_sets", []),
+                             "rotate": st.get("rotate", 0), "next_rotate": st.get("next_rotate")})
         return mons
+
+    async def sdr_set_monitors(self, mon: str, name: str | None, rotate: int | None) -> tuple[bool, dict]:
+        """Which decoders an SDR monitor Pi runs (all modes, or VARA only), and band rotation. Receive only."""
+        from .sdrband import ask
+        st = {}
+        if name is not None:
+            st = await ask(mon, f"!monitors {name}")
+            if not st.get("ok"):
+                return False, st
+        if rotate is not None:
+            st = await ask(mon, f"!rotate {int(rotate)}")
+            if not st.get("ok"):
+                return False, st
+        self._sdr_apply(mon, st)
+        what = (f"{name} decoders" if name else "") + (f"{', ' if name else ''}rotate {rotate} min" if rotate is not None else "")
+        self.store.log("sdr", "sdr", f"SDR monitor {mon}: {what}")
+        self.bus.publish("sdr_band", monitor=mon, band=st.get("band"), text=f"SDR monitor: {what}")
+        return True, st
+
+    # VarAC broadcast beacon, as heard 2026-12-27 (9 samples, not documented by VarAC): 2 digits, a letter, the 4-character
+    # grid, 2 characters, the callsign. e.g. "20KEN73WRN8NVL" = N8NVL in EN73. Anything else is shown as it came.
+    _VCALL = re.compile(r"^[A-Z0-9]{3,6}(-([0-9]|1[0-5]))?$")
+    _VARAC_BEACON = re.compile(r"^\d\d[A-Z]([A-R]{2}\d\d)[A-Z0-9]{2}([A-Z0-9]{3,7}(?:-\d{1,2})?)\s*$")
+
+    def vara_heard(self, ch: Channel, rec: dict) -> None:
+        """One record from xara-monitor --json (via the SDR Pi's feed): VarAC CQs, broadcasts, sessions."""
+        t = rec.get("t")
+        if t == "unproto":
+            self._vara_snr[ch.key] = (time.time(), rec.get("snr"))
+            return
+        at, snr = self._vara_snr.pop(ch.key, (0, None))  # the burst just before this record, used once
+        snr = snr if time.time() - at < 15 else None
+        band = "".join(x for x in str(rec.get("band") or "") if x.isdigit())
+        where = f"{band} m" if band else ""
+        call, grid, info = "", "", ""
+        if t == "cq" and rec.get("call"):
+            call, info = rec["call"].upper(), f"VARA CQ ({rec.get('bw') or '?'} Hz)"
+        elif t == "kiss":
+            data = str(rec.get("data") or "")
+            m = self._VARAC_BEACON.match(data.strip().upper())
+            if m and self._VCALL.match(m.group(2)) and any(x.isdigit() for x in m.group(2)):
+                grid, call, info = m.group(1), m.group(2), f"VarAC beacon {m.group(1)}"
+            else:
+                info = f"VARA broadcast: {data.strip()[:60]}"
+        elif t == "data" and rec.get("sender") and self._VCALL.match(str(rec["sender"]).upper()):
+            call, info = str(rec["sender"]).upper(), "VARA session"
+        else:
+            return
+        if snr is not None:
+            info += f" · SN {snr:+.0f}"
+        self.bus.publish("monitor", dir="rx", channel=ch.key, src=call or "VARA", dst="CQ" if t == "cq" else "*", path=[],
+                         info=info + (f" · {where}" if where else ""))
+        if call and not self._mine(call):
+            self.store.saw(call, ch.key)
+            if self.heard is not None:
+                self.heard.observe_direct(ch.key, "hf", call, "vara", text=info, grid=grid, snr=snr)
+                self.bus.publish("heard", call=call, channel=ch.key)
+
+    async def _vara_mon_loop(self, ch: Channel) -> None:
+        """Follow the SDR Pi's VARA monitor log ('!feed vara' on its tap port). Receive only: never transmits."""
+        import json
+        from .sdrband import monitor_of
+        mon = monitor_of(ch)
+        if not mon:
+            return
+        host, port = mon[0].rsplit(":", 1)
+        while True:
+            try:
+                r, w = await asyncio.open_connection(host, int(port))
+                w.write(f"!feed {mon[1]}\n".encode())
+                await w.drain()
+                hello = json.loads((await asyncio.wait_for(r.readline(), 10)) or b"{}")
+                if not hello.get("ok"):
+                    w.close()
+                    await asyncio.sleep(120)  # an older sdrmulti, or no such feed
+                    continue
+                while line := await asyncio.wait_for(r.readline(), 120):  # sdrmulti sends a keepalive every 30 s
+                    if line.strip():
+                        try:
+                            rec = json.loads(line)
+                        except ValueError:
+                            continue
+                        if isinstance(rec, dict):
+                            self.vara_heard(ch, rec)
+                w.close()
+            except (OSError, asyncio.TimeoutError, ValueError):
+                pass
+            await asyncio.sleep(15)
 
     async def sdr_refresh(self) -> None:
         from .sdrband import ask

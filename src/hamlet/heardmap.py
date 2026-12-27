@@ -172,13 +172,20 @@ class HeardMap:
         for t in touched:
             self._save(t)
 
-    def observe_direct(self, ch: str, band: str, call: str, kind: str, text: str = "") -> None:
-        """A station we worked directly over a connected-mode modem (VARA...): heard direct, no path."""
+    def observe_direct(self, ch: str, band: str, call: str, kind: str, text: str = "", grid: str = "",
+                       snr: float | None = None) -> None:
+        """A station heard or worked directly over a modem with no digipeaters (VARA...): heard direct, no path.
+        A grid it sent (a VarAC beacon) places it at the grid square."""
         if not call:
             return
         s = self._get(call)
         self._heard(s, ch, band, True, None)
         s["kinds"].add(kind)
+        if snr is not None:
+            s["snr"] = round(snr)
+        if grid and len(grid) >= 4 and find_grid(grid[:4].upper()):
+            s["grid"] = grid[:4].upper()
+            self._place(s, *grid_to_latlon(s["grid"]), "grid")
         if text:
             s["comment"] = text[:80]
         self._save(s)

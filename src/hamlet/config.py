@@ -294,6 +294,9 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                 ch.driver = "xara"
             if not ch.api_port:
                 ch.api_port = 8300
+            if ch.driver == "monitor" and not (ch.receive_only and ch.monitor.startswith("tcp://")):
+                raise ConfigError(f"channel {ch.key}: driver = \"monitor\" is an SDR monitor's VARA listener: it needs "
+                                  "receive_only = true and monitor = \"tcp://host:port/vara\"")
         if ch.kind == "keyboard":
             from .keyboard import MODES
             if "driver" not in c:

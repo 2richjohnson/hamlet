@@ -112,6 +112,12 @@ class SdrBandReq(BaseModel):
     band: str
 
 
+class SdrMonitorsReq(BaseModel):
+    monitor: str
+    set: str | None = None      # "all" (every mode) or "vara" (VARA only)
+    rotate: int | None = None   # minutes per band, 0 = stay
+
+
 class SwitchboardReq(BaseModel):
     relay: bool | None = None
     js8_visible: bool | None = None
@@ -695,6 +701,19 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             raise HTTPException(404, f"no SDR monitor {req.monitor}")
         try:
             ok, st = await h.station.sdr_set_band(req.monitor, req.band)
+        except OSError as e:
+            raise HTTPException(502, f"SDR monitor not reachable: {e}")
+        if not ok:
+            raise HTTPException(400, st.get("error", "refused"))
+        return st
+
+    @app.post("/api/sdr/monitors", dependencies=A)
+    async def sdr_monitors_set(req: SdrMonitorsReq):
+        """All modes / VARA only on an SDR monitor Pi, and band rotation (receive only: nothing transmits)."""
+        if req.monitor not in [m["monitor"] for m in h.station.sdr_monitors()]:
+            raise HTTPException(404, f"no SDR monitor {req.monitor}")
+        try:
+            ok, st = await h.station.sdr_set_monitors(req.monitor, req.set, req.rotate)
         except OSError as e:
             raise HTTPException(502, f"SDR monitor not reachable: {e}")
         if not ok:
