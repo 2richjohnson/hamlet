@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-27 afternoon: JS8 decoding check, DATA OUT LEVEL 100 → 70
+- "Clear JS8 not decoding": clock synced (−0.6 ms), CPU ~90 % idle, JF8Call decodes ~1 s after each 15 s slot and
+  runs all five submodes; the SDR's decoder copied the same stations in the same slots. Likely FT4 (14.080+) in the
+  top of the 14.078 USB passband.
+- FT-991A menu 073 DATA OUT LEVEL 100 → **70** (CAT `EX073070;`, receive only). Over 15 s: median −35 dBFS,
+  99.99th percentile −20 dBFS. The −0.6 dBFS "peak" is one isolated sample (a click), so the earlier "too hot"
+  reading was mostly that.
+- `63b69bd`: Tune read no meters since `7f1d958`: awaiting the aplay pipe drain took the whole tone. The tone is
+  now fed in the background. Test plays it at real speed.
+- `112c6b1`: APRS replies from someone the sysop just messaged are conversation (no menu card).
+
 ## 2026-12-27 HF packet to KU0HN-1; Tune fixes (`56f4b10`, `7f1d958`)
 - Main Pi moved again: **192.168.1.68** (same host key).
 - KU0HN-1 connect: 4 SABMs to connect, `BBS` I-frame sent 8 times before it was acked, its BBS reply never decoded
