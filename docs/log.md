@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-27 Console simplification options (draft)
+- Rich: the GUI has grown; wants options to cut redundancy without losing information. New page
+  [Simplifying the Console](console-simplify.md) with mockup `mockup/console-simplify/`: **A** Trim (12 → 8 tabs),
+  **B** five tabs + ⚙ Setup (Traffic and Setup merges), **C** one Talk tab. Mapping table for every current card.
+  Nothing built.
+
 ## 2026-12-27 afternoon: JS8 decoding check, DATA OUT LEVEL 100 → 70
 - "Clear JS8 not decoding": clock synced (−0.6 ms), CPU ~90 % idle, JF8Call decodes ~1 s after each 15 s slot and
   runs all five submodes; the SDR's decoder copied the same stations in the same slots. Likely FT4 (14.080+) in the

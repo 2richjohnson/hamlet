@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HAMLET console: simplify (Draft)</title>
+<style>
+:root{--bg:#0d1620;--panel:#132230;--panel2:#182b3c;--line:#23394d;--text:#e6edf3;--muted:#8aa0b4;--amber:#f2a93b;--teal:#45c4b0;--red:#e5534b;--green:#57c26b;--blue:#6cb6ff;--well:#0b1520;
+  --mono:ui-monospace,"JetBrains Mono","Cascadia Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 18px 60px}
+.ribbon{display:inline-block;font:700 11px var(--mono);letter-spacing:.12em;color:#1a1200;background:var(--amber);padding:3px 8px;border-radius:4px}
+h1{font-size:24px;margin:10px 0 4px} h2{font-size:18px;margin:26px 0 8px} h3{font-size:15px;margin:0 0 6px}
+p{margin:6px 0;color:#cfdae4} .muted{color:var(--muted)} .small{font-size:13px} .mono{font-family:var(--mono)}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 6px}
+.opts button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;cursor:pointer;text-align:left}
+.opts button b{display:block;font-size:15px} .opts button span{font-size:12.5px;color:var(--muted)}
+.opts button.on{border-color:var(--blue);background:#16314a}
+.opt{display:none} .opt.on{display:block}
+.verdict{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 14px}
+.verdict div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+.verdict b{display:block;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+/* the mock console */
+.screen{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:10px 0 18px;background:var(--bg)}
+.sbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0a121a;border-bottom:1px solid var(--line);font-size:13px}
+.sbar .call{font-weight:700} .sbar .att{color:var(--green);font:12px var(--mono)} .sbar .sp{flex:1}
+.needs{background:#3a2410;border-bottom:1px solid #6b4416;color:#ffd79a;padding:6px 12px;font-size:13px}
+.needs b{color:#fff}
+.nav{display:flex;gap:2px;padding:0 8px;background:#0f1a24;border-bottom:1px solid var(--line);overflow-x:auto}
+.nav span{padding:9px 12px;font-size:13.5px;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent}
+.nav span.on{color:var(--text);border-bottom-color:var(--blue)}
+.nav span.new{color:var(--teal)} .nav span.gone{text-decoration:line-through;color:#5d6f80}
+.nav .gear{margin-left:auto}
+.body{padding:12px;display:grid;gap:10px}
+.g2{grid-template-columns:1fr 1fr} .g3{grid-template-columns:2fr 1fr} .g4{grid-template-columns:220px 1fr}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:54px}
+.box h4{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.box .from{font:11px var(--mono);color:var(--teal);margin-top:4px}
+.box.hot{border-color:#6b4416;background:#22190f}
+.box.fold{border-style:dashed;color:var(--muted)}
+.mono-l{font:12.5px var(--mono);color:#cfe3cf;background:var(--well);border-radius:6px;padding:6px 8px;margin-top:4px;white-space:pre-wrap}
+.list div{padding:5px 8px;border-radius:6px;font-size:13px} .list div.on{background:#16314a}
+.list small{color:var(--muted);display:block;font-size:11.5px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:12px;margin-bottom:6px}
+.seg span{padding:3px 9px;color:var(--muted)} .seg span.on{background:#16314a;color:var(--text)}
+.cap{font-size:12.5px;color:var(--muted);margin:-8px 2px 16px}
+/* mapping table */
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--bg)}
+@media (min-width:761px){td:first-child{white-space:nowrap}} tr.grp td{background:#0f1a24;color:var(--blue);font-weight:700;padding-top:10px}
+.x{color:var(--muted)} .rm{color:var(--amber)}
+.note{background:var(--panel);border-left:3px solid var(--amber);padding:8px 12px;border-radius:6px;margin:10px 0}
+@media (max-width:760px){.g2,.g3,.g4,.verdict{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+
+<span class="ribbon">DRAFT · MOCKUP</span>
+<h1>Simplifying the HAMLET console</h1>
+<p>The console has 12 tabs today: Workflow, Dashboard, Heard map, Monitor, Messages, Mail, Chat, Operate, Switchboard,
+Terminal, Site editor and Radios. Some show the same thing twice, and one is a placeholder. Below are three options, each
+with a mock of its main screens and a table showing where <b>every</b> part of today's console ends up, so nothing is lost.
+The station data in the mocks is illustrative. Each layout is a wireframe; the real look stays as it is now.</p>
+
+<div class="note small"><b>Overlaps found today:</b>
+<b>Mail</b> is only a "coming soon" page. <b>Chat</b> handles typing to a station, which Operate and Terminal also do.
+<b>Workflow</b> repeats the Radios list and the Dashboard's mode picker. Traffic shows in five places: <b>Monitor</b>, the
+<b>Dashboard</b>'s Recently heard and Activity, the <b>Heard map</b>, Operate's conversation, and the Terminal's Raw frames.
+<b>Switchboard</b> mixes an alert queue ("Needs you") with settings that are only changed once.</div>
+
+<div class="opts" id="opts">
+  <button data-o="a" class="on"><b>A · Trim</b><span>12 → 8 tabs · small change</span></button>
+  <button data-o="b"><b>B · Five tabs + Setup</b><span>12 → 5 + ⚙ · moderate · recommended</span></button>
+  <button data-o="c"><b>C · One "Talk" tab</b><span>12 → 4 + ⚙ · large</span></button>
+</div>
+
+<!-- ======================================================= A -->
+<section class="opt on" id="o-a">
+<div class="verdict"><div><b>Tabs</b>8</div><div><b>Effort</b>Small (days, not weeks)</div><div><b>Risk</b>Low: mostly moving cards</div><div><b>What you relearn</b>Little</div></div>
+<p>Remove what's duplicated or empty, and keep everything else where it is. Mail and Chat go away. Switchboard turns
+into an alert bar plus a few settings. Workflow's checklist moves to the top of Radios.</p>
+
+<div class="screen">
+  <div class="sbar"><span class="call">W4ERJ · EM93</span><span class="att">● attended</span><span class="sp"></span><span class="muted">FT-991A JS8 14.078 · UV-K6 APRS</span></div>
+  <div class="needs">📟 <b>Needs you:</b> a CALL is waiting for your OK (it shows here on every tab; it was the Switchboard's "Needs you")</div>
+  <div class="nav"><span class="on">Dashboard</span><span>Operate</span><span>Terminal</span><span>Messages</span><span>Monitor</span><span>Map</span><span>Site</span><span>Radios</span>
+    <span class="gone">Workflow</span><span class="gone">Mail</span><span class="gone">Chat</span><span class="gone">Switchboard</span></div>
+  <div class="body g3">
+    <div class="box"><h4>Radio picker + rig control</h4>FT-991A · JS8 20 m · Go · 14.078.000 PKTUSB · power, SWR, ALC, transmit audio<div class="from">unchanged</div></div>
+    <div class="box"><h4>Today on the switchboard</h4>Live CALLs and today's list<div class="from">from Switchboard</div></div>
+    <div class="box"><h4>Waterfalls</h4>FT-991A · UV-K6 · SDR modes<div class="from">unchanged</div></div>
+    <div class="box"><h4>Other hamlets · direct links</h4><div class="from">Workflow's "Your direct links" merged in</div></div>
+    <div class="box"><h4>Modes running · beacons</h4><div class="from">unchanged</div></div>
+    <div class="box"><h4>Recently heard · Activity</h4><div class="from">unchanged</div></div>
+  </div>
+</div>
+<p class="cap">Dashboard: the same as today, plus the Switchboard's "Live now / Today". "Needs you" becomes a bar across the top of every tab.</p>
+
+<div class="screen">
+  <div class="sbar"><span class="call">W4ERJ · EM93</span><span class="sp"></span></div>
+  <div class="nav"><span>Dashboard</span><span>Operate</span><span class="on">Terminal</span><span>Messages</span><span>Monitor</span><span>Map</span><span>Site</span><span>Radios</span></div>
+  <div class="body g4">
+    <div class="box list"><h4>Sessions</h4>
+      <div class="on">N0HI-7 <small>you connected · HF packet</small></div>
+      <div>K4ABC-7 <small>visitor in your hamlet · 📟 paging you · <b style="color:var(--amber)">Accept chat</b></small></div></div>
+    <div class="box"><h4>Screen</h4><div class="mono-l">*** CONNECTED to N0HI-7
+Welcome to SOLBPQ:N0HI-7 Network
+&gt; BBS</div><div class="from">Chat tab's visitors join this list; Raw frames stays underneath</div></div>
+  </div>
+</div>
+<p class="cap">Terminal: visitors connected into your hamlet appear next to your own connections, with Accept chat when they page you.</p>
+
+<div class="screen">
+  <div class="sbar"><span class="call">W4ERJ · EM93</span><span class="sp"></span></div>
+  <div class="nav"><span>Dashboard</span><span>Operate</span><span>Terminal</span><span>Messages</span><span>Monitor</span><span>Map</span><span>Site</span><span class="on">Radios</span></div>
+  <div class="body">
+    <div class="box"><h4>Setup status</h4>✓ Station W4ERJ · ✓ Transmit enabled · ✓ FT-991A radio control · ✓ Helper programs<div class="from">Workflow step 1 (the per-mode list is already the radio cards below)</div></div>
+    <div class="body g2" style="padding:0">
+      <div class="box"><h4>Station</h4>Call, grid, transmit enabled · open HAMLET on… · updates<div class="from">+ Workflow's start-tab pref and updates panel</div></div>
+      <div class="box"><h4>Switchboard rules</h4>CALL limits · relay chat · visible on JS8<div class="from">from Switchboard</div></div></div>
+    <div class="box"><h4>Radio cards · Add a radio · Mode details</h4><div class="from">unchanged</div></div>
+  </div>
+</div>
+<p class="cap">Radios: setup status at the top, then station settings and switchboard rules, then the radio cards as today.</p>
+</section>
+
+<!-- ======================================================= B -->
+<section class="opt" id="o-b">
+<div class="verdict"><div><b>Tabs</b>5 + ⚙ Setup</div><div><b>Effort</b>Moderate</div><div><b>Risk</b>Medium: Traffic is a new combined view</div><div><b>What you relearn</b>Where traffic and setup live</div></div>
+<p>Option A, plus two more merges. Everything you <i>watch</i> goes in one <b>Traffic</b> tab: Monitor, Heard map,
+Recently heard and Activity, with a switch between list and map. Everything you <i>set up once</i> goes behind a
+<b>⚙ Setup</b> button: Radios, Site editor and Switchboard rules. Operate and Terminal stay separate, so the two typing screens
+you already know don't change.</p>
+
+<div class="screen">
+  <div class="sbar"><span class="call">W4ERJ · EM93</span><span class="att">● attended</span><span class="sp"></span><span class="muted">FT-991A JS8 14.078 · UV-K6 APRS</span></div>
+  <div class="needs">📟 <b>Needs you:</b> nothing waiting <span class="muted">(bar only shows when something does)</span></div>
+  <div class="nav"><span class="on">Station</span><span>Operate</span><span>Terminal</span><span class="new">Traffic</span><span>Mail</span><span class="gear">⚙ Setup</span></div>
+  <div class="body g3">
+    <div class="box"><h4>Radios on the air</h4>FT-991A · JS8 20 m · Go · rig control · meters · transmit audio<br>UV-K6 · APRS · SDR on 20 m<div class="from">Dashboard (picker, rig, SDR)</div></div>
+    <div class="box"><h4>Right now</h4>Who's connected · CALLs in progress · today<div class="from">Dashboard "On the air now" + Switchboard live/today</div></div>
+    <div class="box"><h4>Waterfalls</h4><div class="from">Dashboard</div></div>
+    <div class="box"><h4>Beacons &amp; presence</h4>Modes running · beacon text · my QRV<div class="from">Dashboard</div></div>
+  </div>
+</div>
+<p class="cap">Station: what the radios are doing and what's happening now. History moves to Traffic, so this page gets much shorter than today's Dashboard (about 2,800 px).</p>
+
+<div class="screen">
+  <div class="sbar"><span class="call">W4ERJ · EM93</span><span class="sp"></span></div>
+  <div class="nav"><span>Station</span><span>Operate</span><span>Terminal</span><span class="on new">Traffic</span><span>Mail</span><span class="gear">⚙ Setup</span></div>
+  <div class="body">
+    <div><span class="seg"><span class="on">Decoded</span><span>Stations</span><span>Map</span><span>Hamlets</span><span>Station log</span></span>
+      <span class="small muted">  filter: all modes ▾ · received &amp; sent ▾ · this hamlet only ☐</span></div>
+    <div class="box"><h4>Decoded (today's Monitor)</h4><div class="mono-l">18:53Z RX [Net 105] N5TIU&gt;CQ: Testing new packet software
+18:52Z RX [JS8] KJ5QMA&gt;@HB: EL28
+18:51Z RX [JS8] N9XC&gt;KK7INP: GRID?</div>
+      <div class="from">Stations = Recently heard · Map = Heard map · Hamlets = Other hamlets · Station log = Activity</div></div>
+  </div>
+</div>
+<p class="cap">Traffic: one tab with five views of what's been heard. The filters work the same way in every view.</p>
+
+<div class="screen">
+  <div class="sbar"><span class="call">W4ERJ · EM93</span><span class="sp"></span></div>
+  <div class="nav"><span>Station</span><span>Operate</span><span>Terminal</span><span>Traffic</span><span>Mail</span><span class="gear on">⚙ Setup</span></div>
+  <div class="body g4">
+    <div class="box list"><h4>Setup</h4><div class="on">Radios</div><div>Station &amp; updates</div><div>Site editor</div><div>Switchboard rules</div><div>Checklist</div></div>
+    <div class="box"><h4>Radios</h4>Radio cards · Add a radio · Mode details · Tune<div class="from">today's Radios tab, unchanged</div></div>
+  </div>
+</div>
+<p class="cap">⚙ Setup: things you change once a week, not once a minute. Its pages are listed down the left.</p>
+
+<div class="screen">
+  <div class="nav"><span>Station</span><span>Operate</span><span>Terminal</span><span>Traffic</span><span class="on">Mail</span><span class="gear">⚙ Setup</span></div>
+  <div class="body g2">
+    <div class="box"><h4>Send a message · All messages</h4><div class="from">today's Messages tab</div></div>
+    <div class="box"><h4>Winlink last hop</h4><div class="from">today's Messages tab</div></div>
+  </div>
+</div>
+<p class="cap">Mail is today's Messages tab under a shorter name. Threaded mail can grow here later, without a placeholder tab.</p>
+</section>
+
+<!-- ======================================================= C -->
+<section class="opt" id="o-c">
+<div class="verdict"><div><b>Tabs</b>4 + ⚙ Setup</div><div><b>Effort</b>Large</div><div><b>Risk</b>Higher: one screen has to serve every mode</div><div><b>What you relearn</b>How you talk to anyone</div></div>
+<p>Option B, plus one <b>Talk</b> tab in place of Operate, Terminal and Chat, laid out like a messaging app. On the left is
+every conversation on every mode: JS8 and APRS stations, BBSes you're connected to, visitors paging you, and relay chats.
+On the right is the conversation, with a typing box that changes to suit the mode. You'd always type in the same place,
+but it's the biggest change and the most work.</p>
+
+<div class="screen">
+  <div class="sbar"><span class="call">W4ERJ · EM93</span><span class="att">● attended</span><span class="sp"></span></div>
+  <div class="nav"><span>Station</span><span class="on new">Talk</span><span>Traffic</span><span>Mail</span><span class="gear">⚙ Setup</span></div>
+  <div class="body g4">
+    <div class="box list"><h4>Conversations</h4>
+      <div class="on">KM4PHT-5 <small>APRS · "Nice! I live on 191."</small></div>
+      <div>N0HI-7 <small>HF packet · connected · BBS</small></div>
+      <div>K4ABC-7 <small>visitor · 📟 paging you</small></div>
+      <div>JS8 · everyone <small>14.078 · On the air now</small></div>
+      <div>PSK31 · everyone <small>14.070 (when on)</small></div>
+      <div style="color:var(--teal)">+ New: call a station / connect…</div></div>
+    <div class="box"><h4>KM4PHT-5 · APRS 144.390</h4><div class="mono-l">KM4PHT-5: Good copy from Johnston SC
+You: you're in johnston too?
+KM4PHT-5: Yes
+KM4PHT-5: Nice! I live on 191.</div>
+      <div class="small muted" style="margin-top:6px">[ type… ] Send · macros: QRV? Where? 73 · retried until acked</div>
+      <div class="from">replaces Operate panes, Terminal sessions and Chat</div></div>
+  </div>
+</div>
+<p class="cap">Talk: one list of everyone you're talking to. Picking a BBS shows the node and mailbox buttons, a JS8 station shows the JS8 macros, and a visitor shows Accept chat.</p>
+<div class="note small"><b>The catch:</b> Operate today puts each radio side by side, and a lot of recent work went into the
+JS8, Terminal and APRS screens. Option C rebuilds all three into one, and a mistake there is a mistake in how you
+operate. It's worth doing only after B has settled.</div>
+</section>
+
+<h2>Where everything goes</h2>
+<p class="small muted">Every card and panel in today's console, and its home in each option. "Removed" only applies to things that are empty or shown twice.</p>
+<div style="overflow-x:auto"><table>
+<tr><th>Today</th><th>A · Trim</th><th>B · Five + Setup</th><th>C · Talk</th></tr>
+<tr class="grp"><td colspan="4">Workflow tab</td></tr>
+<tr><td>1 Set up your radios (checklist)</td><td>Radios → Setup status</td><td>⚙ Setup → Checklist</td><td>⚙ Setup → Checklist</td></tr>
+<tr><td>2 Pick your long-haul mode</td><td class="rm">Removed: same as Dashboard radio picker</td><td class="rm">Removed: Station radio picker</td><td class="rm">Removed: Station radio picker</td></tr>
+<tr><td>Your direct links</td><td>Dashboard → Other hamlets</td><td>Traffic → Hamlets</td><td>Traffic → Hamlets</td></tr>
+<tr><td>Map panel, updates panel</td><td>Map tab; Radios → Station</td><td>Traffic → Map; ⚙ → Station &amp; updates</td><td>same as B</td></tr>
+<tr><td>"Open HAMLET on" preference</td><td>Radios → Station</td><td>⚙ → Station &amp; updates</td><td>same as B</td></tr>
+<tr class="grp"><td colspan="4">Dashboard tab</td></tr>
+<tr><td>Radio / mode / band picker, Go</td><td>Dashboard</td><td>Station</td><td>Station</td></tr>
+<tr><td>FT-991A rig card (freq, power, meters, transmit audio)</td><td>Dashboard</td><td>Station</td><td>Station</td></tr>
+<tr><td>SDR monitor (band buttons)</td><td>Dashboard</td><td>Station</td><td>Station</td></tr>
+<tr><td>Waterfalls</td><td>Dashboard</td><td>Station</td><td>Station</td></tr>
+<tr><td>Modes running, announcement, beacon</td><td>Dashboard</td><td>Station → Beacons &amp; presence</td><td>same as B</td></tr>
+<tr><td>My presence (QRV)</td><td>Dashboard</td><td>Station → Beacons &amp; presence</td><td>same as B</td></tr>
+<tr><td>On the air now (who's connected)</td><td>Dashboard</td><td>Station → Right now</td><td>Station → Right now</td></tr>
+<tr><td>Other hamlets</td><td>Dashboard</td><td>Traffic → Hamlets</td><td>Traffic → Hamlets</td></tr>
+<tr><td>Recently heard</td><td>Dashboard</td><td>Traffic → Stations</td><td>Traffic → Stations</td></tr>
+<tr><td>Activity</td><td>Dashboard</td><td>Traffic → Station log</td><td>Traffic → Station log</td></tr>
+<tr class="grp"><td colspan="4">Other tabs</td></tr>
+<tr><td>Heard map</td><td>Map</td><td>Traffic → Map</td><td>Traffic → Map</td></tr>
+<tr><td>Monitor (filters, pause, clear)</td><td>Monitor</td><td>Traffic → Decoded</td><td>Traffic → Decoded</td></tr>
+<tr><td>Messages: send, Winlink last hop, all messages</td><td>Messages</td><td>Mail</td><td>Mail</td></tr>
+<tr><td>Mail ("coming soon")</td><td class="rm">Removed (a line in Messages says what's coming)</td><td class="rm">Removed (Mail tab is where it will grow)</td><td class="rm">same as B</td></tr>
+<tr><td>Chat: visitor paging, accept, live chat</td><td>Terminal (visitors in the session list); JS8/APRS pages → Operate</td><td>same as A</td><td>Talk</td></tr>
+<tr><td>Operate panes (JS8, APRS, PSK31…), On the air now</td><td>Operate</td><td>Operate</td><td>Talk</td></tr>
+<tr><td>Switchboard: Needs you</td><td>Bar on every tab</td><td>Bar on every tab</td><td>Bar on every tab</td></tr>
+<tr><td>Switchboard: Live now, Today</td><td>Dashboard</td><td>Station → Right now</td><td>Station → Right now</td></tr>
+<tr><td>Switchboard: rules, relay chat, visible on JS8</td><td>Radios → Switchboard rules</td><td>⚙ → Switchboard rules</td><td>⚙ → Switchboard rules</td></tr>
+<tr><td>Terminal (connect, node/BBS buttons, Raw frames)</td><td>Terminal</td><td>Terminal</td><td>Talk</td></tr>
+<tr><td>Site editor</td><td>Site</td><td>⚙ → Site editor</td><td>⚙ → Site editor</td></tr>
+<tr><td>Radios (cards, Tune, Add, Mode details)</td><td>Radios</td><td>⚙ → Radios</td><td>⚙ → Radios</td></tr>
+<tr><td>Simulator (sim mode only)</td><td>unchanged</td><td>⚙ → Simulator</td><td>⚙ → Simulator</td></tr>
+</table></div>
+
+<h2>Suggested path</h2>
+<p>Do <b>A</b> first. It's quick, it's safe, and every part of it is also part of B. Then make B's two merges one at a time: Traffic, then ⚙ Setup.
+Treat C as a later idea, to revisit once B has settled in.</p>
+</div>
+<script>
+document.querySelectorAll("#opts button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#opts button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".opt").forEach(s => s.classList.toggle("on", s.id === "o-" + b.dataset.o));
+  history.replaceState(null, "", "#" + b.dataset.o);
+});
+const h = location.hash.slice(1); if (h) { const b = document.querySelector(`#opts button[data-o="${h}"]`); if (b) b.click(); }
+</script>
+</body></html>
