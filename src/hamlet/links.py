@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 BUILTIN = Path(__file__).parent / "profiles"
-KINDS = {"directed", "spot", "tx_started", "tx_finished", "error", "status"}
+KINDS = {"directed", "spot", "frame", "tx_started", "tx_finished", "error", "status"}  # frame: one piece of a longer message (display only)
 TRANSPORTS = {"tcp-jsonl", "websocket"}
 JS8_CMDS = {"MSG", "SNR?", "GRID?", "INFO?", "STATUS?", "HEARING?", "QUERY", "ACK", "NACK", "HEARTBEAT", "SNR",
             "GRID", "INFO", "STATUS", "AGN?", "QSL?", "QSL", "CMD", "NO", "YES", "73", "RR", "SK", "@HB", "HB", "CQ"}
@@ -29,7 +29,7 @@ class ProfileError(ValueError):
 
 @dataclass
 class TextEvent:
-    kind: str  # directed | spot | tx_started | tx_finished | error | status
+    kind: str  # directed | spot | frame | tx_started | tx_finished | error | status
     frm: str = ""
     to: str = ""
     cmd: str = ""

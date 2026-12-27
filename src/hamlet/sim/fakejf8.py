@@ -74,6 +74,14 @@ class FakeJF8Call:
             await self.event("tx.started")
             await self.event("tx.finished")
 
+    async def frame(self, assembled: str, frame_text: str, complete: bool = False, snr: int = -6,
+                    freq_hz: float = 2063.5) -> None:
+        """One piece of a longer message, as real JF8Call 0.6.6 reports it (seen 27 Dec on 14.078)."""
+        await self.event("message.frame", {
+            "assembled_text": assembled, "dial_freq_khz": 14078, "frame_text": frame_text, "frame_type": 0,
+            "freq_hz": freq_hz, "is_complete": complete, "snr_db": snr, "submode": 0, "submode_name": "Normal",
+            "time": "18:01:31", "utc_iso": "2026-12-27T18:01:31Z"})
+
     def sent_text(self) -> list[str]:
         return [m["data"]["text"] for m in self.cmds if m.get("cmd") == "tx.send"]
 

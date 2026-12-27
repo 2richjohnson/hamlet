@@ -989,8 +989,26 @@ class Station:
             self.bus.publish("monitor", dir="tx", channel=ch.key, src=ch.call, dst="@HB", path=[], info="HEARTBEAT")
         return ok
 
+    def _js8_live(self, ch: Channel, ev: TextEvent) -> None:
+        """Every decoded JS8 transmission for the Operate tab's live band view: a piece of a longer message as it
+        arrives ("frame"), or a finished message. Display only: nothing is answered from here."""
+        d = (ev.raw or {}).get("data") or {}
+        whole = str(d.get("assembled_text") or d.get("raw") or "").strip()
+        part = str(d.get("frame_text") or "").strip() if ev.kind == "frame" else ""
+        if not (whole or part):
+            return
+        head, sep, rest = whole.partition(":")
+        frm = head.strip().upper() if sep and " " not in head.strip() else (ev.frm or "")
+        self.bus.publish("js8_rx", channel=ch.key, src=frm, text=part or (rest.strip() if sep else whole),
+                         whole=rest.strip() if sep else whole, complete=ev.kind != "frame" or bool(d.get("is_complete")),
+                         hz=round(float(d.get("freq_hz") or 0)), snr=d.get("snr_db"), speed=d.get("submode_name") or "")
+
     def _on_text(self, ch: Channel, ev: TextEvent) -> None:
         """One normalized event from a message link (JS8Call, JF8Call, ...)."""
+        if ev.kind in ("frame", "directed", "spot"):
+            self._js8_live(ch, ev)
+            if ev.kind == "frame":
+                return
         if ev.kind in ("tx_started", "tx_finished"):
             self.bus.publish("link", link="js8", tx=ev.kind == "tx_started", channel=ch.key)
             if ev.kind == "tx_started":

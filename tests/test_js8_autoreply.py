@@ -143,3 +143,17 @@ async def test_a_query_for_someone_else_is_not_ours(jf8):
     await fake.event("tx.started")
     await until(lambda: tx_lines(h))
     assert tx_lines(h)[-1]["info"] == "JF8Call transmitted (not from the console)"
+
+
+async def test_live_band_view_gets_every_frame_and_finished_message(jf8):
+    """27 Dec: the Monitor showed one line per finished message, so a QSO between other stations looked like
+    silence. Each decoded transmission now goes to the Operate tab's "On the air now" view (display only)."""
+    h, fake = jf8
+    await fake.frame("AC1UD: AE0TG ABOUT THE SAME AS ", "ABOUT THE SAME AS ", snr=0, freq_hz=1202)
+    await fake.decoded("AE0TG", "@ALLCALL", "CQ CQ CQ EN33", type_name="Heartbeat", snr=-11, freq_hz=1513)
+    live = lambda: [e for e in h.bus.history if e.get("type") == "js8_rx"]
+    await until(lambda: len(live()) >= 2)
+    f, d = live()[:2]
+    assert (f["src"], f["text"], f["complete"], f["hz"], f["snr"]) == ("AC1UD", "ABOUT THE SAME AS", False, 1202, 0)
+    assert (d["src"], d["whole"], d["complete"], d["hz"]) == ("AE0TG", "@ALLCALL CQ CQ CQ EN33", True, 1513)
+    assert fake.sent_text() == []                                  # nothing answered from a frame

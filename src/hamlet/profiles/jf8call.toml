@@ -19,6 +19,12 @@ when = { type = "event", event = "message.decoded" }
 kind = "directed"            # broadcasts have an empty `to`; HAMLET only answers ones addressed to it
 fields = { from = "data.from", to = "data.to", text = "data.body", snr = "data.snr_db", audio_hz = "data.freq_hz" }
 
+# Each JS8 transmission as it's decoded, including the pieces of a longer message (for the live band view).
+[[event]]
+when = { type = "event", event = "message.frame" }
+kind = "frame"
+fields = { text = "data.frame_text", snr = "data.snr_db", audio_hz = "data.freq_hz" }
+
 [[event]]
 when = { type = "event", event = "tx.started" }
 kind = "tx_started"

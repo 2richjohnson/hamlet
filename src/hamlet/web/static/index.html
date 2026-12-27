@@ -332,6 +332,8 @@ button.warn{border-color:var(--amber);color:var(--amber)}
 .op-conv{height:340px;overflow-y:auto;font-family:var(--mono);font-size:13.5px;background:var(--well);border:1px solid var(--line);border-radius:8px;padding:8px}
 .op-single .op-conv{height:440px}
 .op-l{padding:2px 0;white-space:pre-wrap;word-break:break-word}
+.op-live{max-height:300px;overflow-y:auto;font-family:var(--mono);font-size:12.5px;background:var(--well);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px}
+.op-livebox{margin-top:8px}
 .op-l-tx{color:var(--tx)} .op-l-auto{color:var(--auto)} .op-l-heard{color:var(--muted)} .op-l-me{color:var(--me)}
 .op-comp{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .op-comp .op-to{max-width:150px;text-transform:uppercase}
@@ -1493,7 +1495,7 @@ let mapT; function mapSoon() { if (!$("#map-tab").classList.contains("on")) retu
 // --- Operate: you on the air. One pane per radio whose current mode you can type on (JS8, fldigi modes, APRS).
 // VARA and packet sessions live in Terminal. Panes follow each radio's mode (the Dashboard's Go), never the reverse.
 // Styling rule (to-do 54): this code emits structure and op-* classes only; every colour and size lives in the CSS.
-const OP = {log: {}, raw: {}, heard: {}, tx: {}, info: {}, to: {}, rawOn: {}, one: "", sig: "", t: {}};
+const OP = {log: {}, raw: {}, heard: {}, tx: {}, info: {}, to: {}, rawOn: {}, one: "", sig: "", t: {}, live: {}};
 const OP_KINDS = ["js8", "keyboard", "aprs"];
 const opKind = c => !!c && OP_KINDS.includes(c.kind);
 const opChan = k => (S && S.channels || []).find(c => c.key === k);
@@ -1589,6 +1591,9 @@ function opPaneHtml(p) {
     <div class="op-convhd small"><span class="op-convtitle"></span><span class="spacer"></span>
       ${p.c.kind === "keyboard" ? `<label title="Raw shows everything fldigi prints, including noise. Clean shows only lines with a callsign in them."><input type="checkbox" class="op-raw"> raw text</label>` : ""}</div>
     <div class="op-conv"></div>
+    ${p.c.kind === "js8" ? `<details class="op-livebox"${localStorage.getItem("oplive") === "1" ? " open" : ""}>
+      <summary class="small"><b>On the air now</b> <span class="muted">every JS8 transmission as it's decoded, including the pieces of longer messages, so you can follow QSOs between other stations</span></summary>
+      <div class="op-live"></div></details>` : ""}
     <div class="op-comp"><input type="text" class="op-to" placeholder="${p.c.kind === "aprs" ? "To: a station" : "To: blank = all"}">
       <input type="text" class="op-text" placeholder="Type and press Enter"><button class="btn pri op-send">Send</button></div>
     <div class="op-preview small"></div>
@@ -1607,6 +1612,31 @@ function opWire(k) {
   pane.querySelector(".op-stop").onclick = () => opStop(k);
   pane.querySelector(".op-change").onclick = () => document.querySelector("nav button[data-t=dash]").click();
   const raw = pane.querySelector(".op-raw"); if (raw) { raw.checked = !!OP.rawOn[k]; raw.onchange = () => { OP.rawOn[k] = raw.checked; opDraw(k); }; }
+  const lb = pane.querySelector(".op-livebox"); if (lb) lb.ontoggle = () => { localStorage.setItem("oplive", lb.open ? "1" : ""); opLive(k); };
+}
+// --- JS8 "On the air now": js8_rx events (each decoded transmission) + our own sends, oldest first
+function opLiveAdd(e) {
+  const L = OP.live[e.channel] = OP.live[e.channel] || [];
+  if (L.some(x => x.ts === e.ts && x.text === e.text && x.hz === e.hz)) return;   // replayed after a reload
+  L.push(e); if (L.length > 300) L.shift();
+  if (opOn()) opLive(e.channel);
+}
+function opLive(k) {
+  const pane = opEl(k), box = pane && pane.querySelector(".op-live"), det = pane && pane.querySelector(".op-livebox");
+  if (!box || !det || !det.open) return;
+  const mine = (OP.log[k] || []).filter(e => e.dir === "tx").map(e => ({ts: e.ts, tx: true, src: e.src, text: `${e.dst && e.dst !== "@ALLCALL" ? e.dst + " " : ""}${e.info}`}));
+  const rows = (OP.live[k] || []).concat(mine).sort((a, b) => a.ts - b.ts).slice(-150);
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.innerHTML = rows.length ? rows.map(e => {
+    if (e.tx) return `<div class="op-l op-l-tx">${hhmm(e.ts)} <span class="muted">  TX     </span> ${esc(e.src)}: ${esc(e.text)}</div>`;
+    const snr = e.snr == null ? "" : (e.snr > 0 ? "+" : "") + e.snr + " dB";
+    const meta = `<span class="muted">${String(e.hz || "").padStart(4)} Hz ${snr.padStart(6)}${e.speed && e.speed !== "Normal" ? " " + esc(e.speed) : ""}</span>`;
+    const who = e.src ? `<b>${esc(e.src)}</b>: ` : "";
+    return e.complete && e.whole
+      ? `<div class="op-l">${hhmm(e.ts)} ${meta} ${who}${esc(e.whole)} <span class="op-ok">✓</span></div>`
+      : `<div class="op-l op-l-heard">${hhmm(e.ts)} ${meta} ${who}… ${esc(e.text)}</div>`;
+  }).join("") : `<div class="op-l op-l-heard">Nothing decoded on this mode since the page loaded. Transmissions show here as JF8Call decodes them, about a second after each 15 s slot.</div>`;
+  if (atEnd) box.scrollTop = box.scrollHeight;
 }
 async function opLoadAll() {
   const panes = opPanes();
@@ -1670,6 +1700,7 @@ function opDraw(k) {
   box.innerHTML = lines.length ? lines.slice(-200).map(l => `<div class="op-l ${l.cls}">${l.ts ? hhmm(l.ts) + " " : ""}${esc(l.txt)}</div>`).join("")
     : `<div class="op-l op-l-heard">Nothing yet${to ? " with " + esc(to) : ""}. ${js8 ? "Directed calls, @ALLCALLs and heartbeats show here." : aprsM ? "APRS messages to and from this station show here." : "Lines with a callsign in them show here; tick raw text to see everything."}</div>`;
   if (atEnd) box.scrollTop = box.scrollHeight;
+  opLive(k);
   // macros fill the box; you press Send
   const call = c.call, grid = (S.station && S.station.grid || "").slice(0, 6), name = S.station && S.station.sysop ? S.station.sysop.split(" ")[0] : "";
   const M = js8 ? [["CQ", "", `CQ CQ ${grid.slice(0, 4)}`], ["SNR?", null, "SNR?"], ["Name/QTH", null, `${name ? "NAME " + name.toUpperCase() + " " : ""}QTH ${grid.slice(0, 4)}`], ["HAMLET", "", (S.hello && S.hello[k]) || `HAMLET MICROSITE ON THE AIR. TO VISIT SEND ${me.split("-")[0]} MENU`], ["73", null, "73 TNX"]]
@@ -3340,6 +3371,7 @@ function onEvent(e) {
   if (e.type === "hello") { addActivity(e); soon(); return; }
   switch (e.type) {
     case "monitor": addMonitor(e); termRawAdd(e); mapSoon(); return;
+    case "js8_rx": opLiveAdd(e); return;
     case "vara": if (S.status) { S.status.vara = S.status.vara || {}; Object.assign(S.status.vara[e.channel] = S.status.vara[e.channel] || {}, {listening: e.listening, why: e.text}); renderChans(); } return;
     case "rig": if (RIG && e.net && e.net !== RIG.net) soon();
       renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;
@@ -3367,7 +3399,7 @@ function connectWS() {
 }
 refresh().then(() => {
   termRebuild(); termRawRebuild();
-  (S.events || []).forEach(e => { if (e.type === "monitor") addMonitor(e); else addActivity(e); });
+  (S.events || []).forEach(e => { if (e.type === "monitor") addMonitor(e); else if (e.type === "js8_rx") opLiveAdd(e); else addActivity(e); });
   const start = (S.console && S.console.start_tab) || "flow", b = document.querySelector(`nav button[data-t=${start}]`);
   if (b && start !== "dash") b.click();   // the tab chosen under Workflow: "Open HAMLET on"
 });
