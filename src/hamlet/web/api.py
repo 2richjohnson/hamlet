@@ -46,6 +46,7 @@ class RulesReq(BaseModel):
 class TuneReq(BaseModel):
     on: bool
     watts: float | None = None
+    auto: bool = False  # step the transmit audio down while ALC shows (txaudio.AutoLevel)
 
 
 class GoReq(BaseModel):
@@ -59,6 +60,12 @@ class GoReq(BaseModel):
 class RadioNameReq(BaseModel):
     radio: str
     name: str
+
+
+class TxAudioReq(BaseModel):
+    radio: str
+    db: float | None = None     # set to this level, or
+    step: float | None = None   # move by this many dB (-3, -1, +1 ...)
 
 
 class AnnounceReq(BaseModel):
@@ -239,6 +246,10 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         if start_station:
             await h.station.start()
             asyncio.get_running_loop().create_task(onair.restore())
+            if dw is None:  # put back each radio's saved transmit audio (a reboot resets the sound card)
+                from ..txaudio import apply_saved
+                asyncio.get_running_loop().create_task(
+                    apply_saved(h.cfg, log=lambda t: h.store.log("system", "txaudio", t)))
             if h.rig is not None:
                 h.rig.start()
             if h.winlink is not None:
@@ -875,6 +886,67 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         h.cfg.radios.setdefault(req.radio, {})["name"] = name
         return onair.view()
 
+    # ---- transmit audio: the Pi's playback level into each radio (one knob per radio, every mode on it)
+    def _txaudio():
+        from ..txaudio import TxAudio
+        if getattr(h, "txaudio", None) is None:
+            h.txaudio = TxAudio()
+        return h.txaudio
+
+    def _txaudio_view() -> dict:
+        from ..txaudio import ALC_HIGH, ALC_OK, TxAudio, radio_cards
+        ok, why = TxAudio.available()
+        out = []
+        for key, r in radio_cards(h.cfg).items():
+            row = {"radio": key, "name": (h.cfg.radios.get(key) or {}).get("name") or r["name"], "card": r["card"],
+                   "saved": (h.cfg.radios.get(key) or {}).get("tx_db")}
+            if dw is not None:
+                row.update(ok=False, why="the simulator has no sound cards")
+            elif not ok:
+                row.update(ok=False, why=why)
+            else:
+                try:
+                    row.update(_txaudio().read(r["card"]))
+                except Exception as e:  # noqa: BLE001
+                    row.update(ok=False, why=f"couldn't read {r['card']}: {e}")
+            out.append(row)
+        return {"radios": out, "alc_ok": ALC_OK, "alc_high": ALC_HIGH}
+
+    @app.get("/api/txaudio", dependencies=A)
+    async def txaudio_get():
+        return await asyncio.to_thread(_txaudio_view)
+
+    @app.post("/api/txaudio", dependencies=A)
+    async def txaudio_set(req: TxAudioReq):
+        from ..txaudio import TxAudio, radio_cards
+        cards = radio_cards(h.cfg)
+        if req.radio not in cards:
+            raise HTTPException(404, f"no transmitting radio {req.radio}")
+        if dw is not None:
+            raise HTTPException(409, "the simulator has no sound cards")
+        ok, why = TxAudio.available()
+        if not ok:
+            raise HTTPException(409, why)
+        if (req.db is None) == (req.step is None):
+            raise HTTPException(400, "give either db or step")
+        h.station.guard.activity()  # the sysop is at the console
+        card = cards[req.radio]["card"]
+        ta = _txaudio()
+        cur = await asyncio.to_thread(ta.read, card)
+        if not cur.get("ok"):
+            raise HTTPException(409, cur.get("why", "can't read the level"))
+        want = req.db if req.db is not None else cur["db"] + float(req.step or 0)
+        if abs(want - cur["db"]) > 12:
+            raise HTTPException(400, "change it at most 12 dB at a time")
+        res = await asyncio.to_thread(ta.set_db, card, want)
+        if res.get("ok"):
+            from ..txaudio import save_db
+            save_db(h.cfg, req.radio, res["db"])
+        name = (h.cfg.radios.get(req.radio) or {}).get("name") or cards[req.radio]["name"]
+        h.store.log("system", "txaudio", f"Transmit audio for {name}: {cur['db']} -> {res.get('db')} dB")
+        h.bus.publish("txaudio", radio=req.radio, db=res.get("db"), text=f"{name} transmit audio {res.get('db')} dB")
+        return res
+
     @app.get("/api/onair/announce/{channel}", dependencies=A)
     def onair_announcement(channel: str):
         try:
@@ -1033,7 +1105,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         if det.get("running"):
             raise HTTPException(409, "Detect is running: wait for it to finish.")
         try:
-            return await tuner.start(req.watts)
+            return await tuner.start(req.watts, auto=req.auto)
         except TuneError as e:
             raise HTTPException(400, str(e))
         except Exception as e:  # noqa: BLE001 (rigctld down...)

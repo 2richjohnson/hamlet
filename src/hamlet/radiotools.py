@@ -210,6 +210,9 @@ class Tuner:
     state: dict = field(default_factory=lambda: {"on": False})
     _stop: asyncio.Event | None = None
     _task: asyncio.Task | None = None
+    _auto: object = None          # txaudio.AutoLevel while an Auto Tune runs
+    _auto_radio: str = ""
+    _auto_from: float | None = None
 
     def status(self) -> dict:
         st = dict(self.state)
@@ -228,7 +231,7 @@ class Tuner:
         except KeyError:
             raise TuneError("radio control isn't linked to a channel (Radio control → Serves channel)")
 
-    async def start(self, watts: float | None = None) -> dict:
+    async def start(self, watts: float | None = None, auto: bool = False) -> dict:
         from .cwid import ptt_for
         h = self.h
         if self.state.get("on"):
@@ -266,6 +269,18 @@ class Tuner:
                 with contextlib.suppress(Exception):
                     await h.rig.set_power(prev)
             raise TuneError(f"couldn't key the radio: {e}")
+        self._auto = None
+        if auto:  # step the transmit audio down while ALC shows (only with a local ALSA card that has a dB scale)
+            from .txaudio import AutoLevel, TxAudio, radio_of_channel
+            ok, why = TxAudio.available()
+            rc = radio_of_channel(h.cfg, ch)
+            if not ok or rc is None:
+                raise TuneError(f"Auto audio isn't available here: {why or 'this radio has no ALSA sound card'}")
+            if getattr(h, "txaudio", None) is None:
+                h.txaudio = TxAudio()
+            self._auto = AutoLevel(h.txaudio, rc[1], watts or prev)
+            self._auto_radio = rc[0]
+            self._auto_from = (await asyncio.to_thread(h.txaudio.read, rc[1])).get("db")
         self._stop = asyncio.Event()
         self.state = {"on": True, "started": time.time(), "channel": ch.key, "mhz": st.get("freq", 0) / 1e6,
                       "mode": st.get("mode"), "watts_set": watts or prev, "limit": self.limit, "error": "",
@@ -308,6 +323,7 @@ class Tuner:
                 if proc.returncode is not None:
                     err = (await proc.stderr.read()).decode(errors="replace").strip()[:200]
                     raise TuneError(f"the tone stopped: {err or 'aplay ended'}")
+                m = {}
                 with contextlib.suppress(Exception):
                     st = await h.rig.refresh()
                     m = {k: st.get(k) for k in ("watts", "swr", "alc")}
@@ -315,6 +331,9 @@ class Tuner:
                     for k, v in m.items():
                         if v is not None:
                             peak[k] = max(peak.get(k, 0), v)
+                if self._auto is not None:
+                    await asyncio.to_thread(self._auto.feed, time.time(), m.get("alc"), m.get("watts"))
+                    self.state["auto"] = self._auto.view()
         except Exception as e:  # noqa: BLE001
             self.state["error"] = str(e)
             why = "error"
@@ -333,6 +352,14 @@ class Tuner:
         if restore and prev:
             with contextlib.suppress(Exception):
                 await h.rig.set_power(prev)
+        if self._auto is not None and self._auto.db is not None:  # keep what Auto found
+            from .txaudio import save_db
+            with contextlib.suppress(Exception):
+                save_db(h.cfg, self._auto_radio, self._auto.db)
+            h.store.log("system", "txaudio", f"Auto audio during Tune: {self._auto_from} -> {self._auto.db} dB "
+                        f"({self._auto.why or 'Tune ended first'})")
+            h.bus.publish("txaudio", radio=self._auto_radio, db=self._auto.db,
+                          text=f"transmit audio {self._auto.db} dB (Auto)")
         self.state.update(on=False, ended=time.time(), why=why, peak=peak, id=idd)
         h.store.log(ch.key, "test", f"Tune ended ({why}); peak {peak}; CW ID {idd or 'failed'}")
 

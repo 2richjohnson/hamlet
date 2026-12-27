@@ -463,6 +463,7 @@ body.nd-room main{padding-bottom:220px}
       <span class="muted mouseonly">· scroll on the frequency, or click it and use ↑ ↓</span>
     </div>
     <div class="small" id="rigmeters" style="margin-top:6px"></div>
+    <div class="small" id="rigaudio" style="margin-top:6px"></div>
     <div class="row small" style="margin-top:8px;flex-wrap:wrap">
       <input type="text" id="righz" placeholder="MHz e.g. 14.105" style="width:130px">
       <select id="rigmodesel"></select>
@@ -800,7 +801,7 @@ setInterval(hClock, 1000); setTimeout(hClock, 0);
 let SDRM = [];  // SDR monitor Pis and their band (receive only)
 async function oaLoad() { try { OA = await api("/api/onair"); } catch (e) { return; }
   try { SDRM = (await api("/api/sdr")).monitors.filter(m => m.bands.length > 1); } catch (e) { SDRM = []; }
-  oaRender(); if (S) { renderChans(); wfChannels(); } }
+  oaRender(); if (S) { renderChans(); wfChannels(); } txaLoad(); }
 function oaRadio() { return OA && (OA.radios.find(r => r.key === OAsel) || OA.radios[0]); }
 function oaNow(r) {
   const st = OA.state[r.key];
@@ -1108,7 +1109,7 @@ function fillPorts() {
 }
 
 // --- monitor & activity
-const ACT = {guard:"⛔ Guard", attend:"Control", notified:"Notice acked", aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", sdr_band:"SDR", qrv:"QRV", hello:"HELLO"};
+const ACT = {guard:"⛔ Guard", attend:"Control", notified:"Notice acked", aprs_in:"APRS msg", inbox:"New mail", sent:"Sent", delivered:"Delivered", held:"Held for pickup", session:"Session", page:"Chat page", aprs_acked:"Acked", aprs_failed:"No ack", error:"⚠", link:"Link", site:"Site", sdr_band:"SDR", txaudio:"TX audio", qrv:"QRV", hello:"HELLO"};
 function monShown(d) {  // a line is shown when it matches the channel filter, the RX/TX choice and "this hamlet only"
   const f = $("#monchan").value, dir = $("#mondir").value;
   return (!f || d.dataset.ch === f) && (!dir || d.className === dir) && (!$("#monmine").checked || d.dataset.mine === "1");
@@ -2599,6 +2600,7 @@ function renderRig(r) {
      <span class="meter">SWR <b class="${cls(m.swr, 1.5, 2.0)}">${m.swr != null ? (+m.swr).toFixed(1) : "?"}</b></span>
      <span class="meter">ALC <b class="${cls(m.alc, 0.5, 0.8)}">${m.alc != null ? Math.round(m.alc * 100) + "%" : "?"}</b></span>`
      : '<span class="muted">Meters (power, SWR, ALC) show while transmitting.</span>';
+  txaRender();
   $("#rigseen").textContent = "updated " + new Date().toLocaleTimeString();
   if (typeof wfChannels === "function" && S) wfChannels();
   if (typeof opOn === "function" && opOn()) opDraw();
@@ -3127,6 +3129,39 @@ async function rigTestCat() {
 }
 // Tune: WSJT-X style test transmit (radiotools.Tuner)
 let TUNE = {on: false, t: null};
+// --- transmit audio: the Pi's playback level into the CAT radio, with a plain hint from the meters (to-do 46)
+let TXA = null;
+async function txaLoad() { try { TXA = await api("/api/txaudio"); } catch (e) { TXA = null; } txaRender(); }
+function txaRow() {
+  if (!TXA) return null;
+  const cat = typeof OA !== "undefined" && OA && OA.radios.find(r => r.cat);
+  return TXA.radios.find(x => cat && x.radio === cat.key) || null;
+}
+function txaHint(m, set) {  // same rule as txaudio.hint (rough: ALC scales differ between radios)
+  if (!m || m.alc == null || !TXA) return "";
+  if (m.alc > TXA.alc_high) return '<span class="bad">ALC high: lower the audio</span>';
+  if (set && m.watts != null && m.watts < 0.85 * set) return '<span class="warnc">power below the setting: raise the audio a step (or check SWR)</span>';
+  if (m.alc > TXA.alc_ok) return '<span class="warnc">a little ALC: one more step down is cleaner</span>';
+  return '<span class="ok">good: little or no ALC</span>';
+}
+function txaHtml(x, m, set) {
+  if (!x) return "";
+  if (!x.ok) return `<span class="muted">Transmit audio: ${esc(x.why || "not available")}</span>`;
+  const b = s => `<button class="btn" style="padding:2px 8px" onclick="txaStep('${x.radio}',${s})" title="${s > 0 ? "Raise" : "Lower"} the Pi's audio into the radio by ${Math.abs(s)} dB">${s > 0 ? "+" : "−"}${Math.abs(s)}</button>`;
+  const h = txaHint(m, set);
+  return `<span class="muted">Transmit audio</span> <b class="mono">${(+x.db).toFixed(0)} dB</b> ${b(-3)} ${b(-1)} ${b(1)} ${b(3)}`
+    + (h ? ` <span>· ${h}</span>` : ` <span class="muted">· every mode on this radio; watch ALC on your next transmission</span>`);
+}
+function txaRender() {
+  const x = txaRow(), r = (typeof RIG !== "undefined" && RIG) || {};
+  const m = r.ptt ? r : (r.last_tx || null);
+  const el = $("#rigaudio"); if (el) el.innerHTML = txaHtml(x, m, r.power_set_w);
+  const t = $("#tu-audio"); if (t) t.innerHTML = txaHtml(x, TUNE.on ? TUNE.meters : null, TUNE.watts);
+}
+async function txaStep(radio, step) {
+  try { const r = await api("/api/txaudio", {json: {radio, step}}); toast(`Transmit audio ${(+r.db).toFixed(0)} dB`); await txaLoad(); }
+  catch (e) { toast(e.message); }
+}
 function tuneRender() {
   const el = $("#radtune"); if (!el) return;
   if (!RAD || !RAD.rig) { el.style.display = "none"; return; }
@@ -3141,33 +3176,40 @@ function tuneRender() {
       <div class="small" style="margin-top:8px"><label style="display:flex;gap:6px"><input type="checkbox" id="tu-c1" onchange="tuneOk()"><span>I listened: the frequency is clear (or I'm on a dummy load)</span></label>
         <label style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="tu-c2" onchange="tuneOk()"><span>An antenna or dummy load is connected</span></label></div>
     </div>
+    <div class="small" id="tu-audio" style="margin-top:10px"></div>
+    <label class="small" style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="tu-auto"><span><b>Auto audio:</b> while Tune runs, step the transmit audio down 1 dB a second until ALC is clean (backs off one step if the power drops). The result is saved.</span></label>
     <div class="row" style="margin-top:10px"><button class="btn tune" id="tu-b" disabled onclick="tuneToggle()">Tune</button><span class="small muted">Attended only; the guard checks it like any transmission. <b>Esc</b> stops it.</span></div>
     <div id="tu-res"></div>`;
-  tuneBtn();
+  tuneBtn(); txaRender();
 }
 function tuneOk() { const b = $("#tu-b"); if (b) b.disabled = !TUNE.on && !($("#tu-c1").checked && $("#tu-c2").checked); }
 function tuneBtn() { const b = $("#tu-b"); if (!b) return; b.classList.toggle("on", TUNE.on); b.textContent = TUNE.on ? "■ TX · stop" : "Tune"; tuneOk(); }
 async function tuneToggle() {
   try {
     if (TUNE.on) { await api("/api/radios/tune", {json: {on: false}}); }
-    else { await api("/api/radios/tune", {json: {on: true, watts: +$("#tu-w").value}}); TUNE.on = true; tuneBtn(); tunePoll(); }
+    else { TUNE.watts = +$("#tu-w").value;
+      await api("/api/radios/tune", {json: {on: true, watts: TUNE.watts, auto: !!($("#tu-auto") && $("#tu-auto").checked)}}); TUNE.on = true; tuneBtn(); tunePoll(); }
   } catch (e) { $("#tu-res").innerHTML = `<div class="alert" style="margin-top:8px">⛔ ${esc(e.message)}</div>`; }
 }
 async function tunePoll() {
   let s; try { s = await api("/api/radios/tune"); } catch (e) { TUNE.t = setTimeout(tunePoll, 800); return; }
   const n = (v, d = 1) => v == null ? "–" : (+v).toFixed(d);
   if (s.on) {
-    const m = s.meters || {};
+    const m = s.meters || {}, a = s.auto;
+    TUNE.meters = m;
     $("#tu-res").innerHTML = `<div style="margin-top:10px"><b style="color:var(--red)">● ON AIR</b> · ${n(s.mhz, 4)} MHz · ${s.seconds} s of ${s.limit}
-      <div class="row" style="margin-top:6px"><span class="chip">Output ${n(m.watts)} W</span><span class="chip">SWR ${n(m.swr, 2)}</span><span class="chip">ALC ${n(m.alc, 2)}</span></div></div>`;
+      <div class="row" style="margin-top:6px"><span class="chip">Output ${n(m.watts)} W</span><span class="chip">SWR ${n(m.swr, 2)}</span><span class="chip">ALC ${n(m.alc, 2)}</span></div>
+      ${a ? `<div class="small" style="margin-top:6px">Auto audio: ${a.steps} step${a.steps === 1 ? "" : "s"} down${a.db != null ? ", now " + (+a.db).toFixed(0) + " dB" : ""}${a.done ? " · " + esc(a.why) : " …"}</div>` : ""}</div>`;
+    if (a && a.db != null && TXA) { const x = txaRow(); if (x) x.db = a.db; }
+    txaRender();
     TUNE.t = setTimeout(tunePoll, 500); return;
   }
-  TUNE.on = false; tuneBtn();
+  TUNE.on = false; TUNE.meters = null; tuneBtn(); txaLoad();
   const p = s.peak || {};
   $("#tu-res").innerHTML = s.error
     ? `<div class="alert" style="margin-top:8px">⛔ ${esc(s.error)}. Push-to-talk released.</div>`
     : `<div class="alert" style="margin-top:8px;background:#0f2a1a;border-color:var(--green);color:var(--text)">✅ <b>Done: ${n(p.watts)} W out, SWR ${n(p.swr, 2)}</b> (peaks).
-       ${s.why === "15-second limit" ? "Stopped by the 15-second limit. " : s.why === "you left the console" ? "Stopped because the console went idle. " : ""}Identified in CW as ${esc(s.id || "?")}, and the power is back to its normal setting. Logged.</div>`;
+       ${s.why === "15-second limit" ? "Stopped by the 15-second limit. " : s.why === "you left the console" ? "Stopped because the console went idle. " : ""}Identified in CW as ${esc(s.id || "?")}, and the power is back to its normal setting. Logged.${s.auto && s.auto.db != null ? `<br><b>Auto audio:</b> ${s.auto.steps} step${s.auto.steps === 1 ? "" : "s"}, now ${(+s.auto.db).toFixed(0)} dB (${esc(s.auto.why || "Tune ended first: press Tune again to carry on")}). Saved.` : ""}</div>`;
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && TUNE.on) tuneToggle(); });
 function radPresetsRead() {  // presets left the console (the Dashboard's Go replaces them); saved ones are kept as they are
@@ -3240,7 +3282,8 @@ function onEvent(e) {
     case "rig": if (RIG && e.net && e.net !== RIG.net) soon();
       renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;
     case "heard": mapSoon(); return;
-    case "sdr_band": oaLoad(); soon(); break;  // an SDR monitor moved band (from any console, or noticed by the poll)
+    case "sdr_band": oaLoad(); soon(); break;
+    case "txaudio": txaLoad(); break;  // transmit audio changed (here, another console, or Auto during Tune)  // an SDR monitor moved band (from any console, or noticed by the poll)
     case "sim": simAir(e); return;
     case "chat": (chats[e.call] = chats[e.call] || []).push({dir:e.dir, text:e.text}); if (e.call === chatWho) renderChat(); else soon(); return;
     case "term": if (e.call === termCall || !termCall) { termCall = e.call; termOut(e.dir === "out" ? "> " + e.text : e.text + (e.text.endsWith("\n") || e.text.endsWith("\r") ? "" : "\n")); termState(e); } return;

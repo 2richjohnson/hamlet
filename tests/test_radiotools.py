@@ -263,3 +263,39 @@ def test_api(tmp_path):
     assert c.get("/api/radios/detect").json() == {"running": False}
     devs = c.get("/api/radios").json()["devices"]
     assert "serial_labels" in devs and not any(d.startswith("/dev/ttyS") for d in devs["serial"])
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Tune plays its tone with aplay: Linux only for now")
+def test_tune_auto_audio_steps_down_and_saves(tmp_path, monkeypatch):
+    """To-do 46: Auto audio during Tune lowers the Pi's playback level while ALC shows, then keeps the result."""
+    from test_txaudio import CODEC, FakeMixer
+    from hamlet.txaudio import TxAudio
+    h, rig, p, ids, logs, player = tuner_env(tmp_path, monkeypatch)
+    alc = iter([0.9, 0.9, 0.6, 0.05] + [0.05] * 50)
+    base = rig.refresh
+
+    async def refresh():
+        st = await base()
+        if st["ptt"]:
+            st["alc"] = next(alc)
+        return st
+    rig.refresh = refresh
+    monkeypatch.setattr(TxAudio, "available", staticmethod(lambda: (True, "")))
+    h.txaudio = TxAudio(FakeMixer({"CODEC": CODEC}))
+    events = []
+    h.bus = SimpleNamespace(publish=lambda t, **kw: events.append((t, kw)))
+
+    async def go():
+        t = rt.Tuner(h, player=player)
+        await t.start(10, auto=True)
+        for _ in range(60):
+            await asyncio.sleep(0.1)
+            if (t.status().get("auto") or {}).get("done"):
+                break
+        return await t.stop()
+    s = asyncio.run(go())
+    a = s["auto"]
+    assert a["done"] and "clean" in a["why"] and a["steps"] >= 2 and a["db"] < -32
+    assert h.txaudio.read("CODEC")["db"] == a["db"]
+    assert h.cfg.radios["CODEC"]["tx_db"] == a["db"]                       # saved for next start
+    assert any(t == "txaudio" for t, _ in events) and p.log == [True, False]

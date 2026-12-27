@@ -28,6 +28,7 @@ class Hamlet:
     winlink: object = None
     updates: object = None
     netmap: object = None
+    txaudio: object = None  # txaudio.TxAudio: the Pi's playback level into each radio
 
     @property
     def site_path(self) -> Path:
