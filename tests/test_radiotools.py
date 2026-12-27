@@ -299,3 +299,24 @@ def test_tune_auto_audio_steps_down_and_saves(tmp_path, monkeypatch):
     assert h.txaudio.read("CODEC")["db"] == a["db"]
     assert h.cfg.radios["CODEC"]["tx_db"] == a["db"]                       # saved for next start
     assert any(t == "txaudio" for t, _ in events) and p.log == [True, False]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Tune plays its tone with aplay: Linux only for now")
+def test_tune_reads_meters_while_a_real_speed_player_takes_the_tone(tmp_path, monkeypatch):
+    """27 Dec: real aplay takes the tone only as fast as it plays it, so awaiting the pipe drain blocked ~15 s and the
+    meter loop started at the time limit: every Tune ended with no readings and Auto audio never moved."""
+    h, rig, p, ids, logs, _ = tuner_env(tmp_path, monkeypatch)
+    slow = tmp_path / "slowplay"
+    slow.write_text("#!/usr/bin/env python3\nimport sys, time\nwhile sys.stdin.buffer.read(9600):\n    time.sleep(0.1)\n")
+    slow.chmod(slow.stat().st_mode | stat.S_IEXEC)   # 96 kB/s: 48 kHz 16-bit mono, like aplay
+
+    async def go():
+        t = rt.Tuner(h, player=str(slow), limit=3)
+        await t.start(10)
+        await asyncio.sleep(1.6)
+        mid = dict(t.status().get("meters") or {})
+        await asyncio.sleep(2.5)
+        return mid, t.status()
+    mid, s = asyncio.run(go())
+    assert mid.get("watts") is not None                      # readings arrive DURING the tone, not after it
+    assert s["peak"] and s["why"] == "15-second limit" and not s.get("error")

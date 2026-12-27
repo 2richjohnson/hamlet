@@ -309,11 +309,18 @@ class Tuner:
             proc = await asyncio.create_subprocess_exec(
                 self.player, "-q", "-D", dev, "-f", "S16_LE", "-r", "48000", "-c", "1", "-t", "raw",
                 stdin=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-            t0 = time.time()  # before writing: the drain waits while aplay is already playing
-            proc.stdin.write(tone_pcm(self.limit + 1))
-            with contextlib.suppress(Exception):
-                await proc.stdin.drain()
-            proc.stdin.close()
+            t0 = time.time()
+            # Feed the tone in the background. Awaiting the drain here blocked for nearly the whole tone (aplay only
+            # takes it as fast as it plays), so the meter loop below started at the 15-second limit and read nothing.
+            pcm = tone_pcm(self.limit + 1)
+
+            async def feed():
+                with contextlib.suppress(Exception):
+                    proc.stdin.write(pcm)
+                    await proc.stdin.drain()
+                with contextlib.suppress(Exception):
+                    proc.stdin.close()
+            feeder = asyncio.create_task(feed())
             while True:
                 with contextlib.suppress(asyncio.TimeoutError):
                     await asyncio.wait_for(self._stop.wait(), 0.5)
@@ -346,6 +353,8 @@ class Tuner:
             self.state["error"] = str(e)
             why = "error"
         finally:
+            if "feeder" in locals() and not feeder.done():
+                feeder.cancel()
             if proc is not None and proc.returncode is None:
                 with contextlib.suppress(ProcessLookupError):
                     proc.kill()
