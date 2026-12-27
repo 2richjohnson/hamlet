@@ -1618,6 +1618,10 @@ function opWire(k) {
 function opLiveAdd(e) {
   const L = OP.live[e.channel] = OP.live[e.channel] || [];
   if (L.some(x => x.ts === e.ts && x.text === e.text && x.hz === e.hz)) return;   // replayed after a reload
+  if (!e.src && e.hz) {  // later pieces of a message don't repeat the sender: it's whoever was on that tone just now
+    const prev = L.slice().reverse().find(x => x.src && Math.abs((x.hz || 0) - e.hz) <= 12 && e.ts - x.ts < 180);
+    if (prev) e = Object.assign({}, e, {src: prev.src});
+  }
   L.push(e); if (L.length > 300) L.shift();
   if (opOn()) opLive(e.channel);
 }
