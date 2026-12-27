@@ -123,7 +123,10 @@ Newest first.
 ## 2026-12-24 (day) Mast page
 - New page [Station: Tilt-Up Wooden Mast (draft)](mast.md): a 32 ft laminated-2x4 tilt-up with a tabernacle, gin pole and
   brake winch; four-way guys with the side anchors on the pivot axis, so one person can raise it. Diagrams come from
-  `tools/gen_mast_diagrams.py`.
+  `tools/gen_mast_diagrams.py`. Added front/side views and a brake-winch section (pick one with no minimum load).
+- Option A2 on the same page: three chain-link top rails (30'6", about 37 lb) on a terminal-post hinge, 4:1 tackle
+  with a cam cleat (about 26 lb in hand at the start), T-post side anchors on the pivot line. Raising geometry, front/side
+  views and a detail sheet from `tools/gen_pipe_mast_diagrams.py`.
 
 ## 2026-12-24 (day) JS8 queries
 - Found: JF8Call only auto-answers `@SNR?`; JS8Call sends `W4ERJ SNR?`, so KF7MIX's query (40 m, -25 dB) went

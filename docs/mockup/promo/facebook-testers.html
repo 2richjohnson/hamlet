@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>HAMLET: early testers wanted</title>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+:root{--bg:#141c25;--panel:#1b2530;--line:#2c3b4b;--ink:#f5efe3;--muted:#a9b3bd;--amber:#d9801f;--amber2:#f0a54a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:1800px;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif}
+.page{padding:64px 80px 0}
+.brand{display:flex;align-items:center;gap:28px}
+.brand img{width:104px;height:104px}
+.brand h1{font-size:64px;font-weight:700;letter-spacing:.5px;line-height:1}
+.brand .ver{margin-top:12px;color:var(--amber2);font-weight:600;font-size:21px;letter-spacing:.4px}
+h2{margin-top:42px;font-size:100px;line-height:1.02;font-weight:700;letter-spacing:-1.5px}
+h2 em{font-style:normal;color:var(--amber2)}
+.lede{margin-top:24px;font-size:33px;line-height:1.38;color:var(--muted);max-width:1180px}
+.lede b{color:var(--ink);font-weight:500}
+table{margin-top:42px;width:100%;border-collapse:separate;border-spacing:0;border:3px solid var(--amber);border-radius:18px;overflow:hidden;background:var(--panel)}
+th,td{text-align:left;padding:0 26px;height:58px;font-size:22px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:20px;height:62px}
+tr:last-child td{border-bottom:0}
+td.m{font-weight:600;width:200px}
+td.mono{font-family:"IBM Plex Mono",monospace;font-size:21px;color:var(--amber2)}
+td.g{color:var(--muted)}
+.feat{margin-top:44px;display:grid;grid-template-columns:1fr 1fr;column-gap:60px;row-gap:30px}
+.f{border-left:5px solid var(--amber);padding-left:24px}
+.f h3{font-size:33px;font-weight:600;line-height:1.15}
+.f p{margin-top:6px;font-size:24px;line-height:1.4;color:var(--muted)}
+.call{margin-top:40px;background:var(--panel);border-radius:18px;padding:28px 32px;display:flex;justify-content:space-between;align-items:center;gap:30px}
+.call .k{color:var(--amber2);font-weight:700;font-size:21px;letter-spacing:1.2px}
+.call .t{margin-top:8px;font-size:24px;line-height:1.4;color:var(--muted)}
+.call .t b{color:var(--ink);font-weight:600}.call .t .mn{font-family:"IBM Plex Mono",monospace;color:var(--amber2)}
+.call .url{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:34px;color:var(--ink);white-space:nowrap;border:2px solid var(--amber);border-radius:12px;padding:14px 22px}
+.fine{margin-top:22px;font-size:18px;line-height:1.5;color:#7f8a95}
+</style></head>
+<body><div class="page">
+  <div class="brand">
+    <img src="logo.svg" alt="">
+    <div><h1>HAMLET.</h1><div class="ver">V0.6.3 / RASPBERRY PI + LINUX + WINDOWS / EARLY PREVIEW</div></div>
+  </div>
+
+  <h2>Every station<br>is a <em>hamlet</em>.</h2>
+  <p class="lede">Turn your station into a small website on the air, with a notice board and a post office.
+    Other hams visit with <b>whatever mode they already have</b>. No internet needed. Free and open source.</p>
+
+  <table>
+    <tr><th>Mode</th><th>The visitor uses</th><th>What they get</th></tr>
+    <tr><td class="m">APRS</td><td class="g">A handheld or APRS app</td><td>Short page cards and messages</td></tr>
+    <tr><td class="m">Packet</td><td class="g">Any TNC terminal, VHF or HF</td><td>The full menu, mail and chat</td></tr>
+    <tr><td class="m">JS8</td><td class="mono">W4ERJ MENU</td><td>The menu, page by page</td></tr>
+    <tr><td class="m">VARA</td><td class="g">A VARA terminal</td><td>The full menu, faster</td></tr>
+    <tr><td class="m">PSK31 · Olivia</td><td class="g">fldigi</td><td>The menu as keyboard text</td></tr>
+    <tr><td class="m">CW</td><td class="g">A key and an ear</td><td>A short hand-written CW version</td></tr>
+  </table>
+
+  <div class="feat">
+    <div class="f"><h3>Any mode in, any mode out</h3><p>A message sent on APRS can be read on JS8 or packet. HAMLET links the systems you already run.</p></div>
+    <div class="f"><h3>Write your pages once</h3><p>One plain text file. Each mode gets the size it can carry.</p></div>
+    <div class="f"><h3>Run it from your phone</h3><p>A browser console: dashboard, monitor, terminal, power, SWR and ALC.</p></div>
+    <div class="f"><h3>Part 97 built in</h3><p>Plain text only, identified, with attended and unattended rules checked before every transmission.</p></div>
+    <div class="f"><h3>Raspberry Pi, Linux or Windows</h3><p>One install command on a Pi or Linux. The Windows installer includes Direwolf and Hamlib.</p></div>
+    <div class="f"><h3>Try it with no radio</h3><p>The built-in simulator plays the other hams, so you can kick the tires first.</p></div>
+  </div>
+
+  <div class="call">
+    <div><div class="k">EARLY TESTERS WANTED · VISIT MINE</div>
+      <div class="t">W4ERJ is on 24/7: JS8 on <b>14.078</b> by day and <b>7.078</b> at night (send <b class="mn">W4ERJ MENU</b>),
+        APRS on <b>144.390</b> as W4ERJ-10, and packet as W4ERJ-7 on 145.010 or 14.105 when the radio is free.</div></div>
+    <div class="url">w4erj.com</div>
+  </div>
+
+  <p class="fine">Early preview: expect rough edges. Try it, break it and tell me what's confusing. New stations start
+    receive-only. Needs a radio with a sound-card interface (Digirig, AIOC, SignaLink or USB audio). By Rich Johnson, W4ERJ.</p>
+</div></body></html>
