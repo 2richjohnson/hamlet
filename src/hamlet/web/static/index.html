@@ -3287,7 +3287,7 @@ function txaHtml(x, m, set, tune) {
   const pct = v => v == null ? "?" : Math.round(v * 100) + "%";
   const live = typeof RIG !== "undefined" && RIG && RIG.ptt;
   // the verdict on the last real transmission (not Tune), with a one-click fix; then each mode's latest
-  const verdict = last && !live ? `<div style="margin-top:6px"><span class="muted">Last transmission</span> <b>${esc(last.mode)}</b>
+  const verdict = last && !live ? `<div style="margin-top:6px"><span class="muted">Audio check:</span> <b>${esc(last.mode)}</b>
       <span class="muted">${hhmm(last.ts)}</span> · ALC <b class="${lv[last.level] || ""}">${pct(last.alc)}</b> · ${last.watts != null ? (+last.watts).toFixed(0) : "?"} W
       · <span class="${lv[last.level] || ""}">${esc(last.text)}</span>
       ${last.step ? `<button class="btn" style="padding:2px 8px" onclick="txaStep('${x.radio}',${last.step})">Apply ${last.step > 0 ? "+" : "−"}${Math.abs(last.step)} dB</button>` : ""}</div>` : "";
