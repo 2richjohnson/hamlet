@@ -1,7 +1,9 @@
 # Simplifying the Console (draft)
 
-!!! note "Draft, 2026-12-27"
-    Options only. Nothing is built yet; Rich decides which way to go.
+!!! note "Option B built, 2026-12-27"
+    Rich chose **B**. The console now has Dashboard · Operate · Terminal · Traffic · Messages · ⚙ Setup.
+    Differences from the mockup: the tabs keep their old names (Dashboard, Messages) rather than Station and Mail,
+    and Recently heard / Activity are Traffic → Stations / Station log.
 
 The console has grown to 12 tabs: Workflow, Dashboard, Heard map, Monitor, Messages, Mail, Chat, Operate, Switchboard,
 Terminal, Site editor and Radios. Some show the same thing twice, and one is a placeholder:

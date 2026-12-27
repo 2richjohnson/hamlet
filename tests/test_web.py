@@ -165,3 +165,17 @@ def test_winlink_last_hop_through_the_api(tmp_path):
     assert r["ok"] and r["sent"] == 1
     m = c.get("/api/state").json()["messages"][0]
     assert m["winlink"].startswith("sent") and m["read"] == 0
+
+
+def test_console_has_five_tabs_plus_setup():
+    """Option B (2026-12-27): Dashboard, Operate, Terminal, Traffic, Messages + Setup; Mail and Chat tabs gone."""
+    from pathlib import Path
+    import re
+    html = (Path(__file__).parent.parent / "src/hamlet/web/static/index.html").read_text()
+    nav = html[html.index("<nav"):html.index("</nav>")]
+    main = re.findall(r'<button data-(?:t|g)="(\w+)"(?! class="navsub")(?! id="tsim")', nav)
+    assert main == ["dash", "op", "term", "traffic", "msg", "setup"]
+    assert 'data-t="chat"' not in nav and 'data-t="mail"' not in nav
+    assert 'id="chatcard"' in html and 'id="chatlog"' in html          # visitor chat lives in the Terminal now
+    for sub in ("mon", "heard", "map", "hamlets", "log", "radios", "site", "sb", "flow"):
+        assert f'data-t="{sub}" class="navsub"' in nav

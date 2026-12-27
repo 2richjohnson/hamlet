@@ -209,6 +209,12 @@ header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:lin
 nav{display:flex;gap:2px;padding:0 10px;background:#0f1c28;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:52px;z-index:4}
 nav button{background:none;border:0;color:var(--muted);padding:11px 14px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
 nav button.on{color:var(--text);border-bottom-color:var(--amber)}
+nav .navsub{display:none!important}
+nav .navgear{margin-left:auto}
+#subnav{display:flex;gap:4px;padding:6px 10px;background:#0b1620;border-bottom:1px solid var(--line);overflow-x:auto}
+#subnav button{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:5px 12px;font:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}
+#subnav button.on{color:var(--text);border-color:var(--amber);background:#1d2b38}
+.tabnote{color:var(--muted);font-size:13px;margin:0 0 10px}
 nav .badge{background:var(--amber);color:#111;border-radius:999px;font-size:11px;padding:0 6px;margin-left:5px;font-weight:700}
 main{padding:16px;max-width:1300px;margin:0 auto}
 section{display:none}
@@ -422,20 +428,25 @@ body.nd-room main{padding-bottom:220px}
     <span class="spacer"></span><label class="small muted"><input type="checkbox" id="an-never"> Don't ask for this mode</label></div>
 </div></div>
 <nav id="nav">
-  <button data-t="flow">Workflow</button>
-  <button data-t="dash" class="on">Dashboard</button>
-  <button data-t="map">Heard map</button>
-  <button data-t="mon">Monitor</button>
-  <button data-t="msg">Messages<span class="badge" id="bmsg" style="display:none"></span></button>
-  <button data-t="mail">Mail</button>
-  <button data-t="chat">Chat<span class="badge" id="bchat" style="display:none"></span></button>
+  <button data-t="dash" class="on">Dashboard<span class="badge" id="bsb" style="display:none" title="Needs you"></span></button>
   <button data-t="op">Operate</button>
-  <button data-t="sb">Switchboard<span class="badge" id="bsb" style="display:none"></span></button>
-  <button data-t="term">Terminal</button>
-  <button data-t="site">Site editor</button>
-  <button data-t="radios">Radios</button>
-  <button data-t="sim" id="tsim" style="display:none">Simulator</button>
+  <button data-t="term">Terminal<span class="badge" id="bchat" style="display:none" title="A visitor is paging you"></span></button>
+  <button data-g="traffic">Traffic</button>
+  <button data-t="msg">Messages<span class="badge" id="bmsg" style="display:none"></span></button>
+  <button data-g="setup" class="navgear" title="Radios, site editor, switchboard rules, checklist">⚙ Setup</button>
+  <!-- Pages inside Traffic and Setup: hidden here, shown in the bar below (and still opened by links everywhere) -->
+  <button data-t="mon" class="navsub">Decoded</button>
+  <button data-t="heard" class="navsub">Stations</button>
+  <button data-t="map" class="navsub">Map</button>
+  <button data-t="hamlets" class="navsub">Hamlets</button>
+  <button data-t="log" class="navsub">Station log</button>
+  <button data-t="radios" class="navsub">Radios</button>
+  <button data-t="site" class="navsub">Site editor</button>
+  <button data-t="sb" class="navsub">Switchboard rules</button>
+  <button data-t="flow" class="navsub">Checklist &amp; status</button>
+  <button data-t="sim" id="tsim" class="navsub" style="display:none">Simulator</button>
 </nav>
+<div id="subnav" style="display:none"></div>
 <main>
 
 <section id="flow"><div id="flowbody"></div><div id="mappanel"></div><div id="updpanel"></div>
@@ -492,22 +503,37 @@ body.nd-room main{padding-bottom:220px}
       (packet's two tones, the fldigi mode's spot, VARA's or JS8's passband).
       On the HF rig, <b class="mouseonly">click a signal</b><b class="touchonly">tap a signal twice</b> to tune it onto those lines (packet and fldigi modes). Streams only while open (about 16 kB/s). 🔊 plays that radio's audio here (one radio at a time, about half a second behind; listening only).</div>
   </div>
-  <div class="card" id="hamletscard" style="display:none;margin-bottom:14px"><h3>Other hamlets</h3>
-    <div class="tablewrap"><table><thead><tr><th>Call</th><th>Grid</th><th>Modes</th><th>Heard on</th><th>Link</th><th>Last</th></tr></thead><tbody id="hamlets"></tbody></table></div>
-    <div class="small muted" style="margin-top:6px">From HAMLET HELLOs. <b>Two-way</b> means they heard us too (our call was in their answer).</div></div>
   <div class="card" id="chans"></div>
+  <div class="card sb-card" id="sb-needcard" style="display:none;margin-top:14px;border-color:#6b4416"><h3>Needs you <span class="badge" id="sb-needn" style="display:none"></span></h3><div id="sb-needs"></div>
+    <div class="sb-soon sb-needhelp">What the guard holds until you say Send: today, a CALL asking a ham on HF while you're away.
+      Nothing here is ever sent by itself; if you don't answer in time, the caller is offered to leave a message.</div></div>
   <div class="grid" style="margin-top:14px">
     <div class="card"><h3>On the air now</h3><div id="sessions" class="small muted">No one connected.</div></div>
+    <div class="card sb-card"><h3>Switchboard: live now</h3><div id="sb-live"></div></div>
+    <div class="card sb-card"><h3>Switchboard: today</h3><div id="sb-today"></div></div>
     <div class="card"><h3>My presence (QRV)</h3>
       <div class="row"><input type="text" id="qrvtext" placeholder="e.g. CW 7.045 til 2100Z"><button class="btn" id="qrvset">Set</button></div>
       <div id="qrvlist" class="small" style="margin-top:8px"></div></div>
   </div>
-  <div class="two" style="margin-top:14px">
-    <div class="card"><div class="row"><h3 style="margin:0">Recently heard</h3><span class="spacer"></span>
-      <select id="hfilter" class="small"><option value="">All bands &amp; nets</option></select></div>
-      <div class="hscroll"><table><thead><tr><th>Call</th><th>Heard on</th><th>When</th></tr></thead><tbody id="heard"></tbody></table></div></div>
-    <div class="card"><h3>Activity</h3><div class="feed" id="activity" style="max-height:360px"></div></div>
-  </div>
+</section>
+
+<section id="heard-tab">
+  <p class="tabnote">Every station your radios have decoded, newest first. On the map: Traffic → Map.</p>
+  <div class="card"><div class="row"><h3 style="margin:0">Recently heard</h3><span class="spacer"></span>
+    <select id="hfilter" class="small"><option value="">All bands &amp; nets</option></select></div>
+    <div class="hscroll"><table><thead><tr><th>Call</th><th>Heard on</th><th>When</th></tr></thead><tbody id="heard"></tbody></table></div></div>
+</section>
+
+<section id="hamlets-tab">
+  <p class="tabnote" id="hamletsnone">Other HAMLET stations show here when your radios hear their HELLO announcement. None heard yet.</p>
+  <div class="card" id="hamletscard" style="display:none;margin-bottom:14px"><h3>Other hamlets</h3>
+    <div class="tablewrap"><table><thead><tr><th>Call</th><th>Grid</th><th>Modes</th><th>Heard on</th><th>Link</th><th>Last</th></tr></thead><tbody id="hamlets"></tbody></table></div>
+    <div class="small muted" style="margin-top:6px">From HAMLET HELLOs. <b>Two-way</b> means they heard us too (our call was in their answer).</div></div>
+</section>
+
+<section id="log-tab">
+  <p class="tabnote">What HAMLET did and why: the guard's decisions, links up and down, messages, control changes.</p>
+  <div class="card"><h3>Station log</h3><div class="feed" id="activity" style="max-height:70vh"></div></div>
 </section>
 
 <section id="map-tab">
@@ -545,6 +571,7 @@ body.nd-room main{padding-bottom:220px}
 </section>
 
 <section id="msg">
+  <p class="tabnote">Short live notes on any mode. Real mail (subjects, folders, Winlink-style forwarding over packet) is planned and will grow here.</p>
   <div class="card" style="margin-bottom:14px"><h3>Send a message</h3>
     <div class="row">
       <input type="text" id="mto" placeholder="Callsign" style="max-width:150px;text-transform:uppercase">
@@ -568,27 +595,8 @@ body.nd-room main{padding-bottom:220px}
     <table class="stack"><thead><tr><th>From</th><th>To</th><th>Via</th><th>Message</th><th>When</th><th></th></tr></thead><tbody id="msgs"></tbody></table></div>
 </section>
 
-<section id="mail">
-  <div class="card">
-    <h3>Mail <span class="chip">coming soon</span></h3>
-    <p>Real mail with subjects, threads and folders, carried only over <b>mail links</b>: connected packet sessions and,
-    later, Winlink-style forwarding. Never over APRS (short live notes stay on the Messages tab).</p>
-    <div class="grid" style="margin-top:6px">
-      <div><b>Folders</b><div class="small muted">Inbox · Outbox · Sent · Waiting pickup · Delivered</div></div>
-      <div><b>Routing</b><div class="small muted">To <span class="mono">CALL</span> or <span class="mono">CALL@GRID</span>. Pick a hub from the map, or Auto.</div></div>
-      <div><b>Status</b><div class="small muted">Queued, handed to a hub, delivered, with receipts</div></div>
-      <div><b>Your own mail app</b><div class="small muted">Optional LAN IMAP/SMTP so Thunderbird or a phone mail app works too</div></div>
-    </div>
-  </div>
-</section>
 
-<section id="chat">
-  <div id="chatpages"></div>
-  <div class="row" style="margin-bottom:10px"><span class="muted small">Connected stations:</span><select id="chatwho"></select></div>
-  <div class="chatbox" id="chatlog"></div>
-  <div class="row" style="margin-top:8px"><input type="text" id="chattext" placeholder="Type to the selected station…" class="grow"><button class="btn pri" id="chatsend">Send</button></div>
-  <p class="small muted">Callers page you by typing <span class="mono">CHAT</span> in a packet session. Accept the page to switch them into live chat; they type <span class="mono">/EXIT</span> to go back to the menu. Sending without accepting delivers a one-line note.</p>
-</section>
+
 
 <section id="op">
   <div id="helloprompt-op"></div>
@@ -601,20 +609,22 @@ body.nd-room main{padding-bottom:220px}
 </section>
 
 <section id="sb">
-  <div class="sb-grid">
-    <div>
-      <div class="card sb-card"><h3>Needs you <span class="badge" id="sb-needn" style="display:none"></span></h3><div id="sb-needs"></div>
-        <div class="sb-soon sb-needhelp">What the guard holds until you say Send: today, a CALL asking a ham on HF while you're away.
-          Nothing here is ever sent by itself; if you don't answer in time, the caller is offered to leave a message.</div></div>
-      <div class="card sb-card"><h3>Live now</h3><div id="sb-live"></div></div>
-      <div class="card sb-card"><h3>Today</h3><div id="sb-today"></div></div>
-    </div>
+  <p class="tabnote">Visitors can ask your hamlet to CALL another ham. What's happening now is on the Dashboard; these are the rules.</p>
+  <div>
     <div><div class="card sb-card"><h3>Running the switchboard</h3><div class="sb-set" id="sb-set"></div>
       <div class="sb-soon" style="margin-top:8px">The limits are HAMLET's built-in ones for now; relay chat is your switch.</div></div></div>
   </div>
 </section>
 
 <section id="term">
+  <div class="card" id="chatcard" style="display:none;margin-bottom:12px;border-color:#2d5a80">
+    <h3 style="margin-top:0">Visitors in your hamlet <span class="small muted">(connected to you by packet or VARA)</span></h3>
+  <div id="chatpages"></div>
+  <div class="row" style="margin-bottom:10px"><span class="muted small">Connected stations:</span><select id="chatwho"></select></div>
+  <div class="chatbox" id="chatlog"></div>
+  <div class="row" style="margin-top:8px"><input type="text" id="chattext" placeholder="Type to the selected station…" class="grow"><button class="btn pri" id="chatsend">Send</button></div>
+  <p class="small muted" style="margin-bottom:0">Callers page you by typing <span class="mono">CHAT</span> in a packet session. Accept the page to switch them into live chat; they type <span class="mono">/EXIT</span> to go back to the menu. Sending without accepting delivers a one-line note.</p>
+  </div>
   <div class="row" style="margin-bottom:10px">
     <select id="tport"></select>
     <input type="text" id="tcall" placeholder="K4NOD-7, or K4NOD-7 VIA K4DIG-1" title="A station or node. To go through a digipeater: CALL VIA DIGI" style="max-width:260px;text-transform:uppercase">
@@ -754,17 +764,34 @@ async function api(path, opts={}) {
 }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", 5000); }
 
-// --- tabs
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  if (b.scrollIntoView) b.scrollIntoView({block: "nearest", inline: "center", behavior: "smooth"});
-  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+// --- tabs. Five main tabs; Traffic and ⚙ Setup each hold several pages, picked in the bar under the tabs.
+const TGROUPS = {traffic: ["mon", "heard", "map", "hamlets", "log"], setup: ["radios", "site", "sb", "flow", "sim"]};
+const tGroupOf = t => Object.keys(TGROUPS).find(g => TGROUPS[g].includes(t));
+const tLast = JSON.parse(localStorage.getItem("tablast") || "{}");
+function tSubnav(t) {
+  const g = tGroupOf(t), sn = $("#subnav");
+  document.querySelectorAll("nav button[data-g]").forEach(x => x.classList.toggle("on", x.dataset.g === g));
+  if (!g) { sn.style.display = "none"; return; }
+  tLast[g] = t; localStorage.setItem("tablast", JSON.stringify(tLast));
+  sn.innerHTML = TGROUPS[g].map(k => document.querySelector(`nav button[data-t=${k}]`)).filter(x => x && x.style.display !== "none")
+    .map(x => `<button data-sub="${x.dataset.t}" class="${x.dataset.t === t ? "on" : ""}">${esc(x.textContent)}</button>`).join("");
+  sn.style.display = "";
+  sn.querySelectorAll("[data-sub]").forEach(x => x.onclick = () => document.querySelector(`nav button[data-t=${x.dataset.sub}]`).click());
+}
+document.querySelectorAll("nav button[data-g]").forEach(b => b.onclick = () =>
+  document.querySelector(`nav button[data-t=${tLast[b.dataset.g] || TGROUPS[b.dataset.g][0]}]`).click());
+document.querySelectorAll("nav button[data-t]").forEach(b => b.onclick = () => {
+  const vis = b.classList.contains("navsub") ? document.querySelector(`nav button[data-g=${tGroupOf(b.dataset.t)}]`) : b;
+  if (vis && vis.scrollIntoView) vis.scrollIntoView({block: "nearest", inline: "center", behavior: "smooth"});
+  document.querySelectorAll("nav button[data-t]").forEach(x => x.classList.toggle("on", x === b));
+  tSubnav(b.dataset.t);
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === b.dataset.t || s.id === b.dataset.t + "-tab"));
   if (b.dataset.t === "site") { if (!$("#sitetext").value) loadSite(); else preview(); }  // a browser can restore the
   // textarea after a reload (phones do), which used to skip loading AND the preview, leaving the three boxes empty
   if (b.dataset.t === "map") showMap();
   if (b.dataset.t === "term") termQuick();
   if (b.dataset.t === "op") opShow();
-  if (b.dataset.t === "sb") sbLoad();
+  if (b.dataset.t === "sb" || b.dataset.t === "dash") sbLoad();
   ndDraw();
   if (b.dataset.t === "flow") wfRender();
   if (b.dataset.t === "radios" && !RAD) loadRadios();
@@ -1071,6 +1098,7 @@ function renderSessions() {
   const html = pages.map(c => `<div class="alert">📟 <b class="mono">${esc(c)}</b> is paging you for a chat. <button class="btn pri" onclick="acceptChat('${esc(c)}')">Accept chat</button></div>`).join("");
   $("#pagealerts").innerHTML = html; $("#chatpages").innerHTML = html;
   const b = $("#bchat"); b.style.display = pages.length ? "" : "none"; b.textContent = pages.length;
+  $("#chatcard").style.display = ss.length || pages.length ? "" : "none";   // was the Chat tab
 }
 const chName = k => { const c = S.channels.find(x => x.key === k); return c ? oaTitle(c) : k; };
 const heardWhere = h => h.net || chName(h.channel);
@@ -1188,7 +1216,7 @@ function renderChat() {
 }
 async function acceptChat(call) {
   await api(`/api/chat/${call}/accept`, {method:"POST"});
-  document.querySelector("nav button[data-t=chat]").click();
+  document.querySelector("nav button[data-t=term]").click();
   $("#chatwho").value = call; chatWho = call; refresh();
 }
 $("#chatsend").onclick = async () => {
@@ -1813,7 +1841,7 @@ setInterval(() => { if (opOn()) { opLoadAll(); } }, 15000);
 // --- Switchboard: what HAMLET is doing for others (CALLs, auto-replies, messages). You run it; you don't take part.
 // Read-only for now; the "Needs you" queue (sends the guard holds for you) and relay chat come next.
 let SB = null;
-const sbOn = () => $("#sb").classList.contains("on");
+const sbOn = () => $("#sb").classList.contains("on") || $("#dash").classList.contains("on");  // live/today are on the Dashboard now
 async function sbLoad() { try { SB = await api("/api/switchboard"); } catch (e) { SB = {error: e.message}; } sbDraw();
   if (SB && SB.needs) { ND.list = SB.needs; ndDraw(); } }
 function sbDraw() {
@@ -1869,7 +1897,7 @@ function ndItem(n, pop) {
     <div class="nd-why">${esc(n.caller)} asked on ${esc(n.caller_via || "")}. ${esc(n.why || "Only while you're at the station")}. Waits ${mins} more min.</div>
     <div class="nd-air"><span class="muted">On the air:</span> ${esc(/^JS8/.test(n.via) ? js8Safe(n.target + " " + n.air) : n.target + " " + n.air)}</div>
     <div class="nd-row"><button class="btn pri" data-nd="${esc(n.caller)}" data-send="1">Send</button><button class="btn" data-nd="${esc(n.caller)}" data-send="0">Don't</button>
-      ${pop ? `<button class="btn" data-ndopen="1">Open Switchboard</button>` : ""}</div></div>`;
+      ${pop ? `<button class="btn" data-ndopen="1">Open on Dashboard</button>` : ""}</div></div>`;
 }
 function ndDraw() {
   const n = ND.list.length;
@@ -1877,6 +1905,7 @@ function ndDraw() {
   const b = $("#bsb"); b.textContent = n || ""; b.style.display = n ? "" : "none";
   const c = $("#sb-needn"); c.textContent = n || ""; c.style.display = n ? "" : "none";
   $("#sb-needs").innerHTML = n ? ND.list.map(x => ndItem(x, false)).join("") : `<div class="sb-soon">Nothing waits for you.</div>`;
+  $("#sb-needcard").style.display = n ? "" : "none";
   let pop = $("#nd-pop"); if (pop) pop.remove();
   document.body.classList.remove("nd-room");
   const first = ND.list.find(x => !ND.hidden.has(x.caller + "|" + x.since));
@@ -1887,7 +1916,7 @@ function ndDraw() {
     document.body.appendChild(pop); document.body.classList.add("nd-room");
   }
   document.querySelectorAll("[data-nd]").forEach(x => x.onclick = () => ndAnswer(x.dataset.nd, x.dataset.send === "1"));
-  document.querySelectorAll("[data-ndopen]").forEach(x => x.onclick = () => document.querySelector("nav button[data-t=sb]").click());
+  document.querySelectorAll("[data-ndopen]").forEach(x => x.onclick = () => { document.querySelector("nav button[data-t=dash]").click(); setTimeout(() => $("#sb-needcard").scrollIntoView({block: "start", behavior: "smooth"}), 50); });
   document.querySelectorAll("[data-ndhide]").forEach(x => x.onclick = () => { ND.hidden.add(x.dataset.ndhide); ndDraw(); });
 }
 async function ndAnswer(caller, send) {
@@ -1968,6 +1997,7 @@ async function helloVaraCq(key) {
 function renderHamlets() {
   const list = (S && S.hamlets) || [];
   $("#hamletscard").style.display = list.length ? "" : "none";
+  $("#hamletsnone").style.display = list.length ? "none" : "";
   $("#hamlets").innerHTML = list.map(p => `<tr><td class="mono"><b>${esc(p.call)}</b></td><td>${esc(p.grid || "")}</td><td class="small">${(p.modes || []).map(esc).join(" · ")}</td>`
     + `<td class="small">${esc(p.net || p.channel)}</td><td>${p.linked ? '<b class="ok">two-way</b>' : '<span class="muted">heard</span>'}</td><td class="muted small">${ago(p.last)}</td></tr>`).join("");
 }
@@ -2048,7 +2078,7 @@ function wfStep3(on) {
     + `<div class="small muted" style="margin:0 0 6px">Other hamlets</div><div class="links">${ham || '<div class="empty">None heard yet. Send a HELLO from step 2.</div>'}</div>`
     + `<div class="small muted" style="margin:12px 0 6px">Connected to you now</div><div class="links">${ses || '<div class="empty">Nobody right now.</div>'}</div>`
     + `<div class="small muted" style="margin-top:10px">${WFX.talking ? WFX.talking + " other conversation" + (WFX.talking === 1 ? "" : "s") + " on the air now" : "No other conversations heard in the last few minutes"}</div>`
-    + `<div class="sfoot"><button class="btn go" onclick="wfTab('map')">Heard map</button><button class="btn go" onclick="wfTab('chat')">Chat</button><button class="btn go" onclick="wfTab('term')">Terminal</button></div></section>`;
+    + `<div class="sfoot"><button class="btn go" onclick="wfTab('map')">Heard map</button><button class="btn go" onclick="wfTab('term')">Terminal</button></div></section>`;
 }
 function wfStrip() {
   const ss = S.status || {}, me = (S.station.call || "").split("-")[0];
@@ -3404,7 +3434,8 @@ function connectWS() {
 refresh().then(() => {
   termRebuild(); termRawRebuild();
   (S.events || []).forEach(e => { if (e.type === "monitor") addMonitor(e); else if (e.type === "js8_rx") opLiveAdd(e); else addActivity(e); });
-  const start = (S.console && S.console.start_tab) || "flow", b = document.querySelector(`nav button[data-t=${start}]`);
+  const start = ({chat: "term", mail: "msg"})[(S.console && S.console.start_tab) || "flow"] || (S.console && S.console.start_tab) || "flow",
+    b = document.querySelector(`nav button[data-t=${start}]`);
   if (b && start !== "dash") b.click();   // the tab chosen under Workflow: "Open HAMLET on"
 });
 connectWS();

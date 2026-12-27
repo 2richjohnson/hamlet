@@ -717,7 +717,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             raise HTTPException(409, why)
         return {"ok": True, "detail": why}
 
-    START_TABS = {"flow", "dash", "map", "mon", "msg", "mail", "chat", "op", "sb", "term", "site", "radios"}
+    START_TABS = {"flow", "dash", "map", "mon", "heard", "hamlets", "log", "msg", "mail", "chat", "op", "sb", "term", "site", "radios"}  # mail/chat: old saves (now Messages/Terminal)
 
     @app.put("/api/console", dependencies=A)
     def console_settings(req: ConsoleReq):

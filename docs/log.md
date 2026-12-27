@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-27 Console: five tabs + Setup (option B, built)
+- 12 tabs → **Dashboard · Operate · Terminal · Traffic · Messages · ⚙ Setup**. Traffic holds Decoded (was Monitor),
+  Stations (Recently heard), Map, Hamlets (Other hamlets), Station log (Activity). Setup holds Radios, Site editor,
+  Switchboard rules, Checklist & status (was Workflow), Simulator. A bar under the tabs picks the page; each group
+  remembers the last one.
+- Switchboard's Needs you / Live now / Today moved to the Dashboard (Needs you only shows when something waits;
+  its count badge is on the Dashboard tab). Chat tab → "Visitors in your hamlet" card at the top of the Terminal,
+  shown when someone's connected or paging (badge on Terminal). Mail placeholder → one line on Messages.
+- Old saved start tabs chat/mail open Terminal/Messages. Test `test_console_has_five_tabs_plus_setup`.
+
 ## 2026-12-27 Console simplification options (draft)
 - Rich: the GUI has grown; wants options to cut redundancy without losing information. New page
   [Simplifying the Console](console-simplify.md) with mockup `mockup/console-simplify/`: **A** Trim (12 → 8 tabs),
