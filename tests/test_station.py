@@ -203,6 +203,21 @@ async def test_connect_out_terminal(rig):
     await until(lambda: "?" in dw.node_heard.get("K4NOD-7", ""))
 
 
+async def test_one_terminal_link_per_radio(rig):
+    """27 Dec: calling KB5YZB-7 and N0HI-7 at once on one HF radio made the retries collide (N0HI sent FRMR)."""
+    h, dw = rig
+    q = h.bus.subscribe()
+    await h.station.term_connect(1, "K4NOD-7")
+    await asyncio.wait_for(_next(q, "term", "CONNECTED"), 2)
+    with pytest.raises(ValueError, match="already connected to K4NOD-7"):
+        await h.station.term_connect(1, "K4BBS-1")
+    assert not any(c == "K4BBS-1" for _, c in h.station._pending_out)
+    assert h.station._radio_busy(h.cfg.by_port(1), "K4NOD-7") == ""   # the same station again is fine
+    h.station._pending_out.add((1, "K4XYZ-7"))
+    assert "still calling K4XYZ-7" in h.station._radio_busy(h.cfg.by_port(1), "K4ABC-7") or \
+        "already connected" in h.station._radio_busy(h.cfg.by_port(1), "K4ABC-7")
+
+
 async def test_beacons_follow_channel_rules(rig):
     h, dw = rig
     await h.station.beacon_now()

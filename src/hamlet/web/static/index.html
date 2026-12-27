@@ -655,6 +655,12 @@ body.nd-room main{padding-bottom:220px}
   </div>
   <div class="screen" id="tscreen"></div>
   <div class="row" style="margin-top:8px"><input type="text" id="tline" class="grow mono" placeholder="Type a line, Enter to send"></div>
+  <details id="trawbox" style="margin-top:10px">
+    <summary class="small"><b>Raw frames</b> <span class="muted">every packet on this mode, both ways, as it goes over the air (TX = yours, RX = heard)</span></summary>
+    <div class="screen" id="traw" style="min-height:120px;max-height:32vh;font-size:12px;color:#b9c7d4;background:#0b1118;border-color:#22303d"></div>
+    <div class="small muted" style="margin-top:4px">Connect request = SABM, accepted = UA, "text #n" = a data frame, "RR ack, wants #n" = got everything before n,
+      "poll" = are you still there?, DM/FRMR = refused or confused, DISC = hang up. Your own frames show when the SDR hears them, or as Direwolf sends them.</div>
+  </details>
 </section>
 
 <section id="radios">
@@ -1195,12 +1201,48 @@ function termRebuild() {
   log.filter(e => e.call === call).forEach(e => termOut(e.dir === "out" ? "> " + e.text : e.text + (/[\n\r]$/.test(e.text) ? "" : "\n")));
   const last = log.filter(e => e.call === call && e.state).pop(); if (last) termState(last);
 }
+// --- raw frames for the Terminal's mode (the Monitor's frames, filtered to the selected port's channel)
+function termRawCh() { const port = +$("#tport").value; return ((S && S.channels || []).find(c => c.port === port) || {}).key; }
+function termRawShow(e) {
+  if (!e || e.type && e.type !== "monitor") return false;
+  const ch = termRawCh(); if (!ch) return false;
+  const tc = (termCall || "").toUpperCase();
+  return e.channel === ch || (!!e.heard_on && !!tc && (e.src === tc || e.dst === tc));
+}
+function termRawLine(e) {
+  const d = document.createElement("div");
+  const mine = e.dir === "tx" || e.heard_on;
+  d.style.color = mine ? "#f0b46a" : "";
+  const info = (e.info || "").replace(/\r\n?|\n/g, "⏎").replace(/[\x00-\x1f\x7f-\x9f\ufffd]/g, "·");
+  d.textContent = `${hhmm(e.ts)} ${mine ? "TX" : "RX"}${e.heard_on ? " (heard on SDR)" : ""} ${e.src}>${e.dst}${e.path && e.path.length ? "," + e.path.join(",") : ""}`
+    + (e.frame ? ` [${e.frame}]` : "") + (info ? `  ${info}` : "");
+  return d;
+}
+function termRawAdd(e) {
+  if (!termRawShow(e)) return;
+  const b = $("#traw"); if (!b) return;
+  const stick = b.scrollTop + b.clientHeight >= b.scrollHeight - 20;
+  b.append(termRawLine(e)); while (b.children.length > 400) b.firstChild.remove();
+  if (stick) b.scrollTop = 1e9;
+}
+function termRawRebuild() {
+  const b = $("#traw"); if (!b) return; b.innerHTML = "";
+  ((S && S.events) || []).filter(e => e.type === "monitor").forEach(termRawAdd);
+  b.scrollTop = 1e9;
+}
+$("#trawbox").open = localStorage.getItem("traw") === "1";
+$("#trawbox").ontoggle = () => { localStorage.setItem("traw", $("#trawbox").open ? "1" : ""); if ($("#trawbox").open) termRawRebuild(); };
 function termOut(t) { const s = $("#tscreen"); s.textContent += t.replace(/\r/g, "\n"); s.scrollTop = 1e9; }
 $("#tconn").onclick = async () => {  // "K1AJD-7" or "K1AJD-7 VIA KP2L-10" (through a digipeater; "V" works too)
   const w = $("#tcall").value.trim().toUpperCase().replace(/^C(ONNECT)?\s+/, "").split(/[\s,]+/).filter(Boolean);
   if (!w.length) return;
-  termCall = w[0]; const via = w.slice(1).filter(x => x !== "VIA" && x !== "V");
-  try { await api("/api/term/connect", {json:{port:+$("#tport").value, call:termCall, via}}); } catch (e) { toast(e.message); }
+  const was = termCall, via = w.slice(1).filter(x => x !== "VIA" && x !== "V");
+  termCall = w[0];
+  try { await api("/api/term/connect", {json:{port:+$("#tport").value, call:termCall, via}}); }
+  catch (e) {  // refused (e.g. already talking to someone on this radio): stay with the current station
+    termCall = was;
+    $("#tscreen").textContent += "*** " + e.message + "\n"; $("#tscreen").scrollTop = 1e9; toast(e.message);
+  }
 };
 $("#tdisc").onclick = () => termCall && api(`/api/term/${termCall}/close`, {method:"POST"});
 let tTimer = null, tStart = 0, tAttempt = 0, tCall = "";
@@ -1247,7 +1289,7 @@ async function termQuick() {
     $("#tquick").innerHTML = list.length ? list.map(s => `<button class="btn" style="padding:3px 8px" onclick="$('#tcall').value='${esc(s.call)}'">${esc(s.call)}${s.alias ? " (" + esc(s.alias) + ")" : ""}</button>`).join(" ") : " none heard yet";
   } catch (e) {}
 }
-$("#tport").onchange = termQuick;
+$("#tport").onchange = () => { termQuick(); termRawRebuild(); };
 $("#tline").onkeydown = async e => {
   if (e.key !== "Enter" || !termCall) return;
   try { await api(`/api/term/${termCall}`, {json:{text:$("#tline").value}}); $("#tline").value = ""; } catch (err) { toast(err.message); }
@@ -3292,7 +3334,7 @@ function onEvent(e) {
   if (e.type === "call") ndLoad();
   if (e.type === "hello") { addActivity(e); soon(); return; }
   switch (e.type) {
-    case "monitor": addMonitor(e); mapSoon(); return;
+    case "monitor": addMonitor(e); termRawAdd(e); mapSoon(); return;
     case "vara": if (S.status) { S.status.vara = S.status.vara || {}; Object.assign(S.status.vara[e.channel] = S.status.vara[e.channel] || {}, {listening: e.listening, why: e.text}); renderChans(); } return;
     case "rig": if (RIG && e.net && e.net !== RIG.net) soon();
       renderRig({...(RIG || {}), ...e, last_tx: e.last_tx || (e.up ? undefined : RIG && RIG.last_tx)}); return;
@@ -3316,10 +3358,10 @@ function connectWS() {
   const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
   ws.onmessage = m => onEvent(JSON.parse(m.data));
   ws.onclose = () => setTimeout(connectWS, 2000);
-  ws.onopen = () => refresh().then(termRebuild);
+  ws.onopen = () => refresh().then(() => { termRebuild(); termRawRebuild(); });
 }
 refresh().then(() => {
-  termRebuild();
+  termRebuild(); termRawRebuild();
   (S.events || []).forEach(e => { if (e.type === "monitor") addMonitor(e); else addActivity(e); });
   const start = (S.console && S.console.start_tab) || "flow", b = document.querySelector(`nav button[data-t=${start}]`);
   if (b && start !== "dash") b.click();   // the tab chosen under Workflow: "Open HAMLET on"

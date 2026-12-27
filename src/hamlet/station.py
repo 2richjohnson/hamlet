@@ -1506,6 +1506,10 @@ class Station:
             raise ValueError("at most 7 digipeaters (1 or 2 is usual)")
         if via and ch.kind == "vara":
             raise ValueError("VARA connects direct: no digipeaters")
+        busy = self._radio_busy(ch, call)
+        if busy:  # one conversation per radio: two links on one HF channel step on each other's retries
+            raise ValueError(f"Not calling {call}: {busy}. One station at a time per radio: disconnect (or cancel) "
+                             "that one first.")
         if not self._allowed(ch, "sysop", call.encode()):
             return
         if ch.kind == "vara":
@@ -1550,6 +1554,21 @@ class Station:
             if c == call:
                 ch = self.cfg.by_port(port)
                 self._agw(AgwFrame("d", port, ch.call if ch else self.cfg.call, call))
+
+    def _radio_busy(self, ch: Channel, call: str = "") -> str:
+        """Why `ch`'s radio can't take another connection now ('' if it can): a Terminal link, a visitor, or a call
+        still being placed, on this channel or another mode of the same radio."""
+        ports = {ch.port} | {c.port for c in self._siblings(ch)}
+        for other, s in list(self.terms.items()):
+            if s.port in ports and other != call:
+                return f"already connected to {other}"
+        for port, other in list(self._pending_out):
+            if port in ports and other != call:
+                return f"still calling {other}"
+        for other, s in list(self.sessions.items()):
+            if s.port in ports and other != call:
+                return f"{other} is connected to your hamlet on this radio"
+        return ""
 
     # ---------------------------------------------------------------- VARA side (XARA or another VARA modem)
     def _siblings(self, ch: Channel) -> list[Channel]:
