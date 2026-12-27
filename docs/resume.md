@@ -1,9 +1,40 @@
-# Pick Up Here (2026-12-26 night: HF packet fixes, transmit audio control)
+# Pick Up Here (2026-12-27: tuner per frequency, Tune fixes, JS8 live view)
 
 Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
-Paused 2026-12-26 night after the transmit audio control (to-do 46, built and deployed). Older history is further down.
+Paused 2026-12-27 afternoon after the JS8 "On the air now" view. Older history is further down.
 
-## Now (2026-12-26)
+## Now (2026-12-27)
+
+- **Addresses:** main Pi is now **`rich@192.168.1.68`** (moved .187 → .67 → .68, same host key; find it via the SDR
+  Pi's `ip neigh`/`ss`), console `http://192.168.1.68:8090`. SDR monitor Pi **.232**. DHCP reservations still to do.
+  Update with `tools/pi_update.sh rich@192.168.1.68`. Its idle check now authenticates and counts Terminal links
+  (before, a 401 read as "idle").
+- **Released:** still **0.6.3** on PyPI. main (`7b66a10`) is live on .68. **0.6.4 is overdue.**
+- **Station state at pause:** FT-991A on **JS8 14.078 PKTUSB**, power set 20 W. Pi CODEC playback **−31 dB**
+  (saved `tx_db`). Menu 073 DATA OUT LEVEL **70** (was 100). JF8Call `txPowerPct` 50. Both chokes on the USB
+  cable. SDR monitor on **20 m**. Relay ON. Net 105 beacon every 20 min.
+- **Antenna lesson:** the FT-991A's internal tuner must be **stored on each exact frequency** (pressed TUNE on
+  14.105 and 14.078). SWR ~4 on packet was the untuned match at 14.105, not a meter fault. JS8 at 14.078 after
+  tuning: ~20 W, SWR 1.0, ALC 0.2–0.47. Still to tune: 7.078, 7.104, 7.105, 7.070, 14.070.
+- **Built today (all live):** Tune button never silently dead; Tune tone 0.3 → 0.9 (≈ Direwolf); Auto audio goes
+  up as well as down, stops on SWR > 2.5; Tune reads meters during the tone (`63b69bd`; the pipe drain blocked
+  for the whole tone); Tune log has error + Auto result; saved `tx_db` re-applied after the radio is power-cycled;
+  Terminal: one link per radio + **Raw frames** pane; Site editor preview runs on a browser-restored textarea +
+  script errors shown as a toast; APRS replies from someone the sysop just messaged = conversation (no menu card);
+  **Operate JS8 "On the air now"** (JF8Call `message.frame`, new link kind `frame`).
+- **On the air:** N0HI-7 (BPQ, Parker CO) connected on 14.105, banner and commands came through. KU0HN-1 and
+  KB5YZB-7 were hard work (two calls at once collided: now blocked). APRS chat with KM4PHT-5 (Johnston).
+- **JS8 receive checked:** clock −0.6 ms, decodes ~1 s after each slot, all five speeds, the FT-991A decodes 8–11 dB
+  better than the SDR. One unexplained 18:09Z slot where the SDR got 3 heartbeats the FT-991A didn't.
+- **site.txt:** `hamlet` page mentions w4erj.com in all three forms. Suggested how-to/why sub-pages not added.
+- **Offered, not built:** Net 105 beacon text that says how to connect (Rich to choose); BPQ-style aliases
+  (BBS/L/LM/SP); preview follows the cursor in the Site editor; per-slot decode comparison 991A vs SDR; Monitor
+  lines for JS8 partial frames (the Operate view covers it).
+- **Facebook post:** `docs/mockup/promo/hamlet-testers-facebook.png` (+ html), text in chat. Packet worded "when
+  the radio is free".
+- **Backups:** `~/hamlet-pi-backup/2026-12-27-pause/` (pi68-config.tgz, pi232-monitor-config.tgz).
+
+## Earlier (2026-12-26)
 
 - **Addresses:** main Pi is now **`rich@192.168.1.67`** (was .187, same host key; found through the SDR Pi's
   connections), console `http://192.168.1.67:8090`. SDR monitor Pi **.232**. Rich to reserve both in the router.
