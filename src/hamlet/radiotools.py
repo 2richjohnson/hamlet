@@ -183,7 +183,12 @@ async def detect(ports: list[Port], model: int = 0, bauds=BAUD_ORDER, probe=prob
 
 
 # ------------------------------------------------------------------ tune
-def tone_pcm(seconds: float, tone: float = 1500.0, rate: int = 48000, level: float = 0.3, ramp_ms: float = 10) -> bytes:
+TONE_LEVEL = 0.9  # about as loud as Direwolf's AFSK (its gen_packets output peaks at full scale), so Tune drives the
+                  # radio like packet does and the transmit audio it finds suits the modes. It was 0.3 (~10 dB less).
+
+
+def tone_pcm(seconds: float, tone: float = 1500.0, rate: int = 48000, level: float = TONE_LEVEL,
+             ramp_ms: float = 10) -> bytes:
     n, ramp, amp = int(rate * seconds), max(1, int(rate * ramp_ms / 1000)), int(32767 * level)
     out = bytearray()
     for i in range(n):
@@ -304,11 +309,11 @@ class Tuner:
             proc = await asyncio.create_subprocess_exec(
                 self.player, "-q", "-D", dev, "-f", "S16_LE", "-r", "48000", "-c", "1", "-t", "raw",
                 stdin=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            t0 = time.time()  # before writing: the drain waits while aplay is already playing
             proc.stdin.write(tone_pcm(self.limit + 1))
             with contextlib.suppress(Exception):
                 await proc.stdin.drain()
             proc.stdin.close()
-            t0 = time.time()
             while True:
                 with contextlib.suppress(asyncio.TimeoutError):
                     await asyncio.wait_for(self._stop.wait(), 0.5)
@@ -321,6 +326,9 @@ class Tuner:
                     why = "you left the console"
                     break
                 if proc.returncode is not None:
+                    if proc.returncode == 0 and time.time() - t0 >= self.limit - 2:
+                        why = "15-second limit"  # the tone simply ran out at the end: not an error
+                        break
                     err = (await proc.stderr.read()).decode(errors="replace").strip()[:200]
                     raise TuneError(f"the tone stopped: {err or 'aplay ended'}")
                 m = {}
@@ -332,7 +340,7 @@ class Tuner:
                         if v is not None:
                             peak[k] = max(peak.get(k, 0), v)
                 if self._auto is not None:
-                    await asyncio.to_thread(self._auto.feed, time.time(), m.get("alc"), m.get("watts"))
+                    await asyncio.to_thread(self._auto.feed, time.time(), m.get("alc"), m.get("watts"), m.get("swr"))
                     self.state["auto"] = self._auto.view()
         except Exception as e:  # noqa: BLE001
             self.state["error"] = str(e)
@@ -361,7 +369,14 @@ class Tuner:
             h.bus.publish("txaudio", radio=self._auto_radio, db=self._auto.db,
                           text=f"transmit audio {self._auto.db} dB (Auto)")
         self.state.update(on=False, ended=time.time(), why=why, peak=peak, id=idd)
-        h.store.log(ch.key, "test", f"Tune ended ({why}); peak {peak}; CW ID {idd or 'failed'}")
+        err = f": {self.state['error']}" if self.state.get("error") else ""
+        auto = ""
+        if self._auto is not None:
+            a = self._auto.view()
+            auto = f"; Auto audio {a['steps']} step(s){', now ' + str(a['db']) + ' dB' if a['db'] is not None else ''}" \
+                   f" ({a['why'] or 'Tune ended first'})"
+        h.store.log(ch.key, "test", f"Tune ended ({why}{err}); set {self.state.get('watts_set')} W; peak "
+                    + ", ".join(f"{k} {v:g}" for k, v in peak.items()) + f"{auto}; CW ID {idd or 'failed'}")
 
 
 # ------------------------------------------------------------------ pausing rigctld

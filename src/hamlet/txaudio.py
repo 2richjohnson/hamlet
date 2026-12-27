@@ -173,32 +173,61 @@ def radio_of_channel(cfg, ch) -> tuple[str, str] | None:
 
 
 class AutoLevel:
-    """During Tune: step the audio down 1 dB at a time while ALC is above ALC_OK, at most once a second; stop when
-    ALC is clean, or step back up once and stop if the power falls below 85 % of the setting. Bounded: 15 steps."""
-    MAX_STEPS = 15
+    """During Tune, find the audio level for this radio, one step at most once a second (bounded: 15 steps).
+
+    - ALC above ALC_OK: step down 1 dB until it's clean. If the power then falls below 85 % of the setting, go back
+      up one step and stop.
+    - ALC clean but power below 85 % of the setting: step up (2 dB while under half power, else 1 dB), at most
+      MAX_RAISE dB in one Tune; as soon as ALC shows, go back down one step and stop.
+    - SWR above SWR_STOP: stop and change nothing more. A mismatched antenna makes the radio cut its power (Yaesu
+      shows that on the ALC meter), and no audio level fixes that.
+    A 0 W reading is skipped (the meter often reads 0 between samples)."""
+    MAX_STEPS, MAX_RAISE, SWR_STOP = 15, 12.0, 2.5
 
     def __init__(self, ta: TxAudio, card: str, watts_set: float | None):
         self.ta, self.card, self.watts_set = ta, card, watts_set
         self.steps, self.done, self.last, self.db, self.why = 0, False, 0.0, None, ""
+        self.went_up = self.went_down = False
+        self.raised = 0.0
 
-    def feed(self, now: float, alc: float | None, watts: float | None) -> None:
-        if self.done or alc is None or now - self.last < 1.0:
+    def _step(self, d: float) -> None:
+        cur = self.ta.read(self.card)["db"]
+        self.db = self.ta.set_db(self.card, max(FLOOR_DB, cur + d)).get("db")
+        self.steps += 1
+
+    def _stop(self, why: str) -> None:
+        self.done, self.why = True, why
+
+    def feed(self, now: float, alc: float | None, watts: float | None, swr: float | None = None) -> None:
+        if self.done or alc is None or now - self.last < 1.0 or not watts:
             return
-        if self.steps and self.watts_set and watts is not None and watts < 0.85 * self.watts_set:
-            self.db = self.ta.set_db(self.card, self.ta.read(self.card)["db"] + 1).get("db")
-            self.done, self.why = True, "power started to drop: went back up one step"
-        elif alc <= ALC_OK:
-            self.done, self.why = True, "ALC is clean"
-        elif self.steps >= self.MAX_STEPS:
-            self.done, self.why = True, f"stopped after {self.MAX_STEPS} steps: check the radio's own data gain"
-        else:
-            cur = self.ta.read(self.card)["db"]
-            if cur - 1 < FLOOR_DB:
-                self.done, self.why = True, "at the lowest level"
-                return
-            self.db = self.ta.set_db(self.card, cur - 1).get("db")
-            self.steps += 1
         self.last = now
+        if swr is not None and swr > self.SWR_STOP:
+            return self._stop(f"SWR {swr:.1f}: the radio is cutting its power for the mismatch; fix the antenna "
+                              "match first (audio can't fix this)")
+        if self.steps >= self.MAX_STEPS:
+            return self._stop(f"stopped after {self.MAX_STEPS} steps: check the radio's own data gain")
+        low = bool(self.watts_set) and watts < 0.85 * self.watts_set
+        if alc > ALC_OK:
+            if self.went_up:
+                self._step(-1)
+                return self._stop("ALC started: went back down one step")
+            self.went_down = True
+            return self._step(-1)
+        if self.went_down:
+            if low:
+                self._step(+1)
+                return self._stop("power started to drop: went back up one step")
+            return self._stop("ALC is clean")
+        if low:
+            if self.raised >= self.MAX_RAISE:
+                return self._stop(f"raised {self.MAX_RAISE:g} dB and the power is still low: check the radio's "
+                                  "data gain, the sound-card cable, or SWR")
+            d = 2.0 if watts < 0.5 * self.watts_set else 1.0
+            self.went_up = True
+            self.raised += d
+            return self._step(+d)
+        return self._stop("power at the setting with clean ALC")
 
     def view(self) -> dict:
         return {"steps": self.steps, "db": self.db, "done": self.done, "why": self.why}
@@ -221,3 +250,42 @@ async def apply_saved(cfg, ta: TxAudio | None = None, log=None) -> None:
         except Exception as e:  # noqa: BLE001  (a missing card mustn't stop the station)
             if log:
                 log(f"Transmit audio for {r['name']}: couldn't set {db} dB ({e})")
+
+
+async def watch_saved(cfg, ta: TxAudio | None = None, log=None, busy=lambda: False, every: float = 20.0,
+                      publish=None) -> None:
+    """Keep each radio at its saved tx_db. Turning a radio off and on re-plugs its USB sound card, and Linux then puts
+    back its own old level (the FT-991A came back at -26 dB instead of the saved -32). Checks every `every`
+    seconds; never while `busy()` (transmitting, or a Tune is setting the level)."""
+    ok, _ = TxAudio.available()
+    if not ok:
+        return
+    ta = ta or TxAudio()
+    while True:
+        await asyncio.sleep(every)
+        await check_saved(cfg, ta, log, busy, publish)
+
+
+async def check_saved(cfg, ta: TxAudio, log=None, busy=lambda: False, publish=None) -> list[str]:
+    fixed = []
+    if busy():
+        return fixed
+    for key, r in radio_cards(cfg).items():
+        want = (cfg.radios.get(key) or {}).get("tx_db")
+        if want is None:
+            continue
+        try:
+            cur = await asyncio.to_thread(ta.read, r["card"])
+            if not cur.get("ok") or abs(cur["db"] - float(want)) < 0.6 or busy():
+                continue
+            res = await asyncio.to_thread(ta.set_db, r["card"], float(want))
+            name = (cfg.radios.get(key) or {}).get("name") or r["name"]
+            fixed.append(key)
+            if log:
+                log(f"Transmit audio for {name} was {cur['db']} dB (radio turned off and on?): put back the saved "
+                    f"{res.get('db')} dB")
+            if publish:
+                publish("txaudio", radio=key, db=res.get("db"), text=f"{name} transmit audio restored to {res.get('db')} dB")
+        except Exception:  # noqa: BLE001  (card unplugged right now: try again next time)
+            continue
+    return fixed

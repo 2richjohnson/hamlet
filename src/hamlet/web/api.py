@@ -250,6 +250,11 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                 from ..txaudio import apply_saved
                 asyncio.get_running_loop().create_task(
                     apply_saved(h.cfg, log=lambda t: h.store.log("system", "txaudio", t)))
+                # ...and again whenever a radio is turned off and on (its USB sound card comes back at Linux's level)
+                from ..txaudio import watch_saved
+                asyncio.get_running_loop().create_task(watch_saved(
+                    h.cfg, log=lambda t: h.store.log("system", "txaudio", t), publish=h.bus.publish,
+                    busy=lambda: bool(tuner.state.get("on")) or bool(h.rig is not None and h.rig.state.get("ptt"))))
             if h.rig is not None:
                 h.rig.start()
             if h.winlink is not None:

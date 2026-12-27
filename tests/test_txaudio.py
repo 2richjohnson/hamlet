@@ -104,8 +104,54 @@ def test_auto_is_rate_limited_and_backs_off_when_power_drops():
     a.feed(100.0, 0.9, 10)
     a.feed(100.4, 0.9, 10)                                      # under a second later: ignored
     assert a.steps == 1
-    a.feed(101.5, 0.5, 8)                                       # power fell below 85 %: one step back up, stop
+    a.feed(101.5, 0.1, 8)                                       # clean, but power fell below 85 %: one step back up
     assert a.done and a.db == -32.0 and "back up" in a.why
+
+
+def test_auto_raises_a_weak_drive_until_power_then_backs_off_at_alc():
+    """The 27 Dec Tune: 30 W set, ~1 W out, ALC 0.06. Auto must go up, not declare 'clean'."""
+    m = FakeMixer({"CODEC": CODEC})
+    a = AutoLevel(TxAudio(m), "CODEC", 30)
+    t = 100.0
+    for alc, w in ((0.06, 1.2), (0.06, 5), (0.06, 12), (0.06, 20), (0.3, 30)):
+        a.feed(t, alc, w)
+        t += 1.1
+    v = a.view()
+    # +2 (1.2 W) +2 (5 W) +2 (12 W) +1 (20 W) = -25, then ALC shows: back down one = -26
+    assert v["done"] and v["db"] == -26.0 and "ALC started" in v["why"]
+
+
+def test_auto_stops_on_high_swr_and_leaves_the_audio_alone():
+    m = FakeMixer({"CODEC": CODEC})
+    a = AutoLevel(TxAudio(m), "CODEC", 30)
+    a.feed(100.0, 1.0, 21, swr=4.1)
+    assert a.done and a.steps == 0 and "SWR 4.1" in a.why and TxAudio(m).read("CODEC")["db"] == -32.0
+
+
+def test_auto_skips_zero_watt_samples_and_caps_the_raise():
+    m = FakeMixer({"CODEC": CODEC})
+    a = AutoLevel(TxAudio(m), "CODEC", 30)
+    a.feed(100.0, 0.0, 0.0)                                     # meter gap: ignored
+    assert a.steps == 0 and not a.done
+    t = 101.0
+    for _ in range(10):
+        a.feed(t, 0.0, 1.0)
+        t += 1.1
+    assert a.done and "raised 12 dB" in a.why and a.db == -20.0
+
+
+async def test_watch_puts_the_level_back_after_the_radio_is_power_cycled(tmp_path, monkeypatch):
+    from hamlet.config import load_config
+    from hamlet.txaudio import check_saved
+    (tmp_path / "hamlet.toml").write_text(API_CFG + "\n[radios.CODEC]\ntx_db = -32.0\n")
+    cfg = load_config(tmp_path / "hamlet.toml")
+    m = FakeMixer({"CODEC": CODEC.replace("values=44,44", "values=50,50")})   # came back at -26 dB
+    logs, events = [], []
+    assert await check_saved(cfg, TxAudio(m), log=logs.append, busy=lambda: True) == []   # never mid-TX
+    assert TxAudio(m).read("CODEC")["db"] == -26.0
+    assert await check_saved(cfg, TxAudio(m), log=logs.append, publish=lambda t, **k: events.append(t)) == ["CODEC"]
+    assert TxAudio(m).read("CODEC")["db"] == -32.0 and "-26.0 dB" in logs[0] and events == ["txaudio"]
+    assert await check_saved(cfg, TxAudio(m), log=logs.append) == []                    # already right: no-op
 
 
 # ---- the API: read, step, save, refuse

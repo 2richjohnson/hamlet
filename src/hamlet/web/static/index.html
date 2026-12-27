@@ -3177,7 +3177,7 @@ function tuneRender() {
         <label style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="tu-c2" onchange="tuneOk()"><span>An antenna or dummy load is connected</span></label></div>
     </div>
     <div class="small" id="tu-audio" style="margin-top:10px"></div>
-    <label class="small" style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="tu-auto"><span><b>Auto audio:</b> while Tune runs, step the transmit audio down 1 dB a second until ALC is clean (backs off one step if the power drops). The result is saved.</span></label>
+    <label class="small" style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="tu-auto"><span><b>Auto audio:</b> while Tune runs, HAMLET finds the level: up while the power is below the setting, down while ALC shows, about a step a second. It stops (and changes nothing) if SWR is over 2.5, because audio can't fix a mismatch. The result is saved.</span></label>
     <div class="row" style="margin-top:10px"><button class="btn tune" id="tu-b" onclick="tuneToggle()">Tune</button><span class="small muted">Attended only; the guard checks it like any transmission. <b>Esc</b> stops it.</span></div>
     <div id="tu-res"></div>`;
   tuneBtn(); txaRender();
@@ -3214,7 +3214,7 @@ async function tunePoll() {
     TUNE.meters = m;
     $("#tu-res").innerHTML = `<div style="margin-top:10px"><b style="color:var(--red)">● ON AIR</b> · ${n(s.mhz, 4)} MHz · ${s.seconds} s of ${s.limit}
       <div class="row" style="margin-top:6px"><span class="chip">Output ${n(m.watts)} W</span><span class="chip">SWR ${n(m.swr, 2)}</span><span class="chip">ALC ${n(m.alc, 2)}</span></div>
-      ${a ? `<div class="small" style="margin-top:6px">Auto audio: ${a.steps} step${a.steps === 1 ? "" : "s"} down${a.db != null ? ", now " + (+a.db).toFixed(0) + " dB" : ""}${a.done ? " · " + esc(a.why) : " …"}</div>` : ""}</div>`;
+      ${a ? `<div class="small" style="margin-top:6px">Auto audio: ${a.steps} step${a.steps === 1 ? "" : "s"}${a.db != null ? ", now " + (+a.db).toFixed(0) + " dB" : ""}${a.done ? " · " + esc(a.why) : " …"}</div>` : ""}</div>`;
     if (a && a.db != null && TXA) { const x = txaRow(); if (x) x.db = a.db; }
     txaRender();
     TUNE.t = setTimeout(tunePoll, 500); return;
