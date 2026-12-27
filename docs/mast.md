@@ -1,4 +1,4 @@
-# Station: Tilt-Up Mast, Wood or Pipe (draft)
+# Station: Tilt-Up Mast, Wood, Pipe or Aluminum (draft)
 
 A 30–32 ft mast that one person can raise and lower, for wire antennas: the Bullet end-fed, an EFHW, or the
 apex of a dipole. There are two versions with the same geometry:
@@ -6,10 +6,13 @@ apex of a dipole. There are two versions with the same geometry:
 - **Option A: laminated 2x4s** (this part of the page): 32 ft, about 77 lb, raised with a brake winch.
 - **[Option A2: chain-link top rail](#option-a2-chain-link-pipe-mast)**: 30'6", about 37 lb, with a fourth rail as
   the gin pole and a small brake winch (or a 4:1 rope tackle). It's cheaper, lighter and quicker to build.
+- **[Option A3: aluminum tube, telescoping](#option-a3-aluminum-tube-with-a-telescoping-top)**: a one-piece 30 ft,
+  4 in tube that tilts up the same way, with a 3 in tube inside it hoisted to **47 ft** once it's up.
 
 !!! warning "Draft, not engineered"
     The dimensions and loads below are worked out from simple geometry, not a stamped design. The numbers
-    come from `tools/gen_mast_diagrams.py` (wood) and `tools/gen_pipe_mast_diagrams.py` (pipe): change a constant
+    come from `tools/gen_mast_diagrams.py` (wood), `tools/gen_pipe_mast_diagrams.py` (pipe) and
+    `tools/gen_alu_mast_diagrams.py` (aluminum): change a constant
     there and the diagrams redraw. For the
     first raise, have a helper watching the side guys, and keep everyone out of the fall zone.
 
@@ -268,6 +271,124 @@ The total is roughly **$250–350** with the tackle, or **$350–450** with the 
 **Limits:** a 2 m vertical is fine. A beam on a rotator isn't, on top rail: use the wooden mast, or a top section
 of 1¼ in Schedule 40 galvanized pipe (1.66 in OD) with its own guy level.
 
+## Option A3: aluminum tube with a telescoping top
+
+A one-piece **30 ft, 4 in aluminum tube** tilts up on a 4x6 post, with the same hinge, gin pole, brake winch and
+side-guy trick as the other options. A **20 ft, 3 in irrigation tube** rides inside it on a stop bolt. Once the 4 in
+is up, pinned and guyed, you hoist the 3 in by hand to **47 ft**, with 3 ft of overlap. The telescoping idea comes from
+[WB4APR's irrigation-pipe mast](https://www.aprs.org/Antenna-Ipipe.html): 4/3/2 in tubes, PVC sleeves, 55 ft, 35 lb.
+
+!!! warning "Measure your tube's wall first"
+    These numbers assume a **0.050 in wall** on the 4 in (about 22 lb for 30 ft). Weigh it, or caliper the end:
+    about 25 lb means 0.058 in, 31 lb or more means 0.072 in or heavier. A thicker wall is stronger but raises the
+    winch pull about 15%. Check it's straight, with no creases or deep dents, especially in the middle third.
+
+### Side view: how it goes up
+
+<object data="../assets/diagrams/alu-elevation.svg" type="image/svg+xml" class="rf-diagram" style="aspect-ratio:1000/1040"></object>
+
+[Open full size](assets/diagrams/alu-elevation.svg){ target=_blank }
+
+| Mast angle | Winch line (3 in retracted inside) |
+|---|---|
+| 0° (on the crutch) | about 87 lb |
+| 30° | about 54 lb |
+| 60° | about 25 lb |
+| 90° | 0 (the gin pole leans it onto the back guys) |
+
+That's about 44 lb of tube plus the 14 lb gin pole: an easy job for a 1,000 lb brake winch with no minimum load. A
+4:1 tackle works too (about 27 lb in your hand at the start). Hoisting the 3 in takes about 18 lb plus friction.
+
+### Front and side views
+
+<object data="../assets/diagrams/alu-views.svg" type="image/svg+xml" class="rf-diagram" style="aspect-ratio:1220/1100"></object>
+
+[Open full size](assets/diagrams/alu-views.svg){ target=_blank }
+
+### Details
+
+<object data="../assets/diagrams/alu-details.svg" type="image/svg+xml" class="rf-diagram" style="aspect-ratio:1000/900"></object>
+
+[Open full size](assets/diagrams/alu-details.svg){ target=_blank }
+
+### Design numbers (aluminum)
+
+| Item | Value |
+|---|---|
+| Bottom tube | 4 in OD, 30 ft, one piece. Bell at the butt (or cut off); cut the top bell off |
+| Top tube | 3 in OD irrigation tube, 20 ft (1/16 in wall, about 13.5 lb) |
+| Retracted | 3 in sits on a ⅜ in **stop bolt at 10'6"**, spanning 11–31 ft. Tilting height 31 ft |
+| Extended | 3 in spans 27–47 ft: **47 ft**, 3 ft overlap |
+| Pin | One ⅜ in hole through the 4 in at 28'6". Two in the 3 in: 1'6" up (extended) and 17'6" up (travel) |
+| Sleeves | Short PVC sleeves, as WB4APR did: one riveted inside the top of the 4 in, one on the bottom of the 3 in, split and shimmed to a sliding fit. A slot in the top sleeve for the hoist rope. Rivet heads recessed |
+| Hoist | Rope tied to an eye across the bottom of the 3 in, up the gap, over a pulley at the top of the 4 in, down to a cleat at 7'6". Leave it cleated after pinning, as a backup |
+| Post | 4x6 x 8 ft PT post, 3 ft in concrete, with a ¼ in HDPE pad between the post and the tube |
+| Pivot / lock | ½ x 10 in galvanized bolts at 4'6" and 1'0", through the post, pad and tube, each with a **crush tube** inside the aluminum |
+| Gin pole | 10 ft chain-link rail at 6'0" in a 4 x 1⅝ in boulevard clamp, side away from the post, plus a ¼ in bolt and crush tube |
+| Stay | Gin-pole tip to a 4 in brace band at 24'6" (about 21 ft of rope) |
+| Winch | Brake winch on a 4x4 post, 15 ft out, drum 2 ft up |
+| Guys | Three levels: 15 ft and 29.5 ft (bands on the 4 in) and 46.5 ft (band on the 3 in); 4 ways; anchors 30 ft out |
+| Side anchors | 8 ft T-posts driven 2½ ft, **on the pivot-bolt line**, all three side guys tied at 4'6" |
+| Halyard | Pulley at the top of the 3 in, cleat at 6'6". About 100 ft loop: it works at 31 ft and at 47 ft |
+| Crutch | 18 ft out, top at 4'6" |
+
+**Guy lengths** before knots, with anchors 30 ft out:
+
+| Level | Front/back | Side |
+|---|---|---|
+| 15 ft | 33.3 ft | 31.8 ft |
+| 29.5 ft | 41.7 ft | 39.1 ft |
+| 46.5 ft | 54.9 ft | 51.6 ft |
+
+The bore below 10'6" is free, so bolting through the tube at the pivot and lock is fine: the 3 in never goes below the
+stop bolt. Keep every other hole and clamp out of the 11–31 ft range, where the 3 in slides, except the pin at 28'6".
+
+### Shopping list (aluminum, rough)
+
+The total is roughly **$350–500**, plus whatever the tubes cost you.
+
+- The 4 in x 30 ft tube; a 3 in x 20 ft irrigation tube (farm or nursery scrap, as WB4APR suggests)
+- A 4x6 x 8 ft PT post, 3 bags of concrete, a ¼ in HDPE cutting board for the pad, and a paver
+- Two ½ x 10 in galvanized bolts with nylocks and washers; about 2 ft of ¾ in steel tube (EMT) for crush tubes; a ⅜ x 5 in
+  stop bolt; a ⅜ x 5 in pin with a hitch clip
+- PVC scraps for the sleeves, aluminum pop rivets
+- Brace bands (fence fittings): three 4 in (15 ft, stay, 29.5 ft) and one 3 in (top), with carriage bolts and eye nuts
+  or shackles
+- A 10 ft chain-link top rail (gin pole), a 4 x 1⅝ in boulevard clamp, and a rail cap
+- Two pulleys (hoist and halyard), two cleats, about 60 ft of ¼ in polyester for the hoist and 100 ft for the halyard
+- Fulton K-series 1,000 lb brake winch, a 4x4 post and concrete, 25–35 ft of 2 in strap
+- Two 8 ft T-posts, two screw-in ground anchors (front, back), about 400 ft of ¼ in UV-stabilized polyester guy rope
+- Pipe caps for both tubes; anti-oxidant or dielectric grease for steel-to-aluminum joints; a ground rod and clamp
+
+### Building, raising and extending
+
+1. **Prepare the tubes.** Cut the top bell off the 4 in. Fit the upper sleeve inside its top, and the hoist pulley.
+   Fit the lower sleeve and the hoist-rope eye on the bottom of the 3 in, and the cap, halyard pulley and top
+   guy band on its top. Slide the 3 in in from the top until it sits on the stop bolt.
+2. **Drill the pin holes with the 3 in in place:** the travel hole with it retracted, then pull it out to 47 ft on the
+   ground (3 ft overlap) and drill the extended hole through the same 4 in hole.
+3. **Set the post** in concrete. Clamp the tube plumb against the pad and drill the pivot and lock holes through
+   post and tube together; fit the crush tubes.
+4. **Fit the bands** at 15 ft, 24'6" (stay) and 29.5 ft, and the gin pole at 6 ft. Drive the T-posts 30 ft out each
+   side on the pivot line, and set the front and back anchors and the winch post.
+5. **Tilt up**, with the 3 in retracted and the travel pin in. Side guys for 15 and 29.5 ft tied at their marked
+   lengths to the T-posts at 4'6". Back guys at their marked lengths, front guys loose. Crank until the back guys
+   stop it, lock bolt in, tie the front guys.
+6. **Extend.** Lay the top guys out loosely toward their anchors. Pull the travel pin, hoist the 3 in to the top,
+   pin it, cleat the hoist rope, and tie off the top guys: snug, never bar-tight on the 3 in.
+7. **Lower** in reverse: untie the top guys, take the weight on the hoist rope, pull the pin and ease the 3 in down
+   onto the stop bolt, put the travel pin in, then tilt over with the winch. **Never tilt it with the 3 in
+   extended.** If the 3 in sticks, tilt the whole mast down and push the 3 in home on the ground: that's the
+   tilt-over's advantage over WB4APR's push-up mast.
+
+!!! warning "Wind, fall zone, ground"
+    - At 47 ft the tubes catch about 215 lb of wind at 70 mph. Lower the 3 in when storms are forecast, and tilt the
+      whole mast over for anything bigger. WB4APR's mast folded in a microburst with three nylon guys: use four
+      directions and polyester rope.
+    - The fall zone is now about 52 ft: keep it clear of the power line and the service drop.
+    - Ground the tube with a rod at the post and bond it to the station and house ground. Recheck the end-fed's
+      tuning afterward.
+
 ## A lighter alternative
 
 A 16 ft fixed wooden post with a 33 ft telescoping fiberglass pole clamped to it reaches about 40 ft. It's half the
@@ -276,6 +397,7 @@ partway down. It suits a single wire well.
 
 ## Open questions
 
-- [ ] Option A (wood), Option A2 (chain-link pipe), or the fiberglass alternative?
+- [ ] Option A (wood), A2 (chain-link pipe), A3 (aluminum, telescoping), or the fiberglass alternative?
+- [ ] A3: weigh or measure the 4 in tube's wall, and redo the numbers
 - [ ] Mast location: feed end near the house, with a clear fall zone and away from the service drop?
 - [ ] Ground: soil or rock for 3 ft holes and the screw anchors?

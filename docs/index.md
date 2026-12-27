@@ -31,7 +31,7 @@ full hypertext on fast data, numbered menus on PSK31/JS8, 67-char cards on APRS,
 | [Ideas & Open Questions](ideas.md) | Raw thinking, questions to resolve, things to try |
 | [Architecture](architecture.md) | Diagrams (Mermaid — edit as text) |
 | [Part 97 Compliance](part97.md) | Regulatory constraints that shape the design |
-| [Station: Tilt-Up Mast, Wood or Pipe (draft)](mast.md) | 30–32 ft one-person tilt-up: laminated 2x4 with a winch, or chain-link top rail with a rope tackle |
+| [Station: Tilt-Up Mast, Wood, Pipe or Aluminum (draft)](mast.md) | One-person tilt-up: 32 ft laminated 2x4, 30 ft chain-link rail, or a 4 in aluminum tube with a 3 in top hoisted to 47 ft |
 | [Notes Log](log.md) | Dated running notes |
 | [Original Spec](spec.md) | The starting spec, kept verbatim for reference |
 
