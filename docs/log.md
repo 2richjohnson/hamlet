@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-26 (night) Transmit audio from the console (to-do 46)
+- New `txaudio.py`: each transmitting radio's sound-card playback level in dB, read and set with `amixer` (it picks
+  the dB scale from `contents`; the CODEC uses PCM, the AIOC both "AIOC Audio Out Volume" indexes). `GET/POST
+  /api/txaudio` (step or level, at most 12 dB a change). Saved as `[radios.<key>] tx_db` and put back at start.
+  A `txaudio` event makes every console redraw.
+- Console: **Transmit audio −32 dB [−3][−1][+1][+3]** under the meters on the Dashboard radio card and on the Tune
+  card, with a hint from the meters (ALC > 0.40 "lower", power < 85 % of setting "raise", 0.15–0.40 "one more step").
+- **Auto audio** (Tune card checkbox): 1 dB down per second while ALC > 0.15, backs off one step if the power drops,
+  at most 15 steps, saved when Tune ends.
+- Checked live: −1 then +1 from the Dashboard moved the CODEC −32 → −33 → −32 dB and saved `tx_db = -32`. Not yet
+  tried on the air: Auto in a real Tune, and whether 0.15/0.40 match the FT-991A's ALC zone.
+
 ## 2026-12-26 (night) Main Pi moved again; TX audio down
 - **Main Pi is now 192.168.1.67** (was .187; same ed25519 host key, found through the SDR Pi's connections). A router
   DHCP reservation would stop this.

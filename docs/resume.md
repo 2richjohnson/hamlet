@@ -481,7 +481,7 @@ Everything on it is **receive only**; linger is on.
     (keeps .bak, never touches a hand-made one, restarts Direwolf once with --no-block), listen button, no lookups of
     garbled calls. Pi .219 upgraded with the real `hamlet upgrade` path (PyPI lagged ~1 min: upgrade retried, fine).
     Greg's .220 still 0.6.1 (Rich and Greg testing tonight).
-46. **TO DO: Transmit audio control + honest meters** (Rich, 2026-12-22: "yes on to do"). A "Transmit audio" slider on
+46. **BUILT 2026-12-26 (`f5a853d`, live on .67): Transmit audio control** (meters part done earlier in 47). Not yet tried on the air: Auto during a real Tune; the ALC thresholds (0.15 / 0.40) are a first guess. **Original:** (Rich, 2026-12-22: "yes on to do"). A "Transmit audio" slider on
     each radio card (dB steps, the Pi's playback level for that sound card: one knob for every mode on it), live ALC /
     power / SWR while Tune runs (attended), "ALC moving: lower the audio" hint, optional Auto step-down; saved in
     hamlet.toml and re-applied at start; per-mode offset later. **With it:** rig.py meters show the typical reading of a
