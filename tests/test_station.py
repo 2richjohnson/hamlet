@@ -86,6 +86,28 @@ async def test_aprs_query_gets_ack_and_root_card(rig):
     assert f.src == "W4ERJ-10" and f.path == ["WIDE2-1"]
 
 
+async def test_replies_in_a_sysop_conversation_get_no_menu(rig):
+    """27 Dec, KM4PHT-5: every 'Yes' / 'Good copy' after Rich's direct message got the root card sent back."""
+    h, dw = rig
+    await h.station.send_message("KM4PHT-5", "hello from Rich", route="aprs")
+    await until(lambda: any(b"hello from Rich" in f.info for _, f in aprs_msgs_to(dw, "KM4PHT-5")))
+    q = h.bus.subscribe()
+    await dw.rx_aprs(0, "KM4PHT-5", "W4ERJ-10", "Good copy from Johnston SC", msgid="4T")
+    ev = await asyncio.wait_for(_next(q, "aprs_in"), 2)
+    assert ev["text"] == "Good copy from Johnston SC"                       # shown to the sysop
+    for word in ("73", "R", "B"):                                            # QSO words, not commands, here
+        await dw.rx_aprs(0, "KM4PHT-5", "W4ERJ-10", word, msgid="5" + word)
+    await until(lambda: b":KM4PHT-5 :ack5B" in [f.info for _, f in aprs_msgs_to(dw, "KM4PHT-5")])
+    await asyncio.sleep(0.3)
+    infos = [f.info for _, f in aprs_msgs_to(dw, "KM4PHT-5")]
+    assert b":KM4PHT-5 :ack4T" in infos                                      # still acked
+    assert not any(b"1=News" in i or b"73 de" in i for i in infos)          # no menu card, no auto-goodbye
+    await dw.rx_aprs(0, "KM4PHT-5", "W4ERJ-10", "?", msgid="6")             # asking on purpose still works
+    await until(lambda: any(b"1=News" in f.info for _, f in aprs_msgs_to(dw, "KM4PHT-5")))
+    await dw.rx_aprs(0, "K4ABC-9", "W4ERJ-10", "hi there", msgid="7")      # a stranger still gets the menu
+    await until(lambda: any(b"1=News" in f.info for _, f in aprs_msgs_to(dw, "K4ABC-9")))
+
+
 async def test_reply_is_retried_until_acked(rig):
     h, dw = rig
     dw.auto_ack = False

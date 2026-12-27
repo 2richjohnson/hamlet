@@ -25,6 +25,7 @@ from .store import Store, base_call
 
 TOCALL = "APZHLT"  # APZxxx = experimental software tocall
 DEDUPE_S = 30 * 60
+CONVO_S = 30 * 60  # after the sysop messages someone on APRS, their plain replies are conversation, not menu requests
 RATE_WINDOW_S = 10 * 60
 RATE_MAX = 30  # replies per caller per window: loop/robot protection
 NOTICE_EVERY_S = 6 * 3600
@@ -141,6 +142,7 @@ class Station:
         self._tasks: list[asyncio.Task] = []
         self.outbox: dict[str, collections.deque[OutMsg]] = {}
         self._seen: dict[tuple, float] = {}
+        self._talking: dict[str, float] = {}  # APRS call -> last exchange in a sysop conversation (CONVO_S)
         self._rate: dict[str, collections.deque] = {}
         self._noticed: dict[str, tuple[int, float]] = {}
         self._live_inflight: set[int] = set()
@@ -417,10 +419,27 @@ class Station:
             self.bus.publish("error", text=f"rate limit: ignoring {m.src}")
             return
         self.bus.publish("aprs_in", call=m.src, text=m.text, channel=ch.key)
+        if self._in_conversation(m.src, m.text, now):  # the sysop is talking with them: it's for Rich, not the menu
+            self._talking[m.src.upper()] = now
+            self.store.saw(m.src, ch.key)
+            return
         r = self.engine.handle(m.src, m.text, tier="aprs", channel=ch.key)
         for part in aprs.chunk(r.text) if r.text else []:  # empty = nothing to say back (e.g. a relayed line)
             self.queue_aprs(ch, m.src, part)
         self._events(r, m.src, ch)
+
+    # Words a visitor sends on purpose to use the hamlet. Anything else from someone the sysop is talking with is
+    # conversation. "73", "B" and "R" are left out on purpose: in a QSO they mean goodbye and roger.
+    HAMLET_WORDS = {"?", "H", "HELP", "M", "MENU", "MSG", "QRV", "WHERE", "CAPS", "CHAT", "CALL"}
+
+    def _in_conversation(self, call: str, text: str, now: float) -> bool:
+        """True if the sysop sent `call` a direct message in the last CONVO_S seconds (or they've kept talking since)
+        and `text` isn't a hamlet command or menu number."""
+        t = self._talking.get(call.upper())
+        if t is None or now - t > CONVO_S:
+            return False
+        first = (text.strip().split() or [""])[0].upper()
+        return not (first in self.HAMLET_WORDS or first.isdigit())
 
     def _rate_ok(self, call: str, now: float) -> bool:
         q = self._rate.setdefault(call, collections.deque())
@@ -437,6 +456,8 @@ class Station:
 
     def queue_aprs(self, ch: Channel, dest: str, text: str, on_ack=None, on_fail=None, kind: str = "reply") -> OutMsg:
         m = OutMsg(ch, dest.upper(), text, self._new_msgid(), on_ack=on_ack, on_fail=on_fail, kind=kind)
+        if kind == "sysop":  # the sysop is talking with them: their replies are conversation for a while
+            self._talking[m.dest] = time.time()
         q = self.outbox.setdefault(m.dest, collections.deque())
         if not q:
             m.next_at = time.time()
