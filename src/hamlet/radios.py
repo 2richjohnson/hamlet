@@ -138,6 +138,7 @@ def apply_edit(text: str, edit: dict) -> str:
     mid = parse_config(text)
     used_ports = {c.port for c in mid.channels}
     used_keys = {c.key for c in mid.channels}
+    added: list[str] = []  # keys given to the new modes, in order ('@new:0' in radio control = the first)
     for a in edit.get("add", []):
         if a.get("kind") not in ADD_KINDS:
             raise ConfigError(f"new radio: kind must be one of {', '.join(ADD_KINDS)}")
@@ -146,6 +147,7 @@ def apply_edit(text: str, edit: dict) -> str:
         while key in used_keys:
             key, n = f"{a['kind']}{n}", n + 1
         port = next(p for p in range(0, 64, 2) if p not in used_ports)
+        added.append(key)
         used_keys.add(key)
         used_ports.add(port)
         name = str(a.get("name") or key).strip()
@@ -185,6 +187,11 @@ def apply_edit(text: str, edit: dict) -> str:
             fields["path"] = [p.strip().upper() for p in a.get("path") or ["WIDE2-1"] if p.strip()]
         text = append_channel(text, fields)
     r = edit.get("rig")
+    if r and str(r.get("channel") or "").startswith("@new:"):  # radio control for a mode added in this same Apply
+        try:
+            r = {**r, "channel": added[int(r["channel"][5:])]}
+        except (ValueError, IndexError):
+            raise ConfigError("radio control: its home mode isn't in this change any more") from None
     keys = [c.key for c in parse_config(text).channels]
     if old.rig and old.rig.get("channel") and old.rig["channel"] not in keys and not (r and r.get("channel") in keys):
         raise ConfigError("that channel is used by radio control: point radio control at another channel first")
@@ -224,6 +231,14 @@ def apply_edit(text: str, edit: dict) -> str:
         for c in new.channels:
             if c.call.split("-")[0] == "N0CALL":
                 raise ConfigError(f"{c.name}: callsign is still {c.call}; use your own (e.g. {new.call}-{c.call.split('-')[1] if '-' in c.call else '10'})")
+    if new.system.get("manage") == "systemd-user" and not rigctld_unit(new.rig or {}):
+        # PTT over CAT needs rigctld, which HAMLET only runs once radio control is set up: Direwolf would sit on
+        # 'Retrying Hamlib Rig open' and the change would roll back (a fresh FTDX10 station, 2026-12-28)
+        before = {c.key: c.ptt for c in old.channels}
+        for c in new.channels:
+            if c.uses_direwolf and c.ptt.upper().startswith("RIG") and not before.get(c.key, "").upper().startswith("RIG"):
+                raise ConfigError(f"{c.name}: push-to-talk 'CAT via rigctld' needs radio control. Press 'Add radio "
+                                  "control' (model, CAT port, baud) before Apply, or choose PTT None for now.")
     direwolf_confs(new)  # and still make valid Direwolf configs
     return text
 
@@ -437,6 +452,23 @@ class Applier:
                 bad.append(f"Direwolf{' for ' + who if who else ''} didn't come back up{': ' + hint if hint else ''}.")
         return " ".join(bad) or None
 
+    async def _dw_why(self, cfg: Config, d) -> str:
+        """Direwolf's own reason for not starting: from the journal, or (Pi OS Lite keeps no user journal) by
+        stopping the unit and running Direwolf on the same config for a few seconds."""
+        pat = r"(?i)error|could not|fail|invalid|busy|retrying hamlib|no such"
+        _, log = await self.sys.run("journalctl", "--user", "-u", d.unit, "-n", "12", "--no-pager", "-o", "cat")
+        lines = [ln for ln in log.splitlines() if re.search(pat, ln) and "No journal files" not in ln]
+        if not lines:
+            exe = cfg.programs.get("direwolf") or shutil.which("direwolf") or "direwolf"
+            exe = exe.get("path") if isinstance(exe, dict) else exe
+            await self.sys.run("systemctl", "--user", "stop", d.unit)
+            _, out = await self.sys.run("timeout", "6", str(exe), "-t", "0", "-c", str(d.conf))
+            lines = [ln.strip() for ln in out.splitlines() if re.search(pat, ln)]
+        if any(re.search(r"(?i)retrying hamlib", ln) for ln in lines):
+            return ("it can't reach rigctld for push-to-talk (PTT 'CAT via rigctld'): add radio control, or set PTT "
+                    "to None for now")
+        return " ".join(dict.fromkeys(lines))[:300]
+
     async def _restart(self, changed: set[Path]) -> str | None:
         xara = sorted(p.stem for p in changed if p.name.startswith(("xara-", "fldigi-")) and p.suffix == ".service")
         xara += sorted(f"fldigi-{p.parent.name[7:]}" for p in changed if p.name == "fldigi_def.xml"
@@ -460,6 +492,11 @@ class Applier:
             await self.sys.run("systemctl", "--user", "enable", "rigctld")
             await self.sys.run("systemctl", "--user", "restart", "rigctld")
         new = parse_config(self.cfg.path.read_text(), self.cfg.path) if self.cfg.path else self.cfg
+        if unit_changed:  # Direwolf keys through it (PTT RIG ...): give rigctld a moment to open its port first
+            for _ in range(20):
+                if await self.sys.port_open(int((new.rig or {}).get("port", 4532))):
+                    break
+                await asyncio.sleep(0.5)
         gone = [p.stem for p in changed if p.suffix == ".service" and p.stem.startswith("direwolf-") and not p.exists()]
         for u in [*stale_units(new, self.unit_dir), *gone]:  # a radio was removed (or a rollback undid one): it goes
             await self.sys.run("systemctl", "--user", "disable", "--now", u)
@@ -481,8 +518,7 @@ class Applier:
         for d in todo:
             rc, out = await self.sys.run("systemctl", "--user", "is-active", d.unit)
             if rc != 0 or out != "active" or not await self.sys.port_open(d.kiss_port):
-                _, log = await self.sys.run("journalctl", "--user", "-u", d.unit, "-n", "8", "--no-pager", "-o", "cat")
-                hint = " ".join(ln for ln in log.splitlines() if re.search(r"(?i)error|could not|fail", ln))[:300]
+                hint = await self._dw_why(new, d)
                 who = " + ".join(c.name for _, g in d.groups for c in g) if len(new.dw_instances()) > 1 else ""
                 bad.append(f"Direwolf{' for ' + who if who else ''} didn't come back up{': ' + hint if hint else ''}.")
         return " ".join(bad) or None

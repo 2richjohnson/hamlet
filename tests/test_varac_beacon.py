@@ -22,8 +22,8 @@ from test_vara import CFG
 
 def test_payload():
     p = varac_beacon_payload("W4ERJ", "EM93cs")
-    assert p == b"20@EM93csW4ERJ      " and len(p) == 20
-    assert varac_beacon_payload("w4erj", "em93") == b"20@EM93llW4ERJ      "  # 4-char grid: middle of the square
+    assert p == b"21@EM93csW4ERJ      " and len(p) == 20
+    assert varac_beacon_payload("w4erj", "em93") == b"21@EM93llW4ERJ      "  # 4-char grid: middle of the square
     with pytest.raises(ValueError):
         varac_beacon_payload("W4ERJ", "")
 
@@ -87,7 +87,7 @@ async def test_manual_beacon_goes_at_500_on_the_calling_frequency(vb):
     assert ok, why
     await until(lambda: vara.kiss)
     cmd, payload = vara.kiss[0]
-    assert cmd == 2 and payload == b"20@EM93llW4ERJ      "
+    assert cmd == 2 and payload == b"21@EM93llW4ERJ      "
     i = vara.cmds.index("BW500")
     await until(lambda: "BW2300" in vara.cmds[i:])  # back to the mode's bandwidth after PTT off
     assert any(r["kind"] == "beacon" and "VarAC beacon" in r["text"] for r in h.store.recent_log(20))

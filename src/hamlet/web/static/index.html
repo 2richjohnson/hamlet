@@ -2918,7 +2918,8 @@ function radRender() {
     <div class="grid">
       <div>${fld("rg-name", "Radio name", r.name)}
         <label class="small" style="display:block;margin-top:8px">Home mode<select id="rg-channel" style="display:block;margin-top:3px">
-          ${RAD.channels.map(c => `<option value="${c.key}"${c.key === r.channel ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+          ${RAD.channels.map(c => `<option value="${c.key}"${c.key === r.channel ? " selected" : ""}>${esc(c.name)}</option>`).join("")}
+          ${RAD.adds.map((a, i) => `<option value="@new:${i}"${r.channel === "@new:" + i ? " selected" : ""}>${esc(a.name)} (new)</option>`).join("")}</select></label>
         ${fld("rg-max", "Maximum power (W)", r.max_watts, 'type="number" min="1"')}</div>
       <div>${fld("rg-model", "Hamlib model number", r.model || "", 'type="number"', "e.g. 1035 Yaesu FT-991/991A, 1042 FTDX-10. Detect fills it in for Yaesu radios.")}
         <label class="small" style="display:block;margin-top:4px">Find your radio <input id="rg-find" placeholder="e.g. ic-7300, ft-891, ts-590" style="display:block;width:100%;margin-top:3px"></label>
@@ -3108,10 +3109,11 @@ function radToggleRemove(key) {
   $("#rc-" + key).querySelector("button").textContent = i >= 0 ? "Remove" : "Undo remove";
 }
 function radAddRig() {
-  if (!RAD.channels.length) { toast("Add the radio's channel first (Add a radio, then Apply)"); return; }
+  // a mode still pending (Add a radio, not applied yet) can be radio control's home: both go in the same Apply
+  if (!RAD.channels.length && !RAD.adds.length) { toast("Add a mode first (Add a radio), then add radio control: one Apply saves both"); return; }
   radSnapshot();
   const hf = RAD.channels.find(c => c.modem === 300) || RAD.channels[0];
-  RAD.rig = {name: "", channel: hf.key, model: 0, device: "", baud: 38400, max_watts: 100, options: "", port: 4532,
+  RAD.rig = {name: "", channel: hf ? hf.key : "@new:0", model: 0, device: "", baud: 38400, max_watts: 100, options: "", port: 4532,
              presets: RAD.default_presets.slice()};
   radRender();
 }
@@ -3191,7 +3193,10 @@ function radAddForm() {
     if (!a.audio && !(kind.value === "js8" && a.driver === "js8call")) { toast("Pick the sound card this radio is plugged into"); return; }
     if (kind.value === "js8" && a.driver === "jf8call" && JS8 && !JS8.installed) { toast("Install JF8Call first (button above)"); return; }
     if (!a.freq) { toast("Tick at least one frequency"); return; }
-    RAD.adds.push(a); radAddForm(); toast("Added. Press Apply to save.");
+    RAD.adds.push(a); radAddForm();
+    toast(/^RIG /.test(a.ptt || "") && !(RAD.rig && RAD.rig.model)
+      ? "Added. Push-to-talk over CAT needs radio control: press 'Add radio control' below, then Apply saves both."
+      : "Added. Press Apply to save.");
   };
   adBandsReset(kind.value);
   ["#ad-bw", "#ad-preset"].forEach(s => { const el = $(s); if (el) el.onchange = () => adRules(); });

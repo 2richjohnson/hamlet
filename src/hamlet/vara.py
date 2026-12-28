@@ -67,12 +67,13 @@ def on_varac_calling(mhz: float | None) -> bool:
 
 
 def varac_beacon_payload(call: str, grid: str) -> bytes:
-    """VarAC's advanced beacon: '2', '0', status '@' (no services claimed), 6-char grid, callsign, 20 bytes."""
+    """VarAC's advanced beacon: '2', '1' (every one heard on 20 m, 2026-12-28, says 21), status '@' (no services
+    claimed), 6-char grid, callsign, 20 bytes."""
     g = (grid or "").strip()
     if len(g) < 4:
         raise ValueError("a VarAC beacon needs your grid ([station] grid, e.g. EM93cs)")
     g6 = g[:4].upper() + (g[4:6].lower() if len(g) >= 6 else "ll")  # 4 characters: the middle of the square
-    body = f"20@{g6}{call.upper().split('-')[0][:7]}"
+    body = f"21@{g6}{call.upper().split('-')[0][:7]}"
     return body.ljust(20).encode("ascii")
 
 
