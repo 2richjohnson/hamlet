@@ -60,6 +60,16 @@ class TermSession:
     own: str
 
 
+def bitrate_words(text: str) -> tuple[str, str]:
+    """VARA's 'BITRATE (1)  18 bps TX' in plain words, and which way it was ('tx', 'rx' or '')."""
+    m = re.match(r"BITRATE\s*\((\d+)\)\s*(\d+)\s*bps\s*(TX|RX)?", text.strip(), re.I)
+    if not m:
+        return "", text
+    lvl, bps, way = m.group(1), m.group(2), (m.group(3) or "").lower()
+    verb = {"tx": "sent at", "rx": "receiving at"}.get(way, "link at")
+    return way, f"VARA {verb} speed level {lvl}, {bps} bps"
+
+
 def _txt(b: bytes) -> str:
     return b.decode("utf-8", "replace") if b else ""
 
@@ -1883,17 +1893,17 @@ class Station:
         dev = device_for(ch) if shared(self.cfg) and is_alsa_name(ch.audio) else ch.audio
         await send_id(text, dev, ptt_for(ch.ptt))
 
-    def _vara_cq(self, ch: Channel) -> None:
+    def _vara_cq(self, ch: Channel) -> bool:
         """VARA beacon: a CQ frame (callsign and bandwidth only; callers get the microsite), then a CW ID."""
         link = self.vara.get(ch.key)
         if link is None or not link.up or link.connected:
-            return
+            return False
         ok, why = self._vara_decision(ch)
         if not ok and not why.startswith("answering") and ("radio is" in why or "connected" in why or "calling" in why):
             self.bus.publish("guard", channel=ch.key, kind="beacon", text=why, state=self.guard.state())
-            return
+            return False
         if not self._allowed(ch, "beacon", None):
-            return
+            return False
         ev = self._ptt_seen[ch.key] = asyncio.Event()
         link.cmd(f"CQFRAME {ch.call} {ch.bw}")
         self.store.log(ch.key, "beacon", f"VARA CQ {ch.call} {ch.bw}")
@@ -1906,6 +1916,7 @@ class Station:
             if not link.connected:
                 await self._do_id(ch, "after CQ")
         asyncio.get_running_loop().create_task(then_id())
+        return True
 
     def _vara_monitor(self, ch: Channel, text: str, d: str = "rx", src: str = "", dst: str = "") -> None:
         self.bus.publish("monitor", dir=d, channel=ch.key, net=self.net_of(ch.key), src=src or "VARA",
@@ -1983,9 +1994,14 @@ class Station:
             st["busy"] = ev.on
         elif k == "sn":
             st["sn"] = ev.value
-        elif k == "bitrate":
+        elif k == "bitrate":  # the modem's own report on how fast it sent / is receiving: not a station heard
             st["bitrate"] = ev.text
-            self._vara_monitor(ch, ev.text, src=link.connected or "VARA")
+            way, words = bitrate_words(ev.text)
+            other = link.connected or "VARA"
+            if way == "tx" or (not way and not link.connected):
+                self._vara_monitor(ch, words, d="tx", src=ch.call, dst=other)
+            else:
+                self._vara_monitor(ch, words, d="rx", src=other, dst=ch.call)
         elif k == "pending":
             for port, call in self._pending_out:
                 if port == ch.port:
@@ -2077,23 +2093,28 @@ class Station:
         self._beacon_turn[k] = i + 1
         return texts[i]
 
-    async def beacon_now(self, key: str | None = None, manual: bool = False) -> None:
-        """Scheduled beacons need an interval; a manual 'send now' just needs beacon text."""
+    async def beacon_now(self, key: str | None = None, manual: bool = False) -> int:
+        """Scheduled beacons need an interval; a manual 'send now' just needs beacon text.
+        Returns how many went out (the guard or a down TNC can stop them)."""
+        sent = 0
         for ch in self.cfg.channels:
             if key and ch.key != key:
                 continue
             if ch.status and (ch.status_every or manual):
-                self._send_ui(ch, TOCALL, b">" + self._turn(ch, "status").encode("ascii", "replace"), kind="beacon")
+                sent += self._send_ui(ch, TOCALL, b">" + self._turn(ch, "status").encode("ascii", "replace"),
+                                      kind="beacon") == "sent"
             if ch.kind == "vara":
                 if ch.beacon_every or manual:
-                    self._vara_cq(ch)
+                    sent += bool(self._vara_cq(ch))
                 continue
             if ch.kind == "js8":  # an @ALLCALL announcement, sent from the console (JS8 frequencies: attended only)
                 if manual and ch.beacon:
-                    self._js8_send(ch, "@ALLCALL", ch.beacon, kind="beacon")
+                    sent += bool(self._js8_send(ch, "@ALLCALL", ch.beacon, kind="beacon"))
                 continue
             if ch.beacon and (ch.beacon_every or manual):
-                self._send_ui(ch, "BEACON", self._turn(ch, "beacon").encode("ascii", "replace"), path=[], kind="beacon")
+                sent += self._send_ui(ch, "BEACON", self._turn(ch, "beacon").encode("ascii", "replace"), path=[],
+                                      kind="beacon") == "sent"
+        return sent
 
     def _last_beacon(self, key: str) -> float:
         rows = self.store._q("SELECT MAX(ts) t FROM log WHERE channel=? AND kind='beacon'", (key,))
@@ -2119,9 +2140,9 @@ class Station:
                                f"{round((self._next_beacon[ch.key] - now) / 60)} min")
                 self.bus.publish("hold", channel=ch.key, text="")
                 continue
-            await self.beacon_now(ch.key)
-            self.store.log(ch.key, "beacon", "scheduled beacon sent")
-            self._next_beacon[ch.key] = now + every * 60
+            if await self.beacon_now(ch.key):
+                self.store.log(ch.key, "beacon", "scheduled beacon sent")
+            self._next_beacon[ch.key] = now + every * 60  # refused (the guard logged why): next slot, not every minute
 
     async def _beacon_loop(self) -> None:
         while True:
