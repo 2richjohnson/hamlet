@@ -818,3 +818,11 @@ Everything on it is **receive only**; linger is on.
     for fldigi (and JS8Call, VARA HF for the status checks). Open question for the test: VARA HF PTT on the 991A's
     Standard COM port while Direwolf also uses that port's RTS. Then correct the Install page from what happened.
 
+61. **BUILT 2026-12-28 (main `3d83e44`, live on .68; not on the air yet): VARA in the Terminal.** When the Terminal's
+    mode is VARA: "Bandwidth for this call" (500/2300/2750, only up to the mode's `bw`; wider refused with a pointer to
+    Radios, because the guard judges band edges from `bw`; `BW<n>` before CONNECT, the mode's BW sent back on
+    disconnect or no answer), Send CQ (`/api/beacon?key=`), Abort (`/api/term/{call}/close?abort=true` -> ABORT),
+    a live line (connected/listening, Hz, S/N, bitrate, bytes to send, TX; `vara_state.bw_now`/`buffer`), and
+    "Heard on VARA (7 days)" quick picks from every VARA mode incl. `varasdr`. Tests `test_vara_terminal.py` (7).
+    Still unknown: how a VarAC station treats a plain-text connect (to-do 59 questions).
+
