@@ -142,6 +142,7 @@ class ConnectReq(BaseModel):
     port: int
     call: str
     via: list[str] = []  # digipeaters, e.g. ["KP2L-10"]: "C K1AJD-7 VIA KP2L-10"
+    bw: int | None = None  # VARA HF: this call's bandwidth (500 / 2300 / 2750), never wider than the mode's
 
 
 class AttendReq(BaseModel):
@@ -1245,7 +1246,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
     @app.post("/api/term/connect", dependencies=A)
     async def term_connect(req: ConnectReq):
         try:
-            await h.station.term_connect(req.port, req.call, req.via)
+            await h.station.term_connect(req.port, req.call, req.via, bw=req.bw)
         except (KeyError, ValueError) as e:
             raise HTTPException(400, str(e.args[0]) if e.args else str(e))
         return {"ok": True}
@@ -1259,8 +1260,8 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         return {"ok": True}
 
     @app.post("/api/term/{call}/close", dependencies=A)
-    async def term_close(call: str):
-        await h.station.term_close(call)
+    async def term_close(call: str, abort: bool = False):
+        await h.station.term_close(call, abort=abort)
         return {"ok": True}
 
     # ------------------------------------------------------------- simulator controls

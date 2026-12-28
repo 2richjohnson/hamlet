@@ -200,7 +200,8 @@ class Station:
                 self.vara[c.key] = VaraLink(c.host, c.api_port or 8300, c.call, c.bw if c.band == "hf" else 0,
                                             on_event=lambda ev, ch=c: self._on_vara(ch, ev))
                 self.vara_state[c.key] = {"up": False, "listening": False, "why": "modem not connected yet",
-                                          "remote": "", "ptt": False, "busy": False, "sn": None, "bitrate": None}
+                                          "remote": "", "ptt": False, "busy": False, "sn": None, "bitrate": None,
+                                          "bw_now": c.bw}
                 coros.append(self.vara[c.key].run())
         if self.vara:
             coros.append(self._vara_loop())
@@ -1673,11 +1674,20 @@ class Station:
         self._say(s.port, s.own, call.upper(), f"{self.cfg.call}> {text}" if s.mode != "chat" else text, kind="sysop")
         self.bus.publish("chat", call=call.upper(), text=text, dir="out")
 
-    async def term_connect(self, port: int, call: str, via: list[str] | None = None) -> None:
-        """Connect out from the Terminal; via = digipeaters to go through (e.g. ["KP2L-10"]), at most 7."""
+    async def term_connect(self, port: int, call: str, via: list[str] | None = None, bw: int | None = None) -> None:
+        """Connect out from the Terminal; via = digipeaters to go through (e.g. ["KP2L-10"]), at most 7.
+        bw (VARA HF): this call's bandwidth, never wider than the mode's own (the guard judges the segment by that)."""
         ch = self.cfg.by_port(port)
         if not ch:
             raise KeyError(f"no channel on port {port}")
+        if bw:
+            if ch.kind != "vara" or ch.band != "hf":
+                raise ValueError("a bandwidth choice is for VARA HF only")
+            if bw not in (500, 2300, 2750):
+                raise ValueError("VARA bandwidth must be 500, 2300 or 2750")
+            if bw > ch.bw:
+                raise ValueError(f"{ch.name} is set up for {ch.bw} Hz; to call at {bw} Hz, set the mode's bandwidth "
+                                 f"to {bw} in Setup → Radios (the compliance guard checks the band edges with it)")
         call = call.upper()
         from .config import _CALL
         via = [v.strip().upper() for v in (via or []) if v.strip()]
@@ -1704,6 +1714,9 @@ class Station:
                 return
             self._pending_out.add((port, call))
             link.listen(False)  # don't answer someone else while we're calling
+            if bw and bw != ch.bw:  # this call only: the mode's bandwidth comes back when the link ends
+                link.cmd(f"BW{bw}")
+                self.vara_state[ch.key]["bw_now"] = bw
             link.connect(call)
             self.bus.publish("term", call=call, text=f"*** Calling {call} over {ch.name}...", state="connecting")
             return
@@ -1721,13 +1734,13 @@ class Station:
         self._say(t.port, t.own, call.upper(), text, kind="sysop")
         self.bus.publish("term", call=call.upper(), text=text + "\n", dir="out")
 
-    async def term_close(self, call: str) -> None:
+    async def term_close(self, call: str, abort: bool = False) -> None:
         call = call.upper()
         t = self.terms.get(call)
         vch = self.cfg.by_port(t.port) if t else next(
             (self.cfg.by_port(p) for p, c in self._pending_out if c == call), None)
         if vch is not None and vch.kind == "vara":
-            self.vara[vch.key].disconnect(abort=t is None)
+            self.vara[vch.key].disconnect(abort=abort or t is None)
             return
         if t:
             self._agw(AgwFrame("d", t.port, t.own, call))
@@ -1937,7 +1950,13 @@ class Station:
                 self.pages.pop(remote, None)
                 self.bus.publish("session", call=remote, channel=s.channel, state="down")
             st["remote"] = ""
+            if st.get("bw_now", ch.bw) != ch.bw and ch.bw:  # a Terminal call at another bandwidth: back to the mode's
+                link.cmd(f"BW{ch.bw}")
+                st["bw_now"] = ch.bw
+            st.pop("buffer", None)
             self._vara_tick()
+        elif k == "buffer":
+            st["buffer"] = int(ev.value)
         elif k == "data":
             remote = link.connected
             if remote in self.terms:

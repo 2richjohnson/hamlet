@@ -635,7 +635,17 @@ body.nd-room main{padding-bottom:220px}
     <span id="tspin">⏳</span> <span id="tstatustext"></span> <span class="spacer"></span>
     <button class="btn" id="tcancel">Cancel</button>
   </div>
-  <div class="row small" style="margin:-4px 0 10px"><span class="muted">Heard nodes &amp; BBSes on this mode:</span><span id="tquick"></span></div>
+  <div class="card" id="tvara" style="display:none;margin-bottom:10px;padding:10px">
+    <div class="row small"><b>VARA</b>
+      <label title="VarAC stations mostly run 500 Hz. Never wider than this mode's own bandwidth (set in Setup → Radios): the compliance guard checks the band edges with it">Bandwidth for this call
+        <select id="tbw"></select></label>
+      <button class="btn" id="tvcq" title="Send this mode's VARA CQ now (callsign and bandwidth), then the CW ID. The guard decides, as for any CQ">Send CQ</button>
+      <button class="btn warn" id="tvabort" title="Drop the link at once, without the polite disconnect (when a link is stuck or the band has gone)">Abort</button>
+    </div>
+    <div class="small mono" id="tvlink" style="margin-top:6px"></div>
+    <div class="small muted" style="margin-top:4px">A BBS or node over VARA answers like a packet one: the buttons below work. Winlink gateways need Pat, not the Terminal. Talking to a VarAC station from here hasn't been tried yet.</div>
+  </div>
+  <div class="row small" style="margin:-4px 0 10px"><span class="muted" id="tquicklbl">Heard nodes &amp; BBSes on this mode:</span><span id="tquick"></span></div>
   <div class="card" id="tbuttons" style="margin-bottom:10px;padding:10px">
     <div class="row small" style="margin-bottom:6px"><b>Node</b>
       <button class="btn" data-cmd="?" title="List the commands this node offers">Help</button>
@@ -816,7 +826,7 @@ async function refresh() {
   if (S.rig) renderRig(S.rig);
   wfChannels();
   $("#firstrun").style.display = S.station.call === "N0CALL" ? "" : "none";
-  renderChans(); renderSessions(); renderHeard(); renderMsgs(); renderQrv(); renderChatWho(); fillPorts();
+  renderChans(); renderSessions(); renderHeard(); renderMsgs(); renderQrv(); renderChatWho(); fillPorts(); termVara();
 }
 function ctlPill(state, lapse) {
   const p = $("#pctl"), on = state === "attended";
@@ -1293,7 +1303,8 @@ $("#tconn").onclick = async () => {  // "K1AJD-7" or "K1AJD-7 VIA KP2L-10" (thro
   if (!w.length) return;
   const was = termCall, via = w.slice(1).filter(x => x !== "VIA" && x !== "V");
   termCall = w[0];
-  try { await api("/api/term/connect", {json:{port:+$("#tport").value, call:termCall, via}}); }
+  const tch = termChan(), bw = tch && tch.kind === "vara" ? +$("#tbw").value || null : null;
+  try { await api("/api/term/connect", {json:{port:+$("#tport").value, call:termCall, via, bw}}); }
   catch (e) {  // refused (e.g. already talking to someone on this radio): stay with the current station
     termCall = was;
     $("#tscreen").textContent += "*** " + e.message + "\n"; $("#tscreen").scrollTop = 1e9; toast(e.message);
@@ -1336,15 +1347,43 @@ $("#tm-go").onclick = async () => {
   toast("Mail handed to the BBS. Watch the screen for its confirmation."); $("#tmailform").style.display = "none";
   $("#tm-subj").value = ""; $("#tm-body").value = "";
 };
+function termChan() { const port = +$("#tport").value; return S && S.channels.find(c => c.port === port) || null; }
+function termVara() {  // the VARA card: shown when the Terminal's radio mode is VARA
+  const ch = termChan(), box = $("#tvara");
+  $("#tcall").placeholder = ch && ch.kind === "vara" ? "K4VAC (VARA connects direct: no VIA)" : "K4NOD-7, or K4NOD-7 VIA K4DIG-1";
+  if (!ch || ch.kind !== "vara") { box.style.display = "none"; return; }
+  box.style.display = "";
+  const sel = $("#tbw"), opts = [500, 2300, 2750].filter(b => b <= (ch.bw || 2300)).reverse();
+  if (sel.dataset.ch !== ch.key) {
+    sel.innerHTML = opts.map(b => `<option value="${b}">${b} Hz${b === ch.bw ? " (this mode's)" : ""}</option>`).join("");
+    sel.dataset.ch = ch.key;
+  }
+  const v = ((S.status || {}).vara || {})[ch.key] || {};
+  const parts = [v.remote ? `connected with ${v.remote}` : v.listening ? "listening for callers" : (v.why || "not listening")];
+  if (v.bw_now) parts.push(`${v.bw_now} Hz`);
+  if (v.remote && v.sn != null) parts.push(`S/N ${v.sn > 0 ? "+" : ""}${v.sn} dB`);
+  if (v.remote && v.bitrate) parts.push(String(v.bitrate).replace(/^BITRATE\s*(\(\d+\))?\s*/i, ""));
+  if (v.remote && v.buffer) parts.push(`${v.buffer} bytes still to send`);
+  if (v.ptt) parts.push("TX");
+  $("#tvlink").textContent = (v.up ? "" : "modem not running · ") + parts.join(" · ");
+  $("#tvabort").disabled = !v.remote && !termCall;
+}
+$("#tvcq").onclick = () => { const ch = termChan(); if (ch) api(`/api/beacon?key=${ch.key}`, {method:"POST"}).then(() => toast(`CQ asked for on ${ch.name} (the guard decides; see the log)`)).catch(e => toast(e.message)); };
+$("#tvabort").onclick = () => termCall && api(`/api/term/${termCall}/close?abort=true`, {method:"POST"});
+setInterval(() => { const ch = termChan(); if (ch && ch.kind === "vara" && $("#term").classList.contains("on")) soon(); }, 5000);
 async function termQuick() {
   try {
-    const port = +$("#tport").value, ch = (S.channels.find(c => c.port === port) || {}).key;
+    const port = +$("#tport").value, chn = termChan(), ch = (chn || {}).key;
     const m = await api("/api/map?hours=168");
-    const list = m.stations.filter(s => ["node","bbs","winlink","net105","hamlet"].includes(s.type) && s.channels[ch]);
+    const vara = chn && chn.kind === "vara";  // VARA: anyone heard on a VARA mode (VarAC CQs/beacons, the SDR's too)
+    const vkeys = vara ? S.channels.filter(c => c.kind === "vara").map(c => c.key) : [];
+    $("#tquicklbl").textContent = vara ? "Heard on VARA (7 days):" : "Heard nodes & BBSes on this mode:";
+    const list = m.stations.filter(s => vara ? vkeys.some(k => s.channels[k])
+                                             : ["node","bbs","winlink","net105","hamlet"].includes(s.type) && s.channels[ch]);
     $("#tquick").innerHTML = list.length ? list.map(s => `<button class="btn" style="padding:3px 8px" onclick="$('#tcall').value='${esc(s.call)}'">${esc(s.call)}${s.alias ? " (" + esc(s.alias) + ")" : ""}</button>`).join(" ") : " none heard yet";
   } catch (e) {}
 }
-$("#tport").onchange = () => { termQuick(); termRawRebuild(); };
+$("#tport").onchange = () => { termQuick(); termRawRebuild(); termVara(); };
 $("#tline").onkeydown = async e => {
   if (e.key !== "Enter" || !termCall) return;
   try { await api(`/api/term/${termCall}`, {json:{text:$("#tline").value}}); $("#tline").value = ""; } catch (err) { toast(err.message); }
