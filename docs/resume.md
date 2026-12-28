@@ -826,3 +826,10 @@ Everything on it is **receive only**; linger is on.
     "Heard on VARA (7 days)" quick picks from every VARA mode incl. `varasdr`. Tests `test_vara_terminal.py` (7).
     Still unknown: how a VarAC station treats a plain-text connect (to-do 59 questions).
 
+62. **BUILT 2026-12-28 (main `c5d0039`, live on .68): Decoded history survives refreshes and restarts.** Bus tap ->
+    `Station._mon_buf` -> `store.add_monitor` every 2 s (table `monitor(ts, ev JSON)`), pruned hourly to
+    `[console] monitor_keep_days` (default 3, 0.04-30). `GET /api/monitor?hours=&limit=` (oldest first, newest
+    `limit`). Decoded tab: range picker (1 h / 6 h / 24 h / 3 days, remembered per browser), 5000 lines on screen,
+    de-duplicated against the live feed; Clear only clears the screen. Measured on .68: ~9,400 lines/day, ~2.5 MB/day.
+    Closes old item 7 ("Monitor history across restarts").
+
