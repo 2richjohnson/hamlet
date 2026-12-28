@@ -1073,10 +1073,12 @@ function renderChans() {
              : c.kind === "aprs" ? (c.status_every ? `status every ${c.status_every} min` : "no status beacon")
                                  : c.receive_only ? "receive only (listening)"
                                  : (c.beacon_every ? `beacon every ${c.beacon_every} min` : "answer-only (no beacon)");
+    const held = ((S.status || {}).beacon_held || {})[c.key];
+    const bkh = held ? `${bk} · <span class="warnc" title="A scheduled beacon waits while this channel is in conversation; it goes after a quiet spell (a missed slot is skipped)">beacon held: in conversation (${esc(held)})</span>` : bk;
     const btext = c.kind === "aprs" ? c.status : c.beacon;
     const ball = [btext || "", ...((c.kind === "aprs" ? c.status_more : c.beacon_more) || [])].filter((t, i) => t || i === 0).join("\n");
     return `<div class="mline ${c.kind}"><div class="mrow"><b>${esc(oaTitle(c))}</b><span class="mono small">${esc(c.call)}${c.path.length ? " <span class='muted'>via " + esc(c.path.join(",")) + "</span>" : ""}</span>
-      <span class="small muted">${bk}</span></div>
+      <span class="small muted">${bkh}</span></div>
       ${c.kind === "vara" ? `<details><summary>CQ &amp; ID</summary>
         <div class="row small" style="margin-top:6px">CQ every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.beacon_every}" style="width:70px"> min (0 = off)
           <span class="spacer"></span><button class="btn pri" onclick="saveBeacon('${c.key}')">Save</button></div>

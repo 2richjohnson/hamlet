@@ -158,6 +158,8 @@ class Station:
         self._outstanding: dict[tuple[int, str], asyncio.Future] = {}
         self._msgid = int(time.time()) % 9000
         self._next_beacon: dict[str, float] = {}
+        from .hold import ConversationHold
+        self.hold = ConversationHold()  # scheduled beacons wait while their channel is in conversation (to-do 58)
         self._beacon_turn: dict = {}  # (channel, field) -> next text, for alternating beacons
         from .calls import CallDesk
         self.calls = CallDesk(store, cfg.call, log=lambda a, b, text: (self.store.log("call", "call", text),
@@ -275,7 +277,7 @@ class Station:
                 "keyboard": {k: {"up": l.up, "modem": l.modem, "error": l.error, "tx": l.transmitting}
                              for k, l in self.keyboards.items()},
                 "outbox": sum(len(q) for q in self.outbox.values()), "off": dict(self.guard.inactive),
-                "remote_kiss": dict(self.remote_kiss)}
+                "remote_kiss": dict(self.remote_kiss), "beacon_held": dict(self.hold.reason)}
 
     # ---------------------------------------------------------------- KISS side
     async def _kiss_loop(self, d) -> None:
@@ -326,7 +328,48 @@ class Station:
         d = self.guard.check(ch, kind, payload)
         if not d.allow:
             self.bus.publish("guard", channel=ch.key, kind=kind, text=d.rule, state=d.state)
+        elif kind != "beacon":  # anything we send but a beacon is conversation: replies, acks, the sysop's own
+            self.hold.touch(ch.key, {"sysop": "you sent on it", "reply": "answering a station"}.get(kind, "our traffic"))
         return d.allow
+
+    def _ours(self, call: str | None) -> bool:
+        """Any SSID of this station's calls: the sysop's handheld (W4ERJ-9) counts as us."""
+        b = base_call((call or "").rstrip("*"))
+        return bool(b) and b in {base_call(c.call) for c in self.cfg.channels} | {base_call(self.cfg.call)}
+
+    def _convo_rx(self, ch: Channel, f: Frame) -> None:
+        """Heard traffic that makes this channel 'in conversation': messages or connected frames to or from us."""
+        if f.is_ui:
+            m = aprs.parse_message(f.src, f.info) if ch.kind == "aprs" else None
+            if m and (self._ours(f.src) or self._ours(m.to)):
+                self.hold.touch(ch.key, f"{f.src} -> {m.to}")
+        elif self._ours(f.src) or self._ours(f.dst):
+            self.hold.touch(ch.key, f"{f.src} <-> {f.dst}")
+
+    def _convo_active(self, ch: Channel) -> str | None:
+        """What keeps this channel in conversation right now, however quiet it has been."""
+        for call, s in self.sessions.items():
+            if s.channel == ch.key or s.port == ch.port:
+                return f"{call} is connected"
+        for call, t in self.terms.items():
+            if t.port == ch.port:
+                return f"your terminal session with {call}"
+        for port, call in self._pending_out:
+            if port == ch.port:
+                return f"calling {call}"
+        if ch.kind == "vara" and ch.key in self.vara and self.vara[ch.key].connected:
+            return f"VARA session with {self.vara[ch.key].connected}"
+        for q in self.outbox.values():
+            for m in q:
+                if m.channel.key == ch.key:
+                    return f"waiting for {m.dest} to ack"
+        for r in self.calls._relays.values():
+            if ch.key in (r.a_ch, r.b_ch):
+                return f"relay chat {r.a} <-> {r.b}"
+        for c in self.calls.calls.values():
+            if c.state != "done" and ch.key in (c.channel, getattr(c.where, "channel", "")):
+                return f"CALL {c.caller} -> {c.target}"
+        return None
 
     def _audit(self, e: dict) -> None:
         if e["result"] != "sent" or e["kind"] != "reply":
@@ -379,6 +422,8 @@ class Station:
             return
         ch = self.cfg.by_port(port)
         self._monitor("rx", ch, f)
+        if ch is not None and not (ch.receive_only or ch.remote):
+            self._convo_rx(ch, f)
         # Our own echo (a digipeater repeating us) carries the call this port transmits with. Other channels' calls
         # are other radios: the sysop's handheld as plain W4ERJ must be answered, even if JS8/VARA also use W4ERJ.
         if ch is None or self._mine_on(f.src, port):
@@ -1044,6 +1089,8 @@ class Station:
                 continue
             if now - self._js8_hb_last.get(ch.key, -1e12) < every:
                 continue
+            if self.hold.busy(ch.key, "js8", self._convo_active(ch), now):
+                continue  # in conversation: the heartbeat waits for a quiet spell
             self._js8_hb_last[ch.key] = now  # tried: don't retry every second if the guard says no
             if self.js8_heartbeat(ch):
                 self.store.log(ch.key, "auto", f"{ch.call}: heartbeat (visible while attended)")
@@ -1123,6 +1170,8 @@ class Station:
         if ev.kind != "directed" or not ev.frm:
             return
         info = (ev.cmd + " " + ev.text).strip()
+        if ev.cmd != "HEARTBEAT" and (self._ours(ev.frm) or self._ours(ev.to)):
+            self.hold.touch(ch.key, f"{ev.frm} -> {ev.to}")
         if ev.to and not ev.to.startswith("@") and ev.cmd != "HEARTBEAT" and base_call(ev.to) != base_call(ch.call):
             self._js8_busy[ch.key] = time.time()  # others messaging: hold heartbeat acks
         self.bus.publish("monitor", dir="rx", channel=ch.key, src=ev.frm, dst=ev.to or "*", path=[], info=info)
@@ -1208,6 +1257,7 @@ class Station:
         """A whole over addressed to us on a keyboard mode: `W4ERJ DE K1ABC <text> K`."""
         frm, text = over.frm, over.text
         self.bus.publish("monitor", dir="rx", channel=ch.key, src=frm, dst=ch.call, path=[], info=text)
+        self.hold.touch(ch.key, f"{frm} -> {ch.call}")
         if self._mine(frm) or self._maybe_hello(ch, frm, text):
             return
         if self.heard is not None:
@@ -1997,17 +2047,34 @@ class Station:
         rows = self.store._q("SELECT MAX(ts) t FROM log WHERE channel=? AND kind='beacon'", (key,))
         return rows[0]["t"] or 0.0 if rows else 0.0
 
+    async def _beacon_tick(self, now: float) -> None:
+        for ch in self.cfg.channels:
+            every = ch.status_every or ch.beacon_every
+            ready = self.dw_ok(ch) if ch.uses_direwolf else (
+                ch.kind == "vara" and ch.key in self.vara and self.vara[ch.key].up and not self.vara[ch.key].connected)
+            if not (every and not self.cfg.listen_only and now >= self._next_beacon.get(ch.key, now) and ready):
+                continue
+            was = ch.key in self.hold.held
+            what, why = self.hold.decide(ch.key, ch.kind, self._convo_active(ch), now)
+            if what == "hold":
+                if not was:
+                    self.store.log(ch.key, "hold", f"beacon held: in conversation ({why})")
+                    self.bus.publish("hold", channel=ch.key, text=why)
+                continue
+            if what == "later":  # the slot passed during the chat: skip it, a full interval from the chat's end
+                self._next_beacon[ch.key] = max(now + 60, self.hold.last.get(ch.key, now) + every * 60)
+                self.store.log(ch.key, "hold", "conversation over: that beacon slot skipped, next in "
+                               f"{round((self._next_beacon[ch.key] - now) / 60)} min")
+                self.bus.publish("hold", channel=ch.key, text="")
+                continue
+            await self.beacon_now(ch.key)
+            self.store.log(ch.key, "beacon", "scheduled beacon sent")
+            self._next_beacon[ch.key] = now + every * 60
+
     async def _beacon_loop(self) -> None:
         while True:
             now = time.time()
-            for ch in self.cfg.channels:
-                every = ch.status_every or ch.beacon_every
-                ready = self.dw_ok(ch) if ch.uses_direwolf else (
-                    ch.kind == "vara" and ch.key in self.vara and self.vara[ch.key].up and not self.vara[ch.key].connected)
-                if every and not self.cfg.listen_only and now >= self._next_beacon.get(ch.key, now) and ready:
-                    await self.beacon_now(ch.key)
-                    self.store.log(ch.key, "beacon", "scheduled beacon sent")
-                    self._next_beacon[ch.key] = now + every * 60
+            await self._beacon_tick(now)
             try:
                 self.js8_visible_tick(now)
             except Exception as e:  # never let it stop the beacon loop
