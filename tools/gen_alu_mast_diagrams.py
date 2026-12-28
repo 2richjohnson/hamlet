@@ -494,9 +494,208 @@ def details():
                "Hinge, telescoping joint, gin-pole clamp, tube bottom, top, side anchors. Not to a single scale.", "\n".join(b))
 
 
+# ---------------------------------------------------------------- 4: the staked hinge box (no concrete)
+HB_LEN, HB_H, HB_GAP, HB_T = 36.0, 11.25, 4.25, 1.5      # inches: 2x12 cheeks, 3 ft, 4-1/4 in apart
+HB_PIV, HB_LOCK, HB_BUTT = 4.5, 9.5, 1.5                  # inches above the ground
+HB_TPOST = 12.0                                           # T-posts 12 in either side of the bolt
+HB_TP_UP = 36.0
+HB_GIN = 42.0                                             # gin-pole clamp 3'6" above the pivot
+HB_UB = (8.0, 10.5)                                       # U-bolt heights
+
+
+def hingebox():
+    W, H = 1220, 1010
+    b = [HALO]
+
+    def panel(x, y, w, h, title, sub=None):
+        b.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="#0b1220" stroke="#334155"/>')
+        b.append(t(x + 14, y + 22, title, 11.5, "#f8fafc", weight="700"))
+        if sub:
+            b.append(t(x + 14, y + 37, sub, 9, SLT))
+
+    def note(x, y, lines, col="#cbd5e1", size=9.5, gap=14):
+        for k, s in enumerate(lines):
+            b.append(t(x, y + k * gap, s, size, col))
+
+    hw, cw = HB_GAP / 2, HB_GAP / 2 + HB_T                # inner and outer cheek faces, from the centre line
+
+    # ======== A: side view, looking along the bolt
+    panel(30, 90, 610, 500, "A  Side view (looking along the bolt)", "1 grid in = 6 px. Tube up and locked; ghosts show it going down.")
+    S = 6.0
+    PX, GY = 250.0, 470.0
+    X = lambda i: PX + i * S
+    Y = lambda i: GY - i * S
+    b.append(f'<rect x="44" y="{GY}" width="582" height="70" fill="url(#earth)" opacity="0.55"/>')
+    b.append(f'<line x1="44" y1="{GY}" x2="626" y2="{GY}" stroke="#4ade80" stroke-width="1.2"/>')
+    # ghosts: tube at 45 and lying down toward the tree (to the right)
+    for th, op in ((45, 0.28), (0, 0.28)):
+        r = math.radians(th)
+        u, n = (math.cos(r), math.sin(r)), (-math.sin(r), math.cos(r))
+        bx, by = -3.0, 2.0                             # tube length below the pivot, half width
+        L = 70.0
+        pts = [(bx * u[0] + s2 * by * n[0], HB_PIV + bx * u[1] + s2 * by * n[1]) for s2 in (-1, 1)]
+        pts += [(L * u[0] + s2 * by * n[0], HB_PIV + L * u[1] + s2 * by * n[1]) for s2 in (1, -1)]
+        d = " ".join(f"{X(px)},{Y(py)}" for px, py in pts)
+        b.append(f'<polygon points="{d}" fill="{AL}" opacity="{op}" stroke="{AL2}"/>')
+    b.append(f'<path d="M{X(-3.6)},{Y(HB_PIV)} A{3.6 * S},{3.6 * S} 0 0 0 {X(0)},{Y(HB_PIV - 3.6)}" fill="none" stroke="{AMB}" stroke-width="1.2" stroke-dasharray="3 3"/>')
+    # gin-pole clamp path, radius 42 in
+    b.append(f'<path d="M{X(0)},{Y(HB_PIV + HB_GIN)} A{HB_GIN * S},{HB_GIN * S} 0 0 1 {X(HB_GIN)},{Y(HB_PIV)}" fill="none" stroke="{VIO}" stroke-width="1.2" stroke-dasharray="6 4"/>')
+    # T-posts (near side), driven 3 ft
+    for sx in (-HB_TPOST, HB_TPOST):
+        b.append(f'<rect x="{X(sx) - 4}" y="{Y(HB_TP_UP)}" width="8" height="{HB_TP_UP * S + 66}" fill="{GRN}" opacity="0.85"/>')
+        for k in range(11):
+            b.append(f'<rect x="{X(sx) - 6}" y="{Y(HB_TP_UP) + 8 + k * 26}" width="12" height="2.5" fill="#166534"/>')
+    # tube, hidden behind the cheek below its top
+    b.append(f'<rect x="{X(-2)}" y="{Y(55)}" width="{4 * S}" height="{(55 - HB_BUTT) * S}" fill="{AL}" stroke="{AL2}"/>')
+    b.append(f'<rect x="{X(-2) - 2}" y="{Y(HB_PIV + HB_GIN) - 10}" width="{4 * S + 4}" height="20" rx="4" fill="none" stroke="{AMB}" stroke-width="2.2"/>')
+    b.append(f'<rect x="56" y="{Y(HB_PIV + HB_GIN) - 5}" width="{X(-2) - 56}" height="10" fill="{AL2}" stroke="#334155"/>')
+    # the near cheek, drawn see-through so the tube and the hidden spacers show
+    b.append(f'<rect x="{X(-HB_LEN / 2)}" y="{Y(HB_H)}" width="{HB_LEN * S}" height="{HB_H * S}" fill="{WOOD}" opacity="0.82" stroke="{WOOD2}"/>')
+    for x1 in (-HB_LEN / 2, HB_LEN / 2 - 3.5):
+        b.append(f'<rect x="{X(x1)}" y="{Y(HB_T)}" width="{3.5 * S}" height="{HB_T * S}" fill="none" stroke="{WOOD2}" stroke-width="1.4" stroke-dasharray="4 2"/>')
+    b.append(f'<rect x="{X(-2)}" y="{Y(HB_H)}" width="{4 * S}" height="{(HB_H - HB_BUTT) * S}" fill="none" stroke="{AL3}" stroke-width="1.3" stroke-dasharray="5 3"/>')
+    for sx in (-HB_TPOST, HB_TPOST):
+        for uy in HB_UB:
+            b.append(f'<rect x="{X(sx) - 7}" y="{Y(uy) - 2}" width="14" height="4" rx="1.5" fill="#f8fafc"/>')
+    b.append(f'<circle cx="{X(0)}" cy="{Y(HB_PIV)}" r="6" fill="#f8fafc" stroke="#0f172a" stroke-width="1.2"/>')
+    b.append(f'<circle cx="{X(0)}" cy="{Y(HB_LOCK)}" r="5" fill="{GRN}" stroke="#0f172a" stroke-width="1.2"/>')
+    # dimensions (left of the box)
+    dx = X(-HB_LEN / 2) - 26
+    for v, lab in ((HB_BUTT, "1½\" butt"), (HB_PIV, "4½\" pivot"), (HB_LOCK, "9½\" lock"), (HB_H, "11¼\" top")):
+        b.append(f'<line x1="{dx}" y1="{Y(v)}" x2="{X(-HB_LEN / 2)}" y2="{Y(v)}" stroke="{SLT}" stroke-width="0.6" stroke-dasharray="2 2"/>')
+        b.append(t(dx - 4, Y(v) + 3.5, lab, 9, "#e2e8f0", "end"))
+    b.append(f'<line x1="{X(-HB_LEN / 2)}" y1="{GY + 16}" x2="{X(HB_LEN / 2)}" y2="{GY + 16}" stroke="#e2e8f0" stroke-width="0.8"/>')
+    b.append(t(X(0), GY + 30, "3 ft cheek (2x12)", 9, "#e2e8f0", "middle", extra='class="nh"'))
+    b.append(t(X(HB_TPOST) + 10, GY + 52, "T-posts driven 3 ft", 9, "#e2e8f0", extra='class="nh"'))
+    b.append(t(X(-HB_TPOST), Y(HB_TP_UP) - 8, "T-post", 9, GRN, "middle"))
+    b.append(t(X(HB_TPOST), Y(HB_TP_UP) - 8, "T-post", 9, GRN, "middle"))
+    b.append(t(62, Y(HB_PIV + HB_GIN) - 12, "gin pole (to the winch)", 9.5, AL2))
+    b.append(t(62, Y(HB_PIV + HB_GIN) + 24, "clamp 3'6\" above the pivot", 9.5, AMB))
+    b.append(t(X(-2) + 34, Y(52), "4 in tube", 9.5, AL))
+    b.append(t(X(40), Y(38), "clamp path (violet)", 9.5, VIO))
+    b.append(t(X(40), Y(38) + 13, "clears the T-posts", 9.5, VIO))
+    b.append(t(X(46), Y(10), "tube lying down,", 9.5, AL3))
+    b.append(t(X(46), Y(10) + 13, "toward the tree", 9.5, AL3))
+    b.append(t(X(-HB_TPOST) + 9, Y(HB_H) - 6, "U-bolts", 9, "#f8fafc"))
+
+    # ======== C: end view from the winch side
+    panel(660, 90, 270, 500, "C  End view (from the winch)", "1 in = 14 px")
+    S2 = 14.0
+    CX, GY2 = 795.0, 470.0
+    Xc = lambda i: CX + i * S2
+    Yc = lambda i: GY2 - i * S2
+    b.append(f'<rect x="674" y="{GY2}" width="242" height="70" fill="url(#earth)" opacity="0.55"/>')
+    b.append(f'<line x1="674" y1="{GY2}" x2="916" y2="{GY2}" stroke="#4ade80" stroke-width="1.2"/>')
+    b.append(f'<rect x="{Xc(-2)}" y="{Yc(24)}" width="{4 * S2}" height="{(24 - HB_BUTT) * S2}" fill="{AL}" stroke="{AL2}"/>')
+    for sgn in (-1, 1):
+        xo = Xc(sgn * cw) if sgn < 0 else Xc(hw)
+        b.append(f'<rect x="{xo}" y="{Yc(HB_H)}" width="{HB_T * S2}" height="{HB_H * S2}" fill="{WOOD}" stroke="{WOOD2}"/>')
+        xi = Xc(-hw) if sgn < 0 else Xc(hw) - 2
+        b.append(f'<rect x="{xi}" y="{Yc(HB_H - 0.3)}" width="2" height="{(HB_H - 0.6) * S2}" fill="#f8fafc"/>')
+        tx = Xc(sgn * (cw + 0.7))
+        b.append(f'<rect x="{tx - 0.7 * S2}" y="{Yc(16.0)}" width="{1.4 * S2}" height="{16.0 * S2 + 40}" fill="{GRN}" opacity="0.85"/>')
+        for uy in HB_UB:
+            b.append(f'<path d="M{Xc(sgn * hw)},{Yc(uy) - 4} L{tx + sgn * 0.9 * S2},{Yc(uy) - 4} L{tx + sgn * 0.9 * S2},{Yc(uy) + 4} L{Xc(sgn * hw)},{Yc(uy) + 4}" fill="none" stroke="#f8fafc" stroke-width="1.6"/>')
+    b.append(f'<rect x="{Xc(-hw)}" y="{Yc(HB_T)}" width="{HB_GAP * S2}" height="{HB_T * S2}" fill="{WOOD2}" opacity="0.9"/>')
+    for v, col in ((HB_PIV, "#f8fafc"), (HB_LOCK, GRN)):
+        b.append(f'<rect x="{Xc(-cw) - 8}" y="{Yc(v) - 3.5}" width="{2 * cw * S2 + 16}" height="7" rx="2" fill="{col}"/>')
+        b.append(f'<rect x="{Xc(-cw) - 12}" y="{Yc(v) - 8}" width="5" height="16" fill="{col}"/>')
+        b.append(f'<rect x="{Xc(cw) + 7}" y="{Yc(v) - 8}" width="7" height="16" fill="{col}"/>')
+    b.append(f'<rect x="{Xc(-2) + 2}" y="{Yc(HB_PIV) - 6}" width="{4 * S2 - 4}" height="12" fill="none" stroke="{AL2}" stroke-width="1.4" stroke-dasharray="3 2"/>')
+    b.append(t(CX, Yc(24) - 8, "4 in tube", 9.5, AL, "middle"))
+    b.append(t(Xc(-cw - 1.6), Yc(17.5), "T-post", 9, GRN, "middle"))
+    b.append(t(Xc(cw + 1.6), Yc(17.5), "T-post", 9, GRN, "middle"))
+    note(676, 170, ["HDPE liners", "(white)"], "#f8fafc", 9)
+    note(834, 170, ["2x12 cheeks,", "4¼ in apart"], WOOD, 9)
+    note(676, GY2 + 86, ["spacer block (2x4 flat)", "at each end, at the bottom"], "#e2e8f0", 9, 13)
+
+    # ======== E: guy plan
+    panel(950, 90, 240, 500, "E  Guy plan (from above)", "pre-tie 3 sides, tie the 4th last")
+    MX, MY = 1070.0, 330.0
+    R2 = 92.0
+    pts = {"side": [(MX, MY - R2), (MX, MY + R2)], "back": [(MX + R2, MY)], "front": [(MX - R2, MY)]}
+    for (ax, ay) in pts["side"]:
+        b.append(f'<line x1="{MX}" y1="{MY}" x2="{ax}" y2="{ay}" stroke="{GRN}" stroke-width="2"/>')
+        b.append(f'<circle cx="{ax}" cy="{ay}" r="5" fill="{GRN}"/>')
+    b.append(f'<line x1="{MX}" y1="{MY}" x2="{MX + R2}" y2="{MY}" stroke="{RED}" stroke-width="2"/>')
+    b.append(f'<circle cx="{MX + R2}" cy="{MY}" r="5" fill="{RED}"/>')
+    b.append(f'<line x1="{MX}" y1="{MY}" x2="{MX - R2}" y2="{MY}" stroke="{RED}" stroke-width="2" stroke-dasharray="5 4"/>')
+    b.append(f'<circle cx="{MX - R2}" cy="{MY}" r="5" fill="none" stroke="{RED}" stroke-width="1.8"/>')
+    b.append(f'<rect x="{MX - 20}" y="{MY - 6}" width="40" height="12" fill="{WOOD}" stroke="{WOOD2}"/>')
+    b.append(f'<circle cx="{MX}" cy="{MY}" r="5" fill="{AL}" stroke="#0f172a"/>')
+    b.append(f'<line x1="{MX}" y1="{MY - R2 - 24}" x2="{MX}" y2="{MY + R2 + 24}" stroke="{SLT}" stroke-width="0.8" stroke-dasharray="2 4"/>')
+    b.append(t(MX + 8, MY - R2 - 14, "pivot-bolt line", 8.5, SLT))
+    b.append(t(MX + 10, MY - R2 + 4, "side 1", 9.5, GRN))
+    b.append(t(MX + 10, MY + R2 + 4, "side 2", 9.5, GRN))
+    b.append(t(MX + R2, MY - 14, "back", 9.5, RED, "middle"))
+    b.append(t(MX - R2, MY - 14, "front", 9.5, RED, "middle"))
+    b.append(t(MX - R2, MY + 22, "tie last", 9, RED, "middle"))
+    b.append(f'<line x1="{MX + 40}" y1="{MY + 40}" x2="{MX + 104}" y2="{MY + 40}" stroke="{CYA}" stroke-width="1.6" class="rf"/>')
+    b.append(t(MX + 40, MY + 56, "wire (tree)", 9, CYA))
+    b.append(f'<rect x="{MX - R2 + 20}" y="{MY + 34}" width="16" height="11" rx="3" fill="#334155" stroke="{AMB}"/>')
+    b.append(t(MX - R2 + 10, MY + 62, "winch 15 ft", 9, AMB))
+    note(964, 470, ["Solid: tied before you raise,", "at marked lengths. Sides are", "on the bolt line, tied low.",
+                    "Back stops it at vertical.", "Dashed: front, tied once up."], "#cbd5e1", 9, 13)
+
+    # ======== B: top view
+    panel(30, 610, 610, 290, "B  Top view (looking down)", "1 in = 7 px. Tube vertical, so you see its end.")
+    S3 = 7.0
+    TX, TY = 335.0, 760.0
+    Xt = lambda i: TX + i * S3
+    Yt = lambda i: TY + i * S3
+    for sgn in (-1, 1):
+        y1 = Yt(-cw) if sgn < 0 else Yt(hw)
+        b.append(f'<rect x="{Xt(-HB_LEN / 2)}" y="{y1}" width="{HB_LEN * S3}" height="{HB_T * S3}" fill="{WOOD}" stroke="{WOOD2}"/>')
+        yl = Yt(-hw) if sgn < 0 else Yt(hw) - 2
+        b.append(f'<rect x="{Xt(-HB_LEN / 2 + 3.6)}" y="{yl}" width="{(HB_LEN - 7.2) * S3}" height="2" fill="#f8fafc"/>')
+        for sx in (-HB_TPOST, HB_TPOST):
+            yy = Yt(sgn * (cw + 0.75))
+            b.append(f'<rect x="{Xt(sx) - 0.75 * S3}" y="{yy - 2}" width="{1.5 * S3}" height="4" fill="{GRN}"/>')
+            b.append(f'<rect x="{Xt(sx) - 2}" y="{yy - (0 if sgn > 0 else 0.7 * S3)}" width="4" height="{0.7 * S3}" fill="{GRN}"/>')
+            b.append(f'<path d="M{Xt(sx) - 6},{Yt(sgn * hw)} L{Xt(sx) - 6},{yy + sgn * 7} L{Xt(sx) + 6},{yy + sgn * 7} L{Xt(sx) + 6},{Yt(sgn * hw)}" fill="none" stroke="#f8fafc" stroke-width="1.4"/>')
+    for x1 in (-HB_LEN / 2, HB_LEN / 2 - 3.5):
+        b.append(f'<rect x="{Xt(x1)}" y="{Yt(-hw)}" width="{3.5 * S3}" height="{HB_GAP * S3}" fill="{WOOD2}" stroke="#78350f"/>')
+        for yy in (-1.0, 1.0):
+            b.append(f'<line x1="{Xt(x1 + 1.75)}" y1="{Yt(-cw) - 6}" x2="{Xt(x1 + 1.75)}" y2="{Yt(cw) + 6}" stroke="#f8fafc" stroke-width="2" opacity="0.6"/>')
+    b.append(f'<circle cx="{TX}" cy="{TY}" r="{2 * S3}" fill="#1e293b" stroke="{AL}" stroke-width="2.5"/>')
+    b.append(f'<circle cx="{TX}" cy="{TY}" r="{1.5 * S3}" fill="none" stroke="{AL3}" stroke-width="1.2" stroke-dasharray="3 2"/>')
+    b.append(f'<rect x="{TX - 3}" y="{Yt(-cw) - 14}" width="6" height="{2 * cw * S3 + 28}" fill="#f8fafc" opacity="0.9"/>')
+    b.append(f'<rect x="{Xt(-38)}" y="{Yt(2.81) - 0.8 * S3}" width="{36 * S3}" height="{1.6 * S3}" fill="{AL2}" opacity="0.55" stroke="#334155" stroke-dasharray="4 3"/>')
+    b.append(t(Xt(-HB_LEN / 2) - 8, TY + 3.5, "winch ←", 10, AMB, "end"))
+    b.append(t(Xt(HB_LEN / 2) + 8, TY + 3.5, "→ tree", 10, CYA))
+    b.append(t(TX + 14, Yt(-cw) - 20, "pivot + lock bolts (one above the other)", 9.5, "#f8fafc"))
+    b.append(t(Xt(-30), Yt(2.81) + 22, "gin pole, 4 ft up", 9.5, AL2))
+    b.append(t(Xt(HB_TPOST), Yt(cw) + 24, "T-post + U-bolt", 9, GRN, "middle"))
+    b.append(t(Xt(-HB_LEN / 2 + 1.75), Yt(-cw) - 20, "spacer", 9, WOOD, "middle"))
+    b.append(t(TX, Yt(cw) + 40, "4 in tube, 3 in inside", 9, AL, "middle"))
+
+    # ======== F: cut list + rules
+    panel(660, 610, 530, 290, "F  Parts and rules")
+    note(676, 656, ["2x12 PT, 3 ft (2)              cheeks",
+                    "2x4 PT, 4¼ in blocks (2)       end spacers, ⅜ in bolts",
+                    "¼ in HDPE, 3 x 30 in (2)       liners: PT wood eats aluminum",
+                    "½ x 8 in galv bolts (2)        pivot + lock, nylocks, washers",
+                    "¾ in EMT crush tubes (2)       cut to the tube's inside width",
+                    "6 ft T-posts (4)               driven 3 ft, 12 in each side",
+                    "⅜ in U-bolts (8)               nuts counterbored flush"], "#e2e8f0", 9.5, 16)
+    note(676, 788, ["• U-bolts at 8 in and 10½ in: above the tube when it lies down.",
+                    "• Tree-side spacer stays low (1½ in): the tube lies over it.",
+                    "• Gin pole 3'6\" above the pivot, so it clears the T-post tops.",
+                    "• Level the ground; a 2x12 scrap under each cheek in soft soil.",
+                    "• Only the bolts carry the mast: the butt never touches."], "#cbd5e1", 9.5, 16)
+
+    b.append(t(30, 935, "Pull at the start: about 110 lb on the winch line, about 35 lb in your hand on a 4:1 tackle (3 in inside);",
+               10, AMB))
+    b.append(t(30, 953, "about 65 lb with the 4 in alone. The box sees about 100 lb of sideways pull toward the winch, which the four T-posts take.",
+               10, AMB))
+    b.append(t(30, 975, "Draft, not engineered: check the T-posts are tight in your soil before the first lift.", 10, "#cbd5e1"))
+    return svg(W, H, "Staked hinge box: no concrete",
+               "Two 2x12 cheeks on four T-posts carry the 4 in tube on a pivot bolt 4½ in off the ground.", "\n".join(b))
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, fn in [("alu-elevation", elevation), ("alu-views", views), ("alu-details", details)]:
+    for name, fn in [("alu-elevation", elevation), ("alu-views", views), ("alu-details", details), ("alu-hingebox", hingebox)]:
         (OUT / f"{name}.svg").write_text(fn())
         print("wrote", OUT / f"{name}.svg")
     w, com, w4, w3 = weight()

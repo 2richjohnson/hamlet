@@ -311,6 +311,29 @@ That's about 44 lb of tube plus the 14 lb gin pole: an easy job for a 1,000 lb b
 
 [Open full size](assets/diagrams/alu-details.svg){ target=_blank }
 
+### No-concrete base: the staked hinge box
+
+The tube is light enough that the 4x6 post and concrete can go. Two 2x12 cheeks on four driven T-posts carry it on a
+pivot bolt 4½ in off the ground. Once it's guyed four ways, the base only has to stop sliding and sinking.
+
+<object data="../assets/diagrams/alu-hingebox.svg" type="image/svg+xml" class="rf-diagram" style="aspect-ratio:1220/1010"></object>
+
+[Open full size](assets/diagrams/alu-hingebox.svg){ target=_blank }
+
+What changes from the post version above:
+
+- **Pivot 4½ in, lock 9½ in** above the ground, through both cheeks and the tube (crush tubes inside). The butt hangs
+  1½ in off the ground: only the bolts carry the mast.
+- **Gin pole clamp at 3'6" above the pivot** (about 4 ft off the ground), so its swing clears the T-post tops.
+- **Side guys** tie low on their T-posts, on the pivot-bolt line. With the pivot this low, that's pivot height, so they
+  stay the same length all the way up.
+- **Raising:** pre-tie both sides and the back (tree side) at marked lengths. Pull it up, and the back guys stop it at
+  vertical. Put the lock bolt in and tie the front guys last. Keep the wire's halyard slack until then: it pulls the
+  same way as the back guys.
+- **Pull:** about 110 lb on the winch line at the start (3 in inside), about 35 lb in hand on a 4:1 tackle, and about
+  65 lb with the 4 in alone. Tie a tackle low on a T-post 15 ft out, or bolt the winch to a 2x6 on two T-posts, with a
+  backstay in soft ground.
+
 ### Design numbers (aluminum)
 
 | Item | Value |

@@ -193,6 +193,7 @@ Newest first.
 - Option A3: a one-piece 30 ft, 4 in aluminum tube on a 4x6 hinge, with a 20 ft, 3 in tube riding on a stop bolt
   inside and hoisted to 47 ft (after WB4APR's irrigation-pipe mast). Winch about 87 lb at the start, three guy levels,
   anchors 30 ft out. Wall thickness assumed 0.050 in until measured. Drawings from `tools/gen_alu_mast_diagrams.py`.
+  Added a no-concrete base: a staked hinge box (2x12 cheeks on four T-posts, pivot 4½ in up, gin pole at 3'6").
 
 ## 2026-12-24 (day) JS8 queries
 - Found: JF8Call only auto-answers `@SNR?`; JS8Call sends `W4ERJ SNR?`, so KF7MIX's query (40 m, -25 dB) went
