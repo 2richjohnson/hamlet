@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-28 00:40Z Pause
+- Built and live: transmit audio feedback (audio check per transmission + Apply, per mode, opt-in auto-lower).
+- VARA only on 40 m on the SDR: WK9I EN61, N8UO EN72, KC0TAF EN25 beacons reached Traffic and the Map.
+- Net 105 transmissions ALC 0.77/0.81 at −31 dB: too hot, not yet changed. Backups in `~/hamlet-pi-backup/2026-12-28-pause/`.
+
 ## 2026-12-27 VARA on the SDR monitor (built)
 - Test: receive-only `xara-monitor` (no audio out, no PTT) on the FT-991A's shared input and on the SDR. In about an
   hour on 20 m it heard VarAC CQs (KF0CDR-9, KD9KYL-9, WD9DUI-13, FM4TI-15) and VarAC broadcast beacons (KJ0CFW DM78,

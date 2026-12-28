@@ -1,9 +1,37 @@
-# Pick Up Here (2026-12-27: tuner per frequency, Tune fixes, JS8 live view)
+# Pick Up Here (2026-12-28: VARA on the SDR, transmit audio feedback)
 
 Session handoff: where everything stands, what's running, and what's next. Read this first when resuming.
-Paused 2026-12-27 afternoon after the JS8 "On the air now" view. Older history is further down.
+Paused 2026-12-27 night (00:40Z 12-28) after transmit audio feedback. Older history is further down.
 
-## Now (2026-12-27)
+## Now (2026-12-28)
+
+- **Addresses:** unchanged. Main Pi `rich@192.168.1.68` (console `http://192.168.1.68:8090`), SDR monitor Pi
+  **.232**. DHCP reservations for both still to do.
+- **Released:** still **0.6.3** on PyPI. main (`849ec5d`) is live on .68. **0.6.4 is overdue.**
+- **Station state at pause:** FT-991A on **14.105 PKTLSB** (Net 105), power set 30 W, CODEC transmit audio
+  **−31 dB** (auto-lower off). hamlet, rigctld, direwolf, direwolf-1 active; jf8call, xara-vara, fldigi inactive.
+  The receive-only `vara-listen` on .68 (logging to `~/varalisten/991.jsonl`) stops itself after 12 h.
+  **SDR monitor in VARA only on 40 m** (v40, 7.105, rotate off; Rich set it), `sdr-multi` + `vara-mon` active.
+  SDR Pi 65 °C, `throttled=0x80000` (soft temperature limit hit since boot).
+- **Built today (live):** SDR monitor sets (All modes / VARA only), band rotation, VARA log feed, `varasdr`
+  channel: VarAC CQs and beacons in Traffic + Map (`9db38b0`, `2caa9d6`). Transmit audio feedback: an audio check
+  after each real transmission with a one-click Apply, latest ALC per mode, opt-in auto-lower (3 hot in a row → −1
+  dB, max 6 dB/h, never up), ALC colours on the 0.15/0.40 scale (`b5d7caa`, `849ec5d`). Tests: 590 passed.
+- **On the air:** VARA only on 40 m delivered real VarAC beacons into HAMLET end to end: WK9I EN61, N8UO EN72,
+  KC0TAF EN25 (SN −13 to −15). Net 105 packet transmissions judged **too hot** (ALC 0.77, 0.81, one 0.38) at −31
+  dB: lower 2–3 dB next session. 22:51Z connect to KE0GB-1 got FRMR (likely v2.2 refused by a v2.0 mailbox),
+  then no answer to the v2.0 retries (weak path). Rich logged in to a BPQ BBS and was told HOMEBBS/QTH/ZIP.
+- **Not verified on the air:** auto-lower (never switched on); the per-mode line with JS8 or VARA transmissions;
+  band rotation on the live SDR; VARA CQ (not beacon) lines through the live feed; the Visitors card with a real
+  CHAT caller.
+- **Offered, not built:** `V20 KE0GB-1` in the HF Direwolf, or HAMLET adding a call to V20 automatically after an
+  FRMR; Map as a central feature (three directions offered); APRS → hamlet → packet → hamlet → APRS forwarding
+  (`MSG D@Y`, see Forwarding); APRS user to HF BBS via HAMLET (packet or VARA). Audio-check history is in memory
+  only (lost on restart).
+- **Backups:** `~/hamlet-pi-backup/2026-12-28-pause/` (pi68-config.tgz 37 entries, pi232-monitor-config.tgz 48;
+  includes `vara-mon.service`). Repo copy of the unit: `tools/vara-mon.service`.
+
+## Earlier (2026-12-27)
 
 - **Addresses:** main Pi is now **`rich@192.168.1.68`** (moved .187 → .67 → .68, same host key; find it via the SDR
   Pi's `ip neigh`/`ss`), console `http://192.168.1.68:8090`. SDR monitor Pi **.232**. DHCP reservations still to do.
