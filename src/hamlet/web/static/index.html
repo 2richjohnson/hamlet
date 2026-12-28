@@ -562,9 +562,11 @@ body.nd-room main{padding-bottom:220px}
     <select id="monchan"><option value="">All modes</option></select>
     <select id="mondir"><option value="">Received &amp; sent</option><option value="rx">Received only</option><option value="tx">Sent only</option></select>
     <label class="small" title="Only traffic to or from this hamlet's callsigns (any SSID), including APRS messages addressed to it"><input type="checkbox" id="monmine"> this hamlet only</label>
+    <select id="monrange" title="How far back to show. HAMLET keeps Decoded lines for a few days ([console] monitor_keep_days, 3 by default), so a refresh or restart doesn't lose them">
+      <option value="1">last hour</option><option value="6">last 6 h</option><option value="24">last 24 h</option><option value="72">last 3 days</option></select>
     <label class="small"><input type="checkbox" id="monpause"> pause</label>
     <span class="small muted" id="moncount"></span>
-    <button class="btn" id="monclear">Clear</button>
+    <button class="btn" id="monclear" title="Clear the screen (the saved history stays; pick a range to bring it back)">Clear</button>
     <span class="muted small">Decoded traffic: <span class="rx">RX</span> / <span class="tx">TX</span></span>
   </div>
   <div class="feed" id="monitor"></div>
@@ -1199,13 +1201,17 @@ function monFilter() {
   for (const d of $("#monitor").children) { const on = monShown(d); d.style.display = on ? "" : "none"; n += on; }
   $("#moncount").textContent = `${n} of ${$("#monitor").children.length} lines`;
 }
+const MONSEEN = new Set();
 function addMonitor(e) {
   if ($("#monpause").checked) return;
+  const k = `${e.ts}|${e.dir}|${e.src}|${e.info}`;  // the history load and the live feed can overlap
+  if (MONSEEN.has(k)) return;
+  MONSEEN.add(k);
   const d = document.createElement("div"); d.className = e.dir; d.dataset.ch = e.channel;
   d.dataset.mine = monMine(e) ? "1" : "";
   d.textContent = `${hhmm(e.ts)} ${e.dir.toUpperCase()}${e.auto ? " (auto)" : ""}${e.heard_on ? " (heard on " + e.heard_on + ")" : ""} [${e.net || e.channel}] ${e.src}>${e.dst}${e.path && e.path.length? ","+e.path.join(","):""}${e.frame ? " [" + e.frame + "]" : ""}: ${e.info}`;
   d.style.display = monShown(d) ? "" : "none";  // kept even when hidden, so changing the filter shows it
-  const m = $("#monitor"); m.prepend(d); while (m.children.length > 800) m.lastChild.remove();
+  const m = $("#monitor"); m.prepend(d); while (m.children.length > 5000) m.lastChild.remove();
   clearTimeout(addMonitor.t); addMonitor.t = setTimeout(monFilter, 300);
 }
 function addActivity(e) {
@@ -1217,7 +1223,21 @@ function addActivity(e) {
   const d = document.createElement("div"); d.textContent = `${hhmm(e.ts)} ${ACT[e.type]} · ${t}`;
   const a = $("#activity"); a.prepend(d); while (a.children.length > 200) a.lastChild.remove();
 }
-$("#monclear").onclick = () => { $("#monitor").innerHTML = ""; monFilter(); };
+$("#monclear").onclick = () => { $("#monitor").innerHTML = ""; MONSEEN.clear(); monFilter(); };
+async function monLoad() {  // the saved Decoded history for the chosen range, then live lines on top
+  const hrs = +$("#monrange").value || 6;
+  try {
+    const r = await api(`/api/monitor?hours=${hrs}&limit=5000`);
+    const opt = [...$("#monrange").options];
+    opt.forEach(o => o.disabled = +o.value > r.keep_days * 24 + 0.01);
+    $("#monitor").innerHTML = ""; MONSEEN.clear();
+    const was = $("#monpause").checked; $("#monpause").checked = false;
+    r.events.forEach(addMonitor);
+    $("#monpause").checked = was;
+  } catch (e) { toast("Decoded history: " + e.message); }
+}
+$("#monrange").value = localStorage.getItem("monrange") || "6";
+$("#monrange").onchange = () => { localStorage.setItem("monrange", $("#monrange").value); monLoad(); };
 $("#monchan").onchange = monFilter;
 $("#mondir").onchange = monFilter;
 $("#monmine").checked = localStorage.getItem("monmine") === "1";
@@ -3517,7 +3537,8 @@ function connectWS() {
 }
 refresh().then(() => {
   termRebuild(); termRawRebuild();
-  (S.events || []).forEach(e => { if (e.type === "monitor") addMonitor(e); else if (e.type === "js8_rx") opLiveAdd(e); else addActivity(e); });
+  (S.events || []).forEach(e => { if (e.type === "monitor") return; else if (e.type === "js8_rx") opLiveAdd(e); else addActivity(e); });
+  monLoad();  // Decoded comes from the saved history (survives refreshes and restarts)
   const start = ({chat: "term", mail: "msg"})[(S.console && S.console.start_tab) || "flow"] || (S.console && S.console.start_tab) || "flow",
     b = document.querySelector(`nav button[data-t=${start}]`);
   if (b && start !== "dash") b.click();   // the tab chosen under Workflow: "Open HAMLET on"

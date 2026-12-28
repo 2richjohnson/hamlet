@@ -14,6 +14,8 @@ CREATE INDEX IF NOT EXISTS messages_to ON messages(to_call, read);
 CREATE TABLE IF NOT EXISTS heard(call TEXT, channel TEXT, ts REAL, net TEXT DEFAULT '', PRIMARY KEY(call, channel, net));
 CREATE TABLE IF NOT EXISTS qrv(call TEXT PRIMARY KEY, text TEXT, ts REAL);
 CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, ts REAL, channel TEXT, kind TEXT, text TEXT);
+CREATE TABLE IF NOT EXISTS monitor(id INTEGER PRIMARY KEY, ts REAL, ev TEXT);
+CREATE INDEX IF NOT EXISTS monitor_ts ON monitor(ts);
 """
 
 
@@ -125,6 +127,28 @@ class Store:
     # --- log ----------------------------------------------------------
     def log(self, channel: str, kind: str, text: str) -> None:
         self._q("INSERT INTO log(ts, channel, kind, text) VALUES(?,?,?,?)", (self.now(), channel, kind, text))
+
+    # --- Decoded (monitor) history: the console's lines, kept for a few days ------------------------
+    def add_monitor(self, events: list[dict]) -> None:
+        import json
+        if not events:
+            return
+        with self._lock:
+            self.db.executemany("INSERT INTO monitor(ts, ev) VALUES(?,?)",
+                                [(float(e.get("ts") or self.now()), json.dumps(e, default=str)) for e in events])
+            self.db.commit()
+
+    def monitor_since(self, since: float, limit: int = 5000) -> list[dict]:
+        """Lines from `since` on, oldest first; the newest `limit` of them when there are more."""
+        import json
+        rows = self._q("SELECT ev FROM monitor WHERE ts>=? ORDER BY ts DESC, id DESC LIMIT ?", (since, limit))
+        return [json.loads(r["ev"]) for r in reversed(rows)]
+
+    def prune_monitor(self, before: float) -> int:
+        with self._lock:
+            n = self.db.execute("DELETE FROM monitor WHERE ts<?", (before,)).rowcount
+            self.db.commit()
+            return n
 
     def recent_log(self, limit: int = 200) -> list[dict]:
         return self._q("SELECT * FROM log ORDER BY id DESC LIMIT ?", (limit,))

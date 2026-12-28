@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
@@ -498,6 +498,13 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         h.store.set_qrv(h.cfg.call, req.text)
         h.bus.publish("qrv", call=h.cfg.call, text=req.text)
         return {"ok": True}
+
+    @app.get("/api/monitor", dependencies=A)
+    async def monitor_history(hours: float = Query(gt=0, le=24 * 30), limit: int = Query(5000, ge=1, le=20000)):
+        """Decoded lines from the last `hours` (oldest first), from the station database."""
+        h.station.flush_monitor()
+        return {"events": h.store.monitor_since(__import__("time").time() - hours * 3600, limit),
+                "keep_days": h.station.monitor_keep_days()}
 
     @app.post("/api/beacon", dependencies=A)
     async def beacon(key: str | None = None):

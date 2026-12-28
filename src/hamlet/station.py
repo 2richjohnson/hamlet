@@ -160,6 +160,10 @@ class Station:
         self._next_beacon: dict[str, float] = {}
         from .hold import ConversationHold
         self.hold = ConversationHold()  # scheduled beacons wait while their channel is in conversation (to-do 58)
+        # Decoded history: every monitor line goes to the database in small batches, kept monitor_keep_days
+        self._mon_buf: list[dict] = []
+        self.mon_flush_s = 2.0
+        self.bus.taps.append(lambda ev: self._mon_buf.append(ev) if ev.get("type") == "monitor" else None)
         self._beacon_turn: dict = {}  # (channel, field) -> next text, for alternating beacons
         from .calls import CallDesk
         self.calls = CallDesk(store, cfg.call, log=lambda a, b, text: (self.store.log("call", "call", text),
@@ -176,7 +180,8 @@ class Station:
             every = (ch.status_every or ch.beacon_every) * 60
             last = self._last_beacon(ch.key)
             self._next_beacon[ch.key] = max(now + 60, last + every) if last and every else now + 60
-        coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop(), self._calls_loop(), self._sdr_loop()]
+        coros = [self._outbox_loop(), self._guard_loop(), self._lookup_loop(), self._calls_loop(), self._sdr_loop(),
+                 self._monitor_store_loop()]
         for c in self.cfg.channels:  # another computer's Direwolf (SDR monitor): read only
             if c.kind in ("aprs", "packet") and c.remote:
                 self.remote_kiss[c.key] = False
@@ -2032,6 +2037,34 @@ class Station:
                 s.mode = "menu"
                 self._say(s.port, s.own, call, f"*** {who} stepped away. Leave a message: MSG <text>", kind="unprompted")
                 self.bus.publish("chat", call=call, text="(chat ended: operator away)", dir="sys")
+
+    # ---------------------------------------------------------------- Decoded history
+    def monitor_keep_days(self) -> float:
+        try:
+            return max(0.04, min(30.0, float(self.cfg.console.get("monitor_keep_days", 3))))
+        except (TypeError, ValueError):
+            return 3.0
+
+    def flush_monitor(self) -> None:
+        buf, self._mon_buf = self._mon_buf, []
+        if buf:
+            self.store.add_monitor(buf)
+
+    async def prune_monitor(self) -> int:
+        self.flush_monitor()
+        return self.store.prune_monitor(time.time() - self.monitor_keep_days() * 86400)
+
+    async def _monitor_store_loop(self) -> None:
+        last_prune = 0.0
+        while True:
+            await asyncio.sleep(self.mon_flush_s)
+            try:
+                self.flush_monitor()
+                if time.time() - last_prune > 3600:
+                    last_prune = time.time()
+                    await self.prune_monitor()
+            except Exception as e:  # a full disk mustn't stop the station
+                self.bus.publish("error", text=f"Decoded history: {e!r}")
 
     # ---------------------------------------------------------------- beacons (quiet by default)
     def _turn(self, ch, field: str) -> str:
