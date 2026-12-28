@@ -846,3 +846,19 @@ Everything on it is **receive only**; linger is on.
     VARA's KISS port must be turned on (default 8100). Broadcast-to-ALL announcement waits for a captured VarAC
     broadcast to copy its layout.
 
+64. **RELEASED 0.6.5 2026-12-28** (tag on `419baf9`; PyPI 0.6.5; Windows installer 37722146 B, SHA-256
+    `9ffe3ff0cb2a97f9b24e410921fb0341cfaa5a703fce6086e7c654012c2f48fd`; w4erj.com news post + Download `8ee841d`,
+    deployed; .68 on 0.6.5). Contents: Decoded history (62), VARA Terminal (`3d83e44`), BITRATE labels, refused
+    beacons not logged as sent, VarAC beacon + 500 Hz (63; payload now `21@...`, as every beacon heard), and the
+    fresh-HF-station fixes from Greg's FTDX10 setup on 0.6.4 (`50f4e1c`, tests/test_fresh_radio.py):
+    radio control can point at a pending mode (`rig.channel = "@new:N"`, resolved in `apply_edit`); PTT `RIG ...`
+    on a newly added/changed Direwolf mode without a rigctld unit is a ConfigError (systemd-user only); rigctld's port
+    is waited for before Direwolf restarts; `Applier._dw_why` gets Direwolf's reason from the journal or, when there
+    is none (Pi OS Lite keeps no user journal), by stopping the unit and running `timeout 6 direwolf -t 0 -c conf`;
+    'Retrying Hamlib Rig open' -> "can't reach rigctld for push-to-talk".
+    **Greg's station state:** his FTDX10 mode was pasted by hand into hamlet.toml (direct `plughw:CARD=CODEC,DEV=0`,
+    no ~/.asoundrc), so Direwolf holds the card and JF8Call can't open it (JS8 pill red). Fix: re-pick the sound
+    card in Mode details and Apply on 0.6.5 so the sharing layer is written. FTDX10's CODEC has no ALSA capture
+    control: RX level is the radio's DATA OUT level. Not yet done: HAMLET reading received VarAC beacons from XARA's
+    KISS port (normal modem passes them at ~6 % CPU; measured 2026-12-28); `xara --monitor` costs ~1.8 cores on .68.
+
