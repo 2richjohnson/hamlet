@@ -171,7 +171,7 @@ def test_console_has_five_tabs_plus_setup():
     """Option B (2026-12-27): Dashboard, Operate, Terminal, Traffic, Messages + Setup; Mail and Chat tabs gone."""
     from pathlib import Path
     import re
-    html = (Path(__file__).parent.parent / "src/hamlet/web/static/index.html").read_text()
+    html = (Path(__file__).parent.parent / "src/hamlet/web/static/index.html").read_text(encoding="utf-8")
     nav = html[html.index("<nav"):html.index("</nav>")]
     main = re.findall(r'<button data-(?:t|g)="(\w+)"(?! class="navsub")(?! id="tsim")', nav)
     assert main == ["dash", "op", "term", "traffic", "msg", "setup"]

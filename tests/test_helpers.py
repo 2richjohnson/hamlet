@@ -125,6 +125,7 @@ def _helper(tmp_path) -> Path:
     return s
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the package helper is a Linux sudo script")
 def test_helper_installs_only_its_fixed_bundles(tmp_path):
     s = _helper(tmp_path)
     run = lambda *a: subprocess.run([str(s), *a], capture_output=True, text=True)  # noqa: E731
@@ -153,6 +154,7 @@ def test_sudoers_line_allows_only_the_helper():
             P.sudoers_text(bad)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the package helper is a Linux sudo script")
 def test_setup_checks_sudoers_before_installing_and_stops_on_failure(monkeypatch):
     monkeypatch.setattr(P.sys, "platform", "linux")
     monkeypatch.setattr(P.os, "geteuid", lambda: 1000)
