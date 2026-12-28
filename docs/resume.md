@@ -7,7 +7,11 @@ Paused 2026-12-27 night (00:40Z 12-28) after transmit audio feedback. Older hist
 
 - **Addresses:** unchanged. Main Pi `rich@192.168.1.68` (console `http://192.168.1.68:8090`), SDR monitor Pi
   **.232**. DHCP reservations for both still to do.
-- **Released:** still **0.6.3** on PyPI. main (`849ec5d`) is live on .68. **0.6.4 is overdue.**
+- **Released: 0.6.4** (2026-12-28, tag v0.6.4 at `Release 0.6.4`): PyPI, GitHub release with notes + Windows
+  installer (SHA-256 503c7c6d…a0a7b), w4erj.com news post + Download (`1e952fc`, deployed). .68 runs 0.6.4.
+  Includes to-do 58 **conversation hold** (`13c2e6e`, `hamlet/hold.py`, tests `test_conversation_hold.py`):
+  Dashboard shows "beacon held: in conversation (…)"; not yet seen on a live chat. Windows CI fixed (`973ee73`,
+  `21c3fde` flaky AGW-registration test; the v0.6.4 tag's Windows test run failed on that flake only).
 - **Station state at pause:** FT-991A on **14.105 PKTLSB** (Net 105), power set 30 W, CODEC transmit audio
   **−31 dB** (auto-lower off). hamlet, rigctld, direwolf, direwolf-1 active; jf8call, xara-vara, fldigi inactive.
   The receive-only `vara-listen` on .68 (logging to `~/varalisten/991.jsonl`) stops itself after 12 h.
@@ -787,7 +791,7 @@ Everything on it is **receive only**; linger is on.
     waiting on (`CallDesk.waiting_on`) reach HAMLET whole. Verified in the sim both ways + End. 485 tests.
     Not built: agreement-country list, editable limits, relay between two hamlets.
 
-58. **TO DO (agreed 2026-12-27): conversation hold for beacons and announcements, all modes.** Problem (Rich): the
+58. **BUILT 2026-12-28 (0.6.4): conversation hold for beacons and announcements, all modes.** Problem (Rich): the
     HAMLET advert beacon goes out in the middle of an APRS chat; same risk on packet, JS8 and fldigi modes. Rule, in
     the beacon scheduler (politeness, not the guard): before a scheduled beacon / @ALLCALL / heartbeat / advert, ask
     "is this channel in conversation?" and defer if so. **Counts as conversation, especially Rich's own:** his
