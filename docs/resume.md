@@ -811,3 +811,10 @@ Everything on it is **receive only**; linger is on.
     connect on the calling frequency?); bandwidth (VarAC mostly 500 Hz, ours 2300: per-connect BW?); how a VarAC
     station shows plain text. Winlink RMS stays Pat's job (B2F, not text). First real VARA contact still untested
     (XARA vs genuine VARA).
+
+60. **TO DO (2026-12-28): Windows, find helper programs where they normally install, then a real Windows test.**
+    Today HAMLET only finds fldigi on PATH or in its `programs` folder; the w4erj.com Install page (`406dfcb`) tells
+    Windows users to add `[programs] fldigi = 'C:\...\fldigi.exe'`. Look in Program Files / Program Files (x86)
+    for fldigi (and JS8Call, VARA HF for the status checks). Open question for the test: VARA HF PTT on the 991A's
+    Standard COM port while Direwolf also uses that port's RTS. Then correct the Install page from what happened.
+
