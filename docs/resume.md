@@ -759,17 +759,6 @@ Everything on it is **receive only**; linger is on.
     default off. CW only with the twice-seen rule; skip calls that fail the callsign shape. Small add-on, not a
     subsystem: tests against a fake collector first.
 
-58. **TO DO (agreed 2026-12-27): conversation hold for beacons and announcements, all modes.** Problem (Rich): the
-    HAMLET advert beacon goes out in the middle of an APRS chat; same risk on packet, JS8 and fldigi modes. Rule, in
-    the beacon scheduler (politeness, not the guard): before a scheduled beacon / @ALLCALL / heartbeat / advert, ask
-    "is this channel in conversation?" and defer if so. **Counts as conversation, especially Rich's own:** his
-    messages from Operate/Dashboard or his HT through HAMLET, his terminal/packet or VARA sessions (incoming or
-    outgoing), relay chat, a CALL in progress, a visitor's session, a pending APRS ack, a directed JS8 or keyboard
-    exchange. Send only after the channel is quiet (~3 min APRS/packet, 2-3 cycles JS8); a slot missed during a chat
-    is skipped, not caught up (restart the interval at the chat's end); cap the hold (~1 h, then next quiet moment).
-    Never holds: station ID (it rides in the traffic: APRS/AX.25 frames carry the call, JS8/keyboard overs end
-    "DE W4ERJ", VARA CW ID unchanged), replies, acks. Each mode reports "busy"; HAMLET already knows most of it
-    (sessions, acks, relay chat, CALL). Show "beacon held: in conversation" on the Dashboard. Tests first.
 
     **PIECE 1 BUILT + DEPLOYED to .228 (2026-12-24, `7ff2717`):** Operate v2 = one pane per radio whose current mode is
     JS8/fldigi/APRS (derived from `/api/onair` state; follows Go, never retunes), side by side or one at a time
@@ -797,3 +786,24 @@ Everything on it is **receive only**; linger is on.
     SK…) were dropped as "the program's business", so a JS8 `NO` to a CALL was never heard; now lines from a ham we're
     waiting on (`CallDesk.waiting_on`) reach HAMLET whole. Verified in the sim both ways + End. 485 tests.
     Not built: agreement-country list, editable limits, relay between two hamlets.
+
+58. **TO DO (agreed 2026-12-27): conversation hold for beacons and announcements, all modes.** Problem (Rich): the
+    HAMLET advert beacon goes out in the middle of an APRS chat; same risk on packet, JS8 and fldigi modes. Rule, in
+    the beacon scheduler (politeness, not the guard): before a scheduled beacon / @ALLCALL / heartbeat / advert, ask
+    "is this channel in conversation?" and defer if so. **Counts as conversation, especially Rich's own:** his
+    messages from Operate/Dashboard or his HT through HAMLET, his terminal/packet or VARA sessions (incoming or
+    outgoing), relay chat, a CALL in progress, a visitor's session, a pending APRS ack, a directed JS8 or keyboard
+    exchange. Send only after the channel is quiet (~3 min APRS/packet, 2-3 cycles JS8); a slot missed during a chat
+    is skipped, not caught up (restart the interval at the chat's end); cap the hold (~1 h, then next quiet moment).
+    Never holds: station ID (it rides in the traffic: APRS/AX.25 frames carry the call, JS8/keyboard overs end
+    "DE W4ERJ", VARA CW ID unchanged), replies, acks. Each mode reports "busy"; HAMLET already knows most of it
+    (sessions, acks, relay chat, CALL). Show "beacon held: in conversation" on the Dashboard. Tests first.
+
+59. **TO DO (agreed 2026-12-28): Answer a VARA CQ in one click.** Today: Dashboard Go to the radio's VARA pick (14.105 /
+    7.105 USB), then Terminal tab -> VARA channel -> call -> Connect. Wanted: an **Answer** button on a VarAC CQ line in
+    Traffic/Operate (from the 991 or the `varasdr` SDR feed) that offers Go to VARA on a radio that can transmit (with
+    the usual band/mode warning and confirm), then connects to the caller and opens the Terminal session. Same for a
+    heard VARA BBS/node ("Connect"). Open questions to settle first: VarAC's CQ moves the QSO to a slot (follow it, or
+    connect on the calling frequency?); bandwidth (VarAC mostly 500 Hz, ours 2300: per-connect BW?); how a VarAC
+    station shows plain text. Winlink RMS stays Pat's job (B2F, not text). First real VARA contact still untested
+    (XARA vs genuine VARA).
