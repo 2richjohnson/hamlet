@@ -101,7 +101,7 @@ async def test_station_talks_to_each_radios_direwolf(tmp_path):
     try:
         await until(lambda: all(h.station.dw_up.get(i, {}).get("kiss") and h.station.dw_up[i].get("agw")
                                 for i in (0, 1)), timeout=15)
-        assert (0, "W4ERJ-7") in b.registered                       # HF packet registered on the FT-991A's Direwolf
+        await until(lambda: (0, "W4ERJ-7") in b.registered)         # HF packet registered on the FT-991A's Direwolf
         await b.rx_raw(0, "K4HF", "BEACON", b"hf test")              # heard on the FT-991A's Direwolf, channel 0...
         await until(lambda: h.store.last_heard("K4HF") is not None)
         assert h.store.last_heard("K4HF")["channel"] == "net105"     # ...is the HF packet mode, not APRS
