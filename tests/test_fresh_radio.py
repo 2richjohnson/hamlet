@@ -4,6 +4,8 @@ What went wrong: Add a radio with PTT 'CAT via rigctld' -> Apply -> Direwolf sat
 (no rigctld yet: radio control can only be added to a saved mode) -> 'Direwolf didn't come back up' -> rolled back,
 with no reason shown because Pi OS Lite keeps no user journal.
 """
+import sys
+
 import pytest
 
 from hamlet.config import ConfigError, parse_config
@@ -66,6 +68,7 @@ async def test_rigctld_is_up_before_direwolf_restarts(tmp_path, monkeypatch):
     assert i < j
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux user services (systemd) behaviour")
 @pytest.mark.parametrize("says, want", [
     ("Dire Wolf version 1.7\nRetrying Hamlib Rig open...\nRetrying Hamlib Rig open...", "rigctld"),
     ("Dire Wolf version 1.7\nCould not open audio device plughw:CARD=CODEC,DEV=0 for input\nDevice or resource busy",
