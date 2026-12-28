@@ -138,6 +138,10 @@ class TextReq(BaseModel):
     text: str
 
 
+class VaracReq(BaseModel):
+    every: float = 0
+
+
 class ConnectReq(BaseModel):
     port: int
     call: str
@@ -354,7 +358,7 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
                           "freq": x.freq, "path": x.path, "status": x.status, "status_every": x.status_every,
                           "status_more": x.status_more, "beacon_more": x.beacon_more,
                           "beacon": x.beacon, "beacon_every": x.beacon_every, "net": h.station.net_of(x.key),
-                          "modem": x.modem, "waterfall": monitor_ok(x), "carrier": x.carrier, "preset": x.preset, "bw": x.bw,
+                          "modem": x.modem, "varac_every": x.varac_every, "waterfall": monitor_ok(x), "carrier": x.carrier, "preset": x.preset, "bw": x.bw,
                           "on_rig": bool(h.rig and getattr(h.rig, "on_rig", None) and h.rig.on_rig(x)),
                           "ptt": x.ptt, "audio": x.audio, "receive_only": x.receive_only, "band": x.band,
                           "sdr_band": next((m["band"] for m in h.station.sdr_monitors() if x.key in m["channels"]), None),
@@ -524,6 +528,38 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
             raise HTTPException(409, "the modem is transmitting right now")
         await h.station._do_id(ch, "sent from the console")
         return {"ok": True}
+
+    @app.post("/api/vara/{key}/varac", dependencies=A)
+    async def varac_beacon_now(key: str):
+        """Send a VarAC beacon (call + grid) now on a VARA mode: operator action, then a CW ID."""
+        if key not in h.station.vara:
+            raise HTTPException(404, f"no VARA mode {key}")
+        h.station.guard.activity()  # pressed at the console: the operator is here
+        ok, why = await h.station.varac_beacon(h.cfg.channel(key), manual=True)
+        if not ok:
+            raise HTTPException(409, why)
+        return {"ok": True, "text": why}
+
+    @app.put("/api/channel/{key}/varac", dependencies=A)
+    def set_varac(key: str, req: VaracReq):
+        """VarAC beacon schedule for a VARA mode: every N minutes (0 = off, else 15+), attended only."""
+        from ..config_edit import set_channel_fields
+        try:
+            ch = h.cfg.channel(key)
+        except KeyError:
+            raise HTTPException(404, f"no mode {key}")
+        if ch.kind != "vara":
+            raise HTTPException(400, "VarAC beacons are for VARA modes")
+        if req.every and req.every < 15:
+            raise HTTPException(400, "VarAC beacons at most every 15 minutes (0 = off)")
+        if h.cfg.path is not None:
+            new = set_channel_fields(h.cfg.path.read_text(), key, {"varac_every": req.every})
+            tmp = h.cfg.path.with_suffix(".tmp")
+            tmp.write_text(new)
+            tmp.replace(h.cfg.path)
+        ch.varac_every = req.every
+        h.station._varac_next.pop(key, None)
+        return {"ok": True, "every": req.every}
 
     @app.put("/api/channel/{key}/beacon", dependencies=A)
     def set_beacon(key: str, req: BeaconReq):

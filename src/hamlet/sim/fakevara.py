@@ -20,6 +20,8 @@ class FakeVara:
         self.answer_calls = True
         self._cw = self._dw = None
         self._servers = []
+        self.kiss: list[tuple[int, bytes]] = []  # (command, payload) frames sent to our KISS port (broadcasts)
+        self.kiss_port = 0
 
     async def start(self) -> None:
         s1 = await asyncio.start_server(self._cmd_client, self.host, self.port)
@@ -30,7 +32,25 @@ class FakeVara:
             s1.close()
             self.port = 0
             return await self.start()
-        self._servers = [s1, s2]
+        s3 = await asyncio.start_server(self._kiss_client, self.host, 0)
+        self.kiss_port = s3.sockets[0].getsockname()[1]
+        self._servers = [s1, s2, s3]
+
+    async def _kiss_client(self, r, w) -> None:
+        buf = b""
+        while chunk := await r.read(1024):
+            buf += chunk
+            while buf.count(b"\xc0") >= 2:
+                a = buf.index(b"\xc0")
+                b = buf.index(b"\xc0", a + 1)
+                fr, buf = buf[a + 1:b], buf[b + 1:]
+                if not fr:
+                    buf = b"\xc0" + buf
+                    continue
+                data = fr[1:].replace(b"\xdb\xdc", b"\xc0").replace(b"\xdb\xdd", b"\xdb")
+                self.kiss.append((fr[0] & 0x0F, data))
+                self._say("PTT ON")
+                self._say("PTT OFF")
 
     async def stop(self) -> None:
         for w in (self._cw, self._dw):

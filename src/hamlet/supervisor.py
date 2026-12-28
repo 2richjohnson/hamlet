@@ -64,7 +64,8 @@ def xara_args(cfg: Config, ch) -> list[str]:
     """XARA's command line for a vara channel, from its configuration."""
     from .audio_share import device_for, shared
     from .hostos import is_alsa_name
-    args = ["--call", ch.call, "--addr", "127.0.0.1", "--port", str(ch.api_port or 8300), "--kiss-port", "off"]
+    kp = ch.kiss_port or (ch.api_port or 8300) - 200  # VarAC beacons go out as KISS broadcasts
+    args = ["--call", ch.call, "--addr", "127.0.0.1", "--port", str(ch.api_port or 8300), "--kiss-port", str(kp)]
     args += ["--hf", str(ch.bw)] if ch.band == "hf" else ["--fm", "narrow"]
     if ch.audio:
         dev = device_for(ch) if (shared(cfg) and is_alsa_name(ch.audio)) else ch.audio

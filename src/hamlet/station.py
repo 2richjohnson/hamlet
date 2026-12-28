@@ -172,6 +172,8 @@ class Station:
         self.hold = ConversationHold()  # scheduled beacons wait while their channel is in conversation (to-do 58)
         # Decoded history: every monitor line goes to the database in small batches, kept monitor_keep_days
         self._mon_buf: list[dict] = []
+        self._vara_busy_at: dict[str, float] = {}  # VARA channel -> last time the frequency was busy (BUSY ON/OFF)
+        self._varac_next: dict[str, float] = {}     # VARA channel -> next scheduled VarAC beacon
         self.mon_flush_s = 2.0
         self.bus.taps.append(lambda ev: self._mon_buf.append(ev) if ev.get("type") == "monitor" else None)
         self._beacon_turn: dict = {}  # (channel, field) -> next text, for alternating beacons
@@ -213,7 +215,7 @@ class Station:
                 coros.append(self._vara_mon_loop(c))
             elif c.kind == "vara":
                 self.vara[c.key] = VaraLink(c.host, c.api_port or 8300, c.call, c.bw if c.band == "hf" else 0,
-                                            on_event=lambda ev, ch=c: self._on_vara(ch, ev))
+                                            on_event=lambda ev, ch=c: self._on_vara(ch, ev), kiss_port=c.kiss_port)
                 self.vara_state[c.key] = {"up": False, "listening": False, "why": "modem not connected yet",
                                           "remote": "", "ptt": False, "busy": False, "sn": None, "bitrate": None,
                                           "bw_now": c.bw}
@@ -1893,6 +1895,81 @@ class Station:
         dev = device_for(ch) if shared(self.cfg) and is_alsa_name(ch.audio) else ch.audio
         await send_id(text, dev, ptt_for(ch.ptt))
 
+    def _vara_dial(self, ch: Channel) -> float | None:
+        from .guard import mhz
+        real = self.guard.actual_mhz(ch)
+        return real if real is not None else mhz(ch.freq)
+
+    def _vara_cq_bw(self, ch: Channel) -> int:
+        """VarAC's code of behaviour: 500 Hz on the calling frequencies and their slots (never wider than the mode)."""
+        from .vara import on_varac_calling
+        return 500 if ch.bw > 500 and on_varac_calling(self._vara_dial(ch)) else ch.bw
+
+    async def varac_beacon(self, ch: Channel, manual: bool = False) -> tuple[bool, str]:
+        """A VarAC advanced beacon (call + grid) as a KISS broadcast through the modem, then a CW ID.
+        Manual: refused while the frequency is busy. Scheduled: attended only, after 30 s of clear frequency."""
+        from .vara import varac_beacon_payload
+        link = self.vara.get(ch.key)
+        if link is None or not link.up:
+            return False, "the VARA modem isn't running"
+        if link.connected:
+            return False, f"in a session with {link.connected}"
+        if not link.kiss_port:
+            return False, "this VARA mode has no KISS port (kiss_port)"
+        st = self.vara_state.get(ch.key, {})
+        if st.get("busy"):
+            return False, "the frequency is busy: try again in a moment"
+        if not manual:
+            if self.guard.state() != "attended":
+                return False, "unattended: VarAC beacons only go while you're at the station"
+            if time.time() - self._vara_busy_at.get(ch.key, 0) < 30:
+                return False, "waiting for 30 s of clear frequency"
+        try:
+            payload = varac_beacon_payload(ch.call, self.cfg.grid)
+        except ValueError as e:
+            return False, str(e)
+        if not self._allowed(ch, "beacon", payload):
+            return False, "refused by the compliance guard (see the log)"
+        bw = self._vara_cq_bw(ch)
+        if bw != ch.bw:
+            link.cmd(f"BW{bw}")
+            st["bw_now"] = bw
+        ev = self._ptt_seen[ch.key] = asyncio.Event()
+        try:
+            await link.kiss_send(2, payload)
+        except OSError as e:
+            if bw != ch.bw:
+                link.cmd(f"BW{ch.bw}")
+                st["bw_now"] = ch.bw
+            return False, f"couldn't reach the modem's KISS port {link.kiss_port}: {e}"
+        text = f"VarAC beacon {payload.decode().strip()[3:9]} ({bw} Hz)"
+        self.store.log(ch.key, "beacon", text)
+        self._vara_monitor(ch, text, d="tx", src=ch.call, dst="BEACON")
+
+        async def then():
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(ev.wait(), 20)  # sent (PTT off)
+            if bw != ch.bw and not link.connected:
+                link.cmd(f"BW{ch.bw}")
+                st["bw_now"] = ch.bw
+            await asyncio.sleep(0.5)
+            if not link.connected:
+                await self._do_id(ch, "after VarAC beacon")
+        asyncio.get_running_loop().create_task(then())
+        return True, text
+
+    async def _varac_tick(self, now: float) -> None:
+        for ch in self.cfg.channels:
+            if ch.kind != "vara" or not ch.varac_every or ch.receive_only or self.cfg.listen_only:
+                continue
+            if now < self._varac_next.get(ch.key, 0):
+                continue
+            if self.hold.busy(ch.key, "vara", self._convo_active(ch), now):
+                continue  # in conversation: wait (to-do 58)
+            ok, _ = await self.varac_beacon(ch)
+            if ok:
+                self._varac_next[ch.key] = now + ch.varac_every * 60
+
     def _vara_cq(self, ch: Channel) -> bool:
         """VARA beacon: a CQ frame (callsign and bandwidth only; callers get the microsite), then a CW ID."""
         link = self.vara.get(ch.key)
@@ -1905,9 +1982,10 @@ class Station:
         if not self._allowed(ch, "beacon", None):
             return False
         ev = self._ptt_seen[ch.key] = asyncio.Event()
-        link.cmd(f"CQFRAME {ch.call} {ch.bw}")
-        self.store.log(ch.key, "beacon", f"VARA CQ {ch.call} {ch.bw}")
-        self._vara_monitor(ch, f"CQ (VARA {ch.bw} Hz beacon)", d="tx", src=ch.call, dst="CQ")
+        bw = self._vara_cq_bw(ch)
+        link.cmd(f"CQFRAME {ch.call} {bw}")
+        self.store.log(ch.key, "beacon", f"VARA CQ {ch.call} {bw}")
+        self._vara_monitor(ch, f"CQ (VARA {bw} Hz beacon)", d="tx", src=ch.call, dst="CQ")
 
         async def then_id():
             with contextlib.suppress(asyncio.TimeoutError):
@@ -1992,6 +2070,7 @@ class Station:
             self.bus.publish("link", link=ch.key, tx=ev.on, channel=ch.key)
         elif k == "busy":
             st["busy"] = ev.on
+            self._vara_busy_at[ch.key] = time.time()
         elif k == "sn":
             st["sn"] = ev.value
         elif k == "bitrate":  # the modem's own report on how fast it sent / is receiving: not a station heard
@@ -2148,6 +2227,10 @@ class Station:
         while True:
             now = time.time()
             await self._beacon_tick(now)
+            try:
+                await self._varac_tick(now)
+            except Exception as e:  # never let it stop the beacon loop
+                self.bus.publish("error", text=f"VarAC beacon: {e!r}")
             try:
                 self.js8_visible_tick(now)
             except Exception as e:  # never let it stop the beacon loop

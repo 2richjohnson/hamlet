@@ -54,6 +54,33 @@ def parse(line: str) -> VaraEvent:
     return VaraEvent("line", u)
 
 
+# VarAC conventions (VarAC's own docs; HTCommander's write-up of the advanced beacon)
+VARAC_CALLING_MHZ = (3.595, 7.105, 10.133, 14.105, 18.106, 21.105, 24.927, 28.105, 50.330)
+VARAC_SLOT_KHZ, VARAC_SLOTS = 0.75, 5  # ten slots, five each side of the calling frequency, 750 Hz apart
+
+
+def on_varac_calling(mhz: float | None) -> bool:
+    """On a VarAC calling frequency or one of its slots, where VarAC asks for 500 Hz."""
+    if mhz is None:
+        return False
+    return any(abs(mhz - f) <= (VARAC_SLOTS * VARAC_SLOT_KHZ + 0.2) / 1000 for f in VARAC_CALLING_MHZ)
+
+
+def varac_beacon_payload(call: str, grid: str) -> bytes:
+    """VarAC's advanced beacon: '2', '0', status '@' (no services claimed), 6-char grid, callsign, 20 bytes."""
+    g = (grid or "").strip()
+    if len(g) < 4:
+        raise ValueError("a VarAC beacon needs your grid ([station] grid, e.g. EM93cs)")
+    g6 = g[:4].upper() + (g[4:6].lower() if len(g) >= 6 else "ll")  # 4 characters: the middle of the square
+    body = f"20@{g6}{call.upper().split('-')[0][:7]}"
+    return body.ljust(20).encode("ascii")
+
+
+def kiss_frame(cmd: int, payload: bytes, port: int = 0) -> bytes:
+    esc = payload.replace(b"\xdb", b"\xdb\xdd").replace(b"\xc0", b"\xdb\xdc")
+    return b"\xc0" + bytes([(port << 4) | cmd]) + esc + b"\xc0"
+
+
 @dataclass
 class VaraLink:
     host: str
@@ -61,6 +88,7 @@ class VaraLink:
     mycall: str
     bw: int = 2300  # HF bandwidth; 0 = don't send (VARA FM)
     on_event: object = None  # callable(VaraEvent)
+    kiss_port: int = 0  # the modem's KISS port: unconnected broadcasts (VarAC beacons); 0 = none
     up: bool = False
     listening: bool | None = None
     connected: str = ""  # remote call while a session is up
@@ -100,6 +128,18 @@ class VaraLink:
 
     def connect(self, remote: str) -> None:
         self.cmd(f"CONNECT {self.mycall} {remote.upper()}")
+
+    async def kiss_send(self, cmd: int, payload: bytes) -> None:
+        """One KISS frame to the modem's KISS port (sent as a VARA broadcast)."""
+        if not self.kiss_port:
+            raise OSError("this VARA modem has no KISS port")
+        _, w = await asyncio.wait_for(asyncio.open_connection(self.host, self.kiss_port), 5)
+        try:
+            w.write(kiss_frame(cmd, payload))
+            await w.drain()
+            await asyncio.sleep(0.2)
+        finally:
+            w.close()
 
     def disconnect(self, abort: bool = False) -> None:
         self.cmd("ABORT" if abort else "DISCONNECT")

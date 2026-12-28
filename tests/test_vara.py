@@ -171,7 +171,7 @@ def test_xara_command_line_from_the_channel():
     a = xara_args(cfg, cfg.channel("vara"))
     assert a[:2] == ["--call", "W4ERJ"] and "--hf" in a and a[a.index("--hf") + 1] == "2300"
     assert a[a.index("--capture") + 1] == "hamlet_vara" and a[a.index("--ptt") + 1] == "rigctld:127.0.0.1:4532"
-    assert "--radio" in a and a[a.index("--kiss-port") + 1] == "off"
+    assert "--radio" in a and a[a.index("--kiss-port") + 1] == "8100"  # VarAC beacons go out as KISS broadcasts
     lo = parse_config(text.replace("grid = \"EM93\"", "grid = \"EM93\"\nlisten_only = true"))
     assert "--radio" not in xara_args(lo, lo.channel("vara"))  # listen-only: XARA can't key the radio at all
     assert "ExecStart=%h/bin/xara --call W4ERJ" in xara_unit(cfg, cfg.channel("vara"))
@@ -273,8 +273,8 @@ async def test_cq_beacon_then_cw_id(st):
     h, dw, vara = st
     sent = _record_ids(h)
     await until(lambda: vara.listening)
-    await h.station.beacon_now("vara", manual=True)  # 14.105 USB, 2300 Hz: inside the segment
-    await until(lambda: "CQFRAME W4ERJ 2300" in vara.cmds)
+    await h.station.beacon_now("vara", manual=True)  # 14.105 USB: a VarAC calling frequency, so the CQ goes at 500
+    await until(lambda: "CQFRAME W4ERJ 500" in vara.cmds)
     await until(lambda: sent == [("vara", "W4ERJ")], timeout=20)
 
 

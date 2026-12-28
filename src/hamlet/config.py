@@ -61,6 +61,8 @@ class Channel:
     preset: str = ""  # keyboard: which mode (psk31, olivia-8-250, rtty45...: hamlet.keyboard.MODES)
     carrier: int = 1500  # keyboard: audio offset (Hz) the mode sits at above the dial
     rsid: bool = False  # keyboard, receive-only: let fldigi follow RSID bursts to other formats of the same mode
+    kiss_port: int = 0  # vara: the modem's KISS port for broadcasts (default command port - 200: 8300 -> 8100)
+    varac_every: float = 0  # vara: VarAC beacon every N minutes (0 = off, else 15+), attended only
     monitor: str = ""  # waterfall/🔊 audio from another computer: "tcp://host:port/name" (SDR monitor Pi)
     force_remote: bool = False  # remote = true: treat as another computer's even at a local address (SSH tunnel, tests)
 
@@ -287,13 +289,19 @@ def parse_config(text: str, path: Path | None = None) -> Config:
                      driver=c.get("driver", "js8call"), url=c.get("url", ""),
                      receive_only=bool(c.get("receive_only", False)), bw=int(c.get("bw", 2300)),
                      preset=str(c.get("preset", "")).lower(), carrier=int(c.get("carrier", 1500)),
-                     rsid=bool(c.get("rsid", False)),
+                     rsid=bool(c.get("rsid", False)), kiss_port=int(c.get("kiss_port", 0)),
+                     varac_every=float(c.get("varac_every", 0)),
                      monitor=str(c.get("monitor", "")), force_remote=bool(c.get("remote", False)))
         if ch.kind == "vara":
             if "driver" not in c:
                 ch.driver = "xara"
             if not ch.api_port:
                 ch.api_port = 8300
+            if not ch.kiss_port:
+                ch.kiss_port = ch.api_port - 200
+            if ch.varac_every and ch.varac_every < 15:
+                raise ConfigError(f"channel {ch.key}: varac_every = {ch.varac_every:g}: VarAC beacons at most every 15 "
+                                  "minutes (0 = off)")
             if ch.driver == "monitor" and not (ch.receive_only and ch.monitor.startswith("tcp://")):
                 raise ConfigError(f"channel {ch.key}: driver = \"monitor\" is an SDR monitor's VARA listener: it needs "
                                   "receive_only = true and monitor = \"tcp://host:port/vara\"")

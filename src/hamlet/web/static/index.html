@@ -641,7 +641,8 @@ body.nd-room main{padding-bottom:220px}
     <div class="row small"><b>VARA</b>
       <label title="VarAC stations mostly run 500 Hz. Never wider than this mode's own bandwidth (set in Setup → Radios): the compliance guard checks the band edges with it">Bandwidth for this call
         <select id="tbw"></select></label>
-      <button class="btn" id="tvcq" title="Send this mode's VARA CQ now (callsign and bandwidth), then the CW ID. The guard decides, as for any CQ">Send CQ</button>
+      <button class="btn" id="tvcq" title="Send this mode's VARA CQ now (callsign and bandwidth), then the CW ID. The guard decides, as for any CQ. 500 Hz on VarAC calling frequencies">Send CQ</button>
+      <button class="btn" id="tvbeacon" title="A VarAC beacon (your call and grid) for VarAC stations' 'last heard beacons' list, then the CW ID. 500 Hz on VarAC calling frequencies; not while the frequency is busy">Send VarAC beacon</button>
       <button class="btn warn" id="tvabort" title="Drop the link at once, without the polite disconnect (when a link is stuck or the band has gone)">Abort</button>
     </div>
     <div class="small mono" id="tvlink" style="margin-top:6px"></div>
@@ -1091,7 +1092,9 @@ function renderChans() {
     const ball = [btext || "", ...((c.kind === "aprs" ? c.status_more : c.beacon_more) || [])].filter((t, i) => t || i === 0).join("\n");
     return `<div class="mline ${c.kind}"><div class="mrow"><b>${esc(oaTitle(c))}</b><span class="mono small">${esc(c.call)}${c.path.length ? " <span class='muted'>via " + esc(c.path.join(",")) + "</span>" : ""}</span>
       <span class="small muted">${bkh}</span></div>
-      ${c.kind === "vara" ? `<details><summary>CQ &amp; ID</summary>
+      ${c.kind === "vara" ? `<details><summary>CQ, VarAC beacon &amp; ID</summary>
+        <div class="row small" style="margin-top:6px" title="VarAC stations list it under 'last heard beacons' (your call and grid). VarAC's rules: every 15 min at most, after 30 s of clear frequency; HAMLET adds: only while you're at the station">VarAC beacon every <input id="vb-${c.key}" type="number" min="0" step="5" value="${c.varac_every || 0}" style="width:70px"> min (0 = off, 15+, attended only)
+          <button class="btn" onclick="varacEvery('${c.key}')">Save</button><button class="btn" onclick="varacNow('${c.key}')">Send VarAC beacon now</button></div>
         <div class="row small" style="margin-top:6px">CQ every <input id="be-${c.key}" type="number" min="0" step="5" value="${c.beacon_every}" style="width:70px"> min (0 = off)
           <span class="spacer"></span><button class="btn pri" onclick="saveBeacon('${c.key}')">Save</button></div>
         <div class="row" style="margin-top:6px"><button class="btn" onclick="api('/api/beacon?key=${c.key}',{method:'POST'}).then(()=>toast('CQ sent on ${esc(c.name)}'))">Send CQ now</button>
@@ -1389,6 +1392,16 @@ function termVara() {  // the VARA card: shown when the Terminal's radio mode is
   $("#tvabort").disabled = !v.remote && !termCall;
 }
 $("#tvcq").onclick = () => { const ch = termChan(); if (ch) api(`/api/beacon?key=${ch.key}`, {method:"POST"}).then(() => toast(`CQ asked for on ${ch.name} (the guard decides; see the log)`)).catch(e => toast(e.message)); };
+async function varacNow(key) {
+  try { const r = await api(`/api/vara/${key}/varac`, {method:"POST"}); toast("Sent: " + r.text); }
+  catch (e) { toast("VarAC beacon not sent: " + e.message); }
+}
+async function varacEvery(key) {
+  try { const r = await api(`/api/channel/${key}/varac`, {method:"PUT", json:{every:+$("#vb-" + key).value || 0}});
+        toast(r.every ? `VarAC beacon every ${r.every} min while you're at the station` : "VarAC beacon schedule off"); refresh(); }
+  catch (e) { toast(e.message); }
+}
+$("#tvbeacon").onclick = () => { const ch = termChan(); if (ch) varacNow(ch.key); };
 $("#tvabort").onclick = () => termCall && api(`/api/term/${termCall}/close?abort=true`, {method:"POST"});
 setInterval(() => { const ch = termChan(); if (ch && ch.kind === "vara" && $("#term").classList.contains("on")) soon(); }, 5000);
 async function termQuick() {
