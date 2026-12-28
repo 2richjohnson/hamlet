@@ -833,3 +833,16 @@ Everything on it is **receive only**; linger is on.
     de-duplicated against the live feed; Clear only clears the screen. Measured on .68: ~9,400 lines/day, ~2.5 MB/day.
     Closes old item 7 ("Monitor history across restarts").
 
+63. **BUILT 2026-12-28 (main `417b024`, live on .68; not sent on the air yet): VarAC beacon + 500 Hz on VarAC
+    calling frequencies.** `vara.varac_beacon_payload` = `20@<grid6><call>` padded to 20 bytes (status '@' = no
+    services claimed; meaning of the '0' and of the service bits unknown), sent as KISS command 2 to XARA's KISS port
+    (`kiss_port`, default command port - 200 = 8100; `xara_args` now `--kiss-port 8100`; .68 unit edited by hand,
+    backup `xara-vara.service.pre-kiss`, XARA restarted while idle). `Station.varac_beacon` (manual: not while BUSY;
+    scheduled `varac_every` 15+ min: attended only, 30 s clear since the last BUSY, conversation hold), BW500 around
+    it on calling freqs, CW ID after. CQFRAME bw = 500 on `on_varac_calling` (3.595/7.105/10.133/14.105/... +/-5 slots
+    of 750 Hz). UI: Terminal VARA card "Send VarAC beacon"; Dashboard "CQ, VarAC beacon & ID". Station grid is
+    "EM93" so the beacon says EM93ll (middle of the square) until [station] grid = "EM93cs". Check with the SDR
+    monitor (40/20 m) that our beacon decodes as a VarAC beacon, and ideally a VarAC user's list. Windows/real VARA:
+    VARA's KISS port must be turned on (default 8100). Broadcast-to-ALL announcement waits for a captured VarAC
+    broadcast to copy its layout.
+
