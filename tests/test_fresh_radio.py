@@ -88,3 +88,32 @@ async def test_rollback_says_why_without_a_journal(tmp_path, monkeypatch, says, 
 
 def test_varac_beacon_type_is_21_like_the_ones_heard():
     assert varac_beacon_payload("W4ERJ", "EM93cs") == b"21@EM93csW4ERJ      "
+
+
+CW_SDR = """
+[[channel]]
+key = "cwsdr"
+name = "CW 20 m (SDR monitor)"
+kind = "keyboard"
+port = 20
+call = "W4TST"
+freq = "14.0593 USB"
+driver = "fldigi"
+preset = "cw"
+carrier = 700
+host = "192.168.1.232"
+api_port = 7364
+receive_only = true
+"""
+
+
+def test_apply_keeps_a_listen_only_cw_decoder_on_cw():
+    """Rich, 2026-12-28: adding a mode rewrote the CW SDR decoder to PSK31. The Mode details list has no CW (it's
+    listen-only), so the form sent its first entry; Apply must not turn a decode-only mode into a sending one."""
+    from test_radios import edit_of
+    text = STARTER.replace('call = "N0CALL"', 'call = "W4TST"', 1) + CW_SDR
+    e = edit_of(text)
+    for c in e["channels"]:
+        if c["key"] == "cwsdr":
+            c["preset"] = "psk31"  # what the 0.6.5 form sent
+    assert parse_config(apply_edit(text, e)).channel("cwsdr").preset == "cw"

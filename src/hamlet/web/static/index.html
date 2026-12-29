@@ -2899,6 +2899,7 @@ function radRender() {
     ${c.kind === "vara" ? `<label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="r-${c.key}-bw" style="display:block;margin-top:3px">
       ${[500, 2300, 2750].map(b => `<option value="${b}" ${b === c.bw ? "selected" : ""}>${b} Hz${b === 500 ? " (may answer unattended outside the segments)" : ""}</option>`).join("")}</select></label>` : ""}
     ${c.kind === "keyboard" ? `<label class="small" style="display:block;margin-top:8px">Mode<select id="r-${c.key}-preset" style="display:block;margin-top:3px">
+      ${(RAD.keyboard_modes || []).some(m => m.key === c.preset) ? "" : `<option value="${esc(c.preset)}" selected>${esc(c.preset.toUpperCase())} (listen only)</option>`}
       ${(RAD.keyboard_modes || []).map(m => `<option value="${m.key}" ${m.key === c.preset ? "selected" : ""}>${esc(m.label)} (${m.bw} Hz)</option>`).join("")}</select></label>
       ${fld(`r-${c.key}-carrier`, "Audio offset (Hz)", c.carrier, 'type="number" min="200" max="2800" step="10"', "Where on the waterfall the mode sits. 1500 is the usual place.")}
       ${devsel(`r-${c.key}-audio`, "Sound card", c.audio, "audio")}

@@ -107,6 +107,8 @@ def apply_edit(text: str, edit: dict) -> str:
                 from .keyboard import MODES as KM
                 if c[f] not in KM:
                     raise ConfigError(f"{ch.name}: mode must be one of {', '.join(KM)}")
+                if ch.preset in KM and KM[ch.preset].rx_only and not KM[c[f]].rx_only:
+                    continue  # a decode-only mode (CW) isn't in the form's list: keep it, never make it a sending one
                 if c[f] != ch.preset:
                     fields["preset"] = c[f]
                 continue
