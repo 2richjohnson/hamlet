@@ -2897,6 +2897,8 @@ function radRender() {
     ${fld(`r-${c.key}-name`, "Name", c.name)}
     ${fld(`r-${c.key}-call`, "Callsign-SSID", c.call, 'style="text-transform:uppercase"')}
     ${fld(`r-${c.key}-freq`, "Frequency (where this mode runs)", c.freq, "", "e.g. 144.390 or 14.105 LSB. Several are fine: 7.105 USB, 14.105 USB. The transmit gate uses it to pick the Part 97 rules.")}
+    ${/LSB|USB/i.test(c.freq || "") ? fld(`r-${c.key}-width`, "Filter width (Hz)", c.width || "", `type="number" min="200" max="4000" step="100" placeholder="${c.width_default || (c.modem === 300 ? 1200 : 3000)}"`,
+        "What Go sets the radio's filter to for this mode. Empty = the default shown. JS8: 2000 keeps the FT4 band (14.080+) out.") : ""}
     ${c.kind === "vara" ? `<label class="small" style="display:block;margin-top:8px">VARA bandwidth<select id="r-${c.key}-bw" style="display:block;margin-top:3px">
       ${[500, 2300, 2750].map(b => `<option value="${b}" ${b === c.bw ? "selected" : ""}>${b} Hz${b === 500 ? " (may answer unattended outside the segments)" : ""}</option>`).join("")}</select></label>` : ""}
     ${c.kind === "keyboard" ? `<label class="small" style="display:block;margin-top:8px">Mode<select id="r-${c.key}-preset" style="display:block;margin-top:3px">
@@ -3481,6 +3483,7 @@ function radCollect() {
   const v = id => { const el = $("#" + id); if (!el) return undefined; return el.value === "__other" ? ($("#" + id + "-o").value || "").trim() : el.value; };
   const chans = RAD.channels.map(c => {
     const o = {key: c.key, name: v(`r-${c.key}-name`), call: v(`r-${c.key}-call`), freq: v(`r-${c.key}-freq`)};
+    if ($(`#r-${c.key}-width`)) o.width = +v(`r-${c.key}-width`) || 0;
     if (c.kind !== "js8") Object.assign(o, {audio: v(`r-${c.key}-audio`), ptt: v(`r-${c.key}-ptt`)});
     if (c.kind !== "js8" && c.kind !== "vara" && c.kind !== "keyboard") o.modem = +v(`r-${c.key}-modem`);
     if (c.kind === "keyboard") Object.assign(o, {preset: v(`r-${c.key}-preset`), carrier: +v(`r-${c.key}-carrier`)});

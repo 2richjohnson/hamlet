@@ -140,7 +140,8 @@ class Rig:
         return None
 
     # ------------------------------------------------------------ writes
-    async def tune(self, hz: int, mode: str | None = None) -> dict:
+    async def tune(self, hz: int, mode: str | None = None, width: int | None = None) -> dict:
+        """Frequency, then mode with a filter width: `width` Hz, else the mode's own (PASSBAND)."""
         if not 1_800_000 <= hz <= 450_000_000:
             raise RigError("frequency out of range")
         if mode and mode not in MODES:
@@ -156,7 +157,7 @@ class Rig:
             if new_band:
                 await asyncio.sleep(self.settle_s)
             for attempt in range(4):
-                await self._cmd(f"M {mode} {PASSBAND.get(mode, 0)}")
+                await self._cmd(f"M {mode} {width or PASSBAND.get(mode, 0)}")
                 await asyncio.sleep(self.settle_s if attempt else self.settle_s / 2)
                 if (await self._cmd("m", 2))[0].strip() == mode:
                     break

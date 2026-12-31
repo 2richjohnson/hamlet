@@ -50,6 +50,16 @@ def program_of(ch) -> str | None:
     return None
 
 
+WIDTH_DEFAULT = {"js8": 2000}  # Hz. JS8 at 3 kHz let the FT4 band (14.080+) into the top of the passband (2026-12-31)
+
+
+def filter_width(ch, mode: str | None) -> int:
+    """The filter width Go asks the radio for: the mode's own setting, else its kind's default, else the radio
+    mode's (PASSBAND: 3000 for USB/PKTUSB, 1200 for HF packet's PKTLSB)."""
+    from .rig import PASSBAND
+    return ch.width or WIDTH_DEFAULT.get(ch.kind) or PASSBAND.get(mode or "", 0)
+
+
 def program_label(ch) -> str:
     if ch.kind in ("aprs", "packet"):
         return "Direwolf"
@@ -261,7 +271,7 @@ class OnAir:
             mode = RIG_MODE.get(side) or ("PKTFM" if mhz >= 30 else None)
             from .rig import RigError
             try:
-                await h.rig.tune(int(round(mhz * 1e6)), mode)
+                await h.rig.tune(int(round(mhz * 1e6)), mode, width=filter_width(ch, mode) if mode else None)
             except RigError as e:
                 raise OnAirError(f"The radio didn't take it: {e}", 409)
             except Exception as e:  # noqa: BLE001

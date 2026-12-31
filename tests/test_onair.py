@@ -92,10 +92,11 @@ def test_radios_from_channels():
 class Rig:
     def __init__(self):
         self.state = {"up": True, "freq": 14_105_000, "mode": "PKTLSB", "ptt": False}
-        self.tunes = []
+        self.tunes, self.widths = [], []
 
-    async def tune(self, hz, mode=None):
+    async def tune(self, hz, mode=None, width=None):
         self.tunes.append((hz, mode))
+        self.widths.append(width)
         self.state.update(freq=hz, mode=mode)
         return self.state
 

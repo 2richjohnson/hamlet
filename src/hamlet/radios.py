@@ -24,15 +24,17 @@ ADD_KINDS = {  # what the "Add a radio" form offers -> (channel kind, modem, sug
     "fldigi": ("keyboard", 0, 0),  # PSK31 / Olivia / RTTY... through fldigi: the plain callsign
     "js8": ("js8", 0, 0),  # JS8 through JF8Call (headless, HAMLET runs it) or the ham's own JS8Call
 }
-CHANNEL_FIELDS = ("name", "call", "freq", "modem", "audio", "ptt", "path", "bw", "preset", "carrier")
+CHANNEL_FIELDS = ("name", "call", "freq", "modem", "audio", "ptt", "path", "bw", "preset", "carrier", "width")
 RIG_FIELDS = ("name", "channel", "model", "device", "baud", "max_watts", "options")
 
 
 def radios_view(cfg: Config) -> dict:
     chans = []
     for c in cfg.channels:
+        from .onair import WIDTH_DEFAULT
         d = {"key": c.key, "kind": c.kind, "port": c.port, "name": c.name, "call": c.call, "freq": c.freq,
-             "modem": c.modem, "audio": c.audio, "ptt": c.ptt, "path": list(c.path)}
+             "modem": c.modem, "audio": c.audio, "ptt": c.ptt, "path": list(c.path),
+             "width": c.width, "width_default": WIDTH_DEFAULT.get(c.kind, 0)}
         if c.kind == "vara":
             d["bw"] = c.bw
         if c.kind == "keyboard":
@@ -117,6 +119,13 @@ def apply_edit(text: str, edit: dict) -> str:
                     raise ConfigError(f"{ch.name}: audio offset must be 200-2800 Hz")
                 if int(c[f]) != ch.carrier:
                     fields["carrier"] = int(c[f])
+                continue
+            if f == "width":
+                w = int(c[f] or 0)
+                if w and not 200 <= w <= 4000:
+                    raise ConfigError(f"{ch.name}: filter width must be 200-4000 Hz (empty = the mode's default)")
+                if w != ch.width:
+                    fields["width"] = w
                 continue
             if f == "bw":
                 if int(c[f]) not in (500, 2300, 2750):
