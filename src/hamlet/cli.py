@@ -40,6 +40,23 @@ def cmd_init(data: Path, force: bool = False) -> None:
     print(f"\nEdit {data / 'hamlet.toml'} (callsign!), then: hamlet run   (or hamlet run --sim)")
 
 
+def file_log(data: Path) -> Path:
+    """HAMLET's own log, kept beside hamlet.toml: hamlet.log, 1 MB x 3 (the Pi's user journal isn't kept, so without
+    this an error or a connect that went wrong leaves no trace). Warnings from everything, plus HAMLET's own notes."""
+    import logging
+    from logging.handlers import RotatingFileHandler
+    path = data / "hamlet.log"
+    root = logging.getLogger()
+    if not any(getattr(h, "baseFilename", None) == str(path) for h in root.handlers):
+        fh = RotatingFileHandler(path, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+        fh.setFormatter(logging.Formatter("%(asctime)sZ %(levelname)s %(name)s: %(message)s", "%Y-%m-%d %H:%M:%S"))
+        fh.formatter.converter = __import__("time").gmtime
+        root.addHandler(fh)
+        root.setLevel(logging.WARNING)
+        logging.getLogger("hamlet").setLevel(logging.INFO)
+    return path
+
+
 def cmd_run(data: Path, sim: bool, host: str | None, port: int | None, open_browser: bool = False) -> None:
     import uvicorn
 
@@ -52,6 +69,7 @@ def cmd_run(data: Path, sim: bool, host: str | None, port: int | None, open_brow
             sys.exit(f"No {data / 'hamlet.toml'}. Run `hamlet init` first (or try `hamlet --sim`).")
         cmd_init(data)
     cfg = load_config(data / "hamlet.toml")
+    file_log(data)
     dw = js8 = None
     if sim:
         from .sim.fakedw import FakeDirewolf

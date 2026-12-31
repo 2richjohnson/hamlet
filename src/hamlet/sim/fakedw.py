@@ -162,7 +162,7 @@ class FakeDirewolf:
                 self.via = [f.data[1 + 10 * i:11 + 10 * i].split(b"\0")[0].decode() for i in range(n)]
             node = f.call_to.upper()
             if node in self.sim_nodes:
-                self._send(w, AgwFrame("C", f.port, node, f.call_from, f"*** CONNECTED To Station {node}\r".encode()))
+                self._send(w, AgwFrame("C", f.port, node, f.call_from, f"*** CONNECTED With Station {node}\r".encode()))
                 self._later(0.1, self._agw_out, (AgwFrame("D", f.port, node, f.call_from,
                                                         (self.sim_nodes[node] + "\r").encode(), 0xF0)))
             else:  # nobody answers: Direwolf repeats the SABM, then gives up
@@ -186,7 +186,8 @@ class FakeDirewolf:
         if not w:
             return False
         self.screens[remote.upper()] += f"*** CONNECTED to {to.upper()}\n"
-        self._send(w, AgwFrame("C", port, remote, to, f"*** CONNECTED With Station {remote.upper()}\r".encode()))
+        # like real Direwolf 1.7 (server.c): the other end started it -> "To Station"
+        self._send(w, AgwFrame("C", port, remote, to, f"*** CONNECTED To Station {remote.upper()}\r".encode()))
         await w.drain()
         return True
 

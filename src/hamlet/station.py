@@ -27,8 +27,22 @@ TOCALL = "APZHLT"  # APZxxx = experimental software tocall
 DEDUPE_S = 30 * 60
 CONVO_S = 30 * 60  # after the sysop messages someone on APRS, their plain replies are conversation, not menu requests
 RATE_WINDOW_S = 10 * 60
+import logging
+log = logging.getLogger("hamlet.station")
+
 RATE_MAX = 30  # replies per caller per window: loop/robot protection
 NOTICE_EVERY_S = 6 * 3600
+
+
+def connect_is_ours(data: bytes, pending: bool) -> bool:
+    """Was this AGW 'C' (connected) our own call being answered? Direwolf 1.7 (server.c): "CONNECTED With Station X"
+    when we started the link, "CONNECTED To Station X" when the other end did. Without either wording (other AGW
+    servers), fall back on whether we were calling that station."""
+    if b"With Station" in data:
+        return True
+    if b"To Station" in data:
+        return False
+    return pending
 
 
 @dataclass
@@ -1582,7 +1596,15 @@ class Station:
             if fut and not fut.done():
                 fut.set_result(int.from_bytes(f.data[:4] or b"\0", "little"))
         elif f.kind == "C":
-            if (f.port, remote) in self._pending_out or b"To Station" in f.data:
+            ours = connect_is_ours(f.data, (f.port, remote) in self._pending_out)
+            log.info("AGW connected port %s %s<->%s (%s): %s", f.port, own, remote, "our call" if ours else "called in",
+                     _txt(f.data).strip())
+            if not ours and (f.port, remote) in self._pending_out:  # they called in while we were calling them
+                self._pending_out.discard((f.port, remote))
+                self._attempts.pop((f.port, remote), None)
+                self.bus.publish("term", call=remote, text=f"*** {remote} connected to your hamlet instead (see Sessions)",
+                                 state="down")
+            if ours:
                 self._pending_out.discard((f.port, remote))
                 self._attempts.pop((f.port, remote), None)
                 self.terms[remote] = TermSession(f.port, own)
@@ -1609,6 +1631,7 @@ class Station:
                 for ln in lines:
                     self._on_line(remote, s, _txt(ln).strip())
         elif f.kind == "d":
+            log.info("AGW disconnected port %s %s<->%s: %s", f.port, own, remote, _txt(f.data).strip())
             if (f.port, remote) in self._pending_out and remote not in self.terms:
                 n = self._attempts.pop((f.port, remote), 0)
                 why = (f"*** No answer from {remote}" + (f" after {n} attempts" if n else "")
@@ -1699,6 +1722,9 @@ class Station:
         ch = self.cfg.by_port(port)
         if not ch:
             raise KeyError(f"no channel on port {port}")
+        if ch.key in self.guard.inactive:  # one mode per radio: the Terminal follows the Dashboard
+            raise ValueError(f"{ch.name} is off ({self.guard.inactive[ch.key]}). Press Go on {ch.name} on the "
+                             "Dashboard first, or call on the mode the radio is on.")
         if bw:
             if ch.kind != "vara" or ch.band != "hf":
                 raise ValueError("a bandwidth choice is for VARA HF only")

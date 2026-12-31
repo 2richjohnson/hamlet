@@ -1178,9 +1178,19 @@ async function markRead(id) { await api("/api/read/"+id, {method:"POST"}); refre
 function replyTo(call) { $("#mto").value = call; $("#mtext").focus(); }
 function fillPorts() {
   const pk = S.channels.filter(c => (c.kind === "packet" || c.kind === "vara") && !c.receive_only);  // connect-out needs TX
+  // One mode per radio: modes whose radio is on another mode (Dashboard Go) are shown but can't be picked, so the
+  // Terminal can't call on VARA while the radio is on HF packet. Rebuilt whenever the Dashboard changes the mode.
+  const offs = (S.status && S.status.off) || {}, sig = pk.map(c => c.port + (offs[c.key] ? "x" : "")).join(",");
   for (const sel of ["#tport", "#spport"]) {
-    const el = $(sel); if (el.options.length) continue;
-    pk.forEach(c => el.add(new Option(`${c.name} (${c.call})`, c.port)));
+    const el = $(sel); if (el.dataset.sig === sig) continue;
+    const was = el.value; el.innerHTML = ""; el.dataset.sig = sig;
+    pk.forEach(c => {
+      const o = new Option(`${c.name} (${c.call})` + (offs[c.key] ? " · off: radio is on another mode" : ""), c.port);
+      o.disabled = !!offs[c.key]; o.title = offs[c.key] || ""; el.add(o);
+    });
+    const keep = [...el.options].find(o => o.value === was && !o.disabled) || [...el.options].find(o => !o.disabled);
+    if (keep) el.value = keep.value;
+    if (el.value !== was && el.onchange) el.onchange();
   }
 }
 
