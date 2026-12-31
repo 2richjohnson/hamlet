@@ -2796,7 +2796,7 @@ function renderRig(r) {
     return;
   }
   if (dialHz == null) $("#rigfreq").textContent = fmtHz(r.freq);
-  $("#rigmode").textContent = r.mode;
+  $("#rigmode").textContent = r.mode + (r.passband ? ` · ${r.passband} Hz` : "");  // the filter width Go set (or the knob)
   $("#rigptt").innerHTML = r.ptt ? '<span class="tx">TX</span>' : '<span class="rx">RX</span>';
   $("#rigpwr").textContent = r.power_set_w != null ? `power set ${r.power_set_w} W` : "";
   $("#rigwarn").innerHTML = rigWhere(r);
