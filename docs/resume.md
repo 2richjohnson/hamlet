@@ -894,3 +894,11 @@ Everything on it is **receive only**; linger is on.
     `1d00f8f35ffb19a10f608856561ddd16140e8b5d53e9ea66209c6ca66039b7d5`; w4erj.com news + Download deployed; .68 on
     0.6.6). Contents: filter width per mode (67) + Dashboard width, Decoded mode-filter fetch + noise frames (65),
     listen-only CW preset fix.
+
+69. **FIXED 2026-12-31 (main `cc637d1`, live on .68, not released yet): incoming packet connects got no welcome.**
+    Real Direwolf 1.7 says "CONNECTED To Station X" when the other end called and "With Station X" when we did; HAMLET
+    and fakedw had it backwards, so every incoming connect (W6OAV, W3GJR-7 on Net 105) became a Terminal chat.
+    `station.connect_is_ours()`. Also: call-in while our Terminal calls them -> visitor; Terminal picker greys modes
+    that are off (Dashboard decides) and term_connect refuses them; `hamlet.log` (1 MB x 3) beside hamlet.toml with
+    AGW connect/disconnect lines. Separate on-air finding: W6OAV and W3GJR-7 repeated SABM though we sent UA each
+    time at ~48 W (SDR copied it), so they were not hearing us. Greg needs 0.6.7 for the fix on his side.
