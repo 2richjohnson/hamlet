@@ -872,3 +872,13 @@ Everything on it is **receive only**; linger is on.
     7.104/10.144/14.105 LSB, `cwsdr` preset back to cw (fldigi-cw on .232 reports CW); HAMLET picked net105 on the
     991A (14.105 PKTLSB). Finding: on 20 m packet the 991A + vertical copied ~10x the SDR (1,259 vs 109 frames, 30 h).
 
+66. **2026-12-31 JS8 on the 991A decoded nothing 13:42-15:03Z (SDR fine).** Cause: a very strong JS8 signal at
+    14.07916 (+35 dB, every slot, wideband splatter at each key-up) that JF8Call couldn't decode either, plus loud
+    FT4 at 14.0803-14.0811 in a 3 kHz passband; decodes returned when it stopped. Ruled out on the way: JF8Call
+    settings/binary/sample rate, clock, CPU, card sharing (decodes 15:12-15:15Z with Direwolf sharing). Tools left
+    in $TMPDIR/wsjtx (jt9 + libs unpacked from Ubuntu debs with debx.py; `jt9 -8 -p 15` on 15 s 12 kHz WAVs, `-5`
+    for 7.5 s FT4). The "stop the radio's own Direwolf on non-packet modes" change is PARKED on branch
+    `parked/onair-direwolf-stop` (built on the wrong diagnosis; tests pass there). Ideas still open: per-mode
+    filter width on Go (JS8 2400 Hz), tighter "radio moved" check for JS8/PSK (+-200 Hz), per-mode TX level,
+    "no power out" verdict instead of "too hot".
+
