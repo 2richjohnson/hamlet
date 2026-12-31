@@ -130,7 +130,7 @@ def test_go_js8_on_20m(tmp_path):
     h, oa, cmds, ended, logs, events = env(tmp_path)
     r = asyncio.run(oa.go("CODEC", "js8", 14.078, "USB"))
     assert h.rig.tunes == [(14_078_000, "PKTUSB")]
-    assert cmds == ["stop xara-vara", "stop fldigi-fldigi", "start jf8call"]       # Direwolf keeps running
+    assert cmds == ["stop direwolf-1", "stop xara-vara", "stop fldigi-fldigi", "start jf8call"]  # its Direwolf too
     assert set(h.station.guard.inactive) == {"net105", "vara", "fldigi"}
     assert "FT-991A is on JS8 14.078" in h.station.guard.inactive["vara"]
     assert r["started"] == "jf8call" and r["done"] == "FT-991A: JS8 on 14.078 USB"
@@ -157,7 +157,7 @@ def test_go_packet_on_a_no_cat_radio_and_back(tmp_path):
     asyncio.run(oa.go("CODEC", "net105"))                                          # default: its first frequency
     assert h.rig.tunes == [(14_105_000, "PKTLSB")]
     assert set(h.station.guard.inactive) == {"aprs", "js8", "vara", "fldigi"}
-    assert cmds[-3:] == ["stop jf8call", "stop xara-vara", "stop fldigi-fldigi"]
+    assert cmds[-4:] == ["stop jf8call", "stop xara-vara", "stop fldigi-fldigi", "start direwolf-1"]
 
 
 def test_refusals(tmp_path):
@@ -199,7 +199,8 @@ def test_restore_after_restart(tmp_path):
     h2.rig.state["freq"] = 7_104_000                                                 # the radio came up elsewhere
     asyncio.run(oa2.restore())
     assert set(h2.station.guard.inactive) == {"net105", "vara", "fldigi", "vhf"}     # (the UV-K6 got its first mode)
-    assert cmds2 == ["stop xara-vara", "stop fldigi-fldigi", "start jf8call"]
+    assert [c for c in cmds2 if c != "start direwolf"] == ["stop direwolf-1", "stop xara-vara", "stop fldigi-fldigi",
+                                                           "start jf8call"]  # (start direwolf: the UV-K6's first mode)
     assert h2.rig.tunes == []                                                       # never retunes by itself (Rich's rule)
     assert oa2.view()["pending"]["CODEC"] == {"now_mhz": 7.104, "now_mode": h2.rig.state.get("mode", ""), "want_mhz": 14.078,
                                                "want_side": "USB", "channel": "js8"}
@@ -219,7 +220,8 @@ def test_first_start_gives_every_radio_one_mode(tmp_path):
     assert set(h.station.guard.inactive) == {"net105", "vara", "fldigi", "vhf"}
     assert "UV-K6 is on APRS 144.390" in h.station.guard.inactive["vhf"]           # no 145.010 beacon on 144.390
     assert h.rig.tunes == []                                                       # never retunes on its own
-    assert cmds == ["stop xara-vara", "stop fldigi-fldigi", "start jf8call"]
+    assert sorted(cmds) == sorted(["start direwolf", "stop direwolf-1", "stop xara-vara", "stop fldigi-fldigi",
+                                   "start jf8call"])  # the UV-K6's Direwolf on (APRS), the 991A's off (JS8)
     assert any("(where it's tuned)" in l[2] for l in logs) and any("has no CAT" in l[2] for l in logs)
     assert events[-1][0] == "onair"
 

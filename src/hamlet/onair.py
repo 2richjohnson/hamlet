@@ -50,6 +50,17 @@ def program_of(ch) -> str | None:
     return None
 
 
+def dw_unit_of(cfg, r) -> str | None:
+    """The Direwolf (service / supervisor name) that runs only this radio's modes, or None: no Direwolf mode, or one
+    Direwolf shared with another radio (stopping it would take that radio down too)."""
+    keys = {c.key for c in r.channels}
+    for d in cfg.dw_instances():
+        mine = {c.key for _, g in d.groups for c in g}
+        if mine & keys:
+            return d.unit if mine <= keys else None
+    return None
+
+
 def program_label(ch) -> str:
     if ch.kind in ("aprs", "packet"):
         return "Direwolf"
@@ -285,10 +296,15 @@ class OnAir:
             return []
         on = next(c for c in r.channels if c.key == pick)
         keep = program_of(on)
+        # The radio's own Direwolf counts as one of its programs: off while the radio is on another mode (it shared
+        # the card with JF8Call, which then decoded nothing: 2026-12-31), back on with a packet mode.
+        dw = dw_unit_of(self.h.cfg, r)
+        if dw and on.uses_direwolf:
+            keep = keep or dw
         stopped = []
         for c in r.channels:
-            p = program_of(c)
-            if c.key != pick and p and p != keep:
+            p = program_of(c) or (dw if c.uses_direwolf else None)
+            if c.key != pick and p and p != keep and p not in stopped:
                 await self.programs.set(p, False)
                 stopped.append(p)
         if keep:

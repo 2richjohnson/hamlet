@@ -270,7 +270,8 @@ class Station:
         can't see their cable (a Direwolf in a restart loop opens its KISS port for a moment before failing on the
         missing sound card, so a connection alone doesn't prove it's working)."""
         miss = self.hardware_missing()
-        return [c.key for c in self.cfg.channels if c.uses_direwolf and (
+        off = self.guard.inactive  # modes switched off on the Dashboard: their Direwolf may be stopped on purpose
+        return [c.key for c in self.cfg.channels if c.uses_direwolf and c.key not in off and (
             not self.dw_ok(c) or not self.dw_up.get(self._inst_of(c)[0], {}).get("agw") or c.key in miss)]
 
     def hardware_missing(self) -> dict[str, str]:
