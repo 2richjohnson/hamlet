@@ -172,6 +172,7 @@ class Station:
         self.hold = ConversationHold()  # scheduled beacons wait while their channel is in conversation (to-do 58)
         # Decoded history: every monitor line goes to the database in small batches, kept monitor_keep_days
         self._mon_buf: list[dict] = []
+        self.junk_frames = 0  # KISS frames dropped as noise (see _on_kiss)
         self._vara_busy_at: dict[str, float] = {}  # VARA channel -> last time the frequency was busy (BUSY ON/OFF)
         self._varac_next: dict[str, float] = {}     # VARA channel -> next scheduled VarAC beacon
         self.mon_flush_s = 2.0
@@ -437,6 +438,7 @@ class Station:
         try:
             f = decode(payload)
         except ValueError:
+            self.junk_frames += 1  # noise that passed the checksum (junk callsigns), or a broken frame: not shown
             return
         ch = self.cfg.by_port(port)
         self._monitor("rx", ch, f)

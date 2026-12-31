@@ -1,6 +1,8 @@
 """Minimal AX.25 UI-frame encode/decode (for KISS). Connected mode is left to the TNC (AGW)."""
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 
 UI_CONTROL = 0x03
@@ -83,7 +85,10 @@ def encode(f: Frame) -> bytes:
 
 
 def _call(chunk: bytes) -> tuple[str, int]:
-    base = "".join(chr(b >> 1) for b in chunk[:6]).strip()
+    base = "".join(chr(b >> 1) for b in chunk[:6]).rstrip()
+    if not re.fullmatch(r"[A-Z0-9]{0,6}", base):  # AX.25: upper-case letters and digits, space padded (some real
+        # stations send a blank destination: VA2PGN-4's igate beacon, an APRS tracker).
+        raise ValueError(f"not a callsign: {base!r}")  # Static that passed the checksum lands here (~660/day on 300 bd)
     ssid = (chunk[6] >> 1) & 0x0F
     return (f"{base}-{ssid}" if ssid else base), chunk[6]
 

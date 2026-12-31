@@ -504,10 +504,11 @@ def create_app(h: Hamlet, dw=None, start_station: bool = False, js8=None) -> Fas
         return {"ok": True}
 
     @app.get("/api/monitor", dependencies=A)
-    async def monitor_history(hours: float = Query(gt=0, le=24 * 30), limit: int = Query(5000, ge=1, le=20000)):
-        """Decoded lines from the last `hours` (oldest first), from the station database."""
+    async def monitor_history(hours: float = Query(gt=0, le=24 * 30), limit: int = Query(5000, ge=1, le=20000),
+                              channel: str = ""):
+        """Decoded lines from the last `hours` (oldest first), from the station database; `channel`: one mode's."""
         h.station.flush_monitor()
-        return {"events": h.store.monitor_since(__import__("time").time() - hours * 3600, limit),
+        return {"events": h.store.monitor_since(__import__("time").time() - hours * 3600, limit, channel),
                 "keep_days": h.station.monitor_keep_days()}
 
     @app.post("/api/beacon", dependencies=A)

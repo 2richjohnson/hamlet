@@ -1230,7 +1230,8 @@ $("#monclear").onclick = () => { $("#monitor").innerHTML = ""; MONSEEN.clear(); 
 async function monLoad() {  // the saved Decoded history for the chosen range, then live lines on top
   const hrs = +$("#monrange").value || 6;
   try {
-    const r = await api(`/api/monitor?hours=${hrs}&limit=5000`);
+    const ch = $("#monchan").value;  // one mode: ask for its lines, so APRS can't push them past the limit
+    const r = await api(`/api/monitor?hours=${hrs}&limit=5000${ch ? "&channel=" + encodeURIComponent(ch) : ""}`);
     const opt = [...$("#monrange").options];
     opt.forEach(o => o.disabled = +o.value > r.keep_days * 24 + 0.01);
     $("#monitor").innerHTML = ""; MONSEEN.clear();
@@ -1241,7 +1242,7 @@ async function monLoad() {  // the saved Decoded history for the chosen range, t
 }
 $("#monrange").value = localStorage.getItem("monrange") || "6";
 $("#monrange").onchange = () => { localStorage.setItem("monrange", $("#monrange").value); monLoad(); };
-$("#monchan").onchange = monFilter;
+$("#monchan").onchange = () => { monFilter(); monLoad(); };
 $("#mondir").onchange = monFilter;
 $("#monmine").checked = localStorage.getItem("monmine") === "1";
 $("#monmine").onchange = () => { localStorage.setItem("monmine", $("#monmine").checked ? "1" : ""); monFilter(); };

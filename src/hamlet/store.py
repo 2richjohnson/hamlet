@@ -138,10 +138,15 @@ class Store:
                                 [(float(e.get("ts") or self.now()), json.dumps(e, default=str)) for e in events])
             self.db.commit()
 
-    def monitor_since(self, since: float, limit: int = 5000) -> list[dict]:
-        """Lines from `since` on, oldest first; the newest `limit` of them when there are more."""
+    def monitor_since(self, since: float, limit: int = 5000, channel: str = "") -> list[dict]:
+        """Lines from `since` on, oldest first; the newest `limit` of them when there are more. `channel`: only that
+        mode's lines (so a quiet mode isn't crowded out of the limit by APRS)."""
         import json
-        rows = self._q("SELECT ev FROM monitor WHERE ts>=? ORDER BY ts DESC, id DESC LIMIT ?", (since, limit))
+        if channel:
+            rows = self._q("SELECT ev FROM monitor WHERE ts>=? AND json_extract(ev, '$.channel')=? "
+                           "ORDER BY ts DESC, id DESC LIMIT ?", (since, channel, limit))
+        else:
+            rows = self._q("SELECT ev FROM monitor WHERE ts>=? ORDER BY ts DESC, id DESC LIMIT ?", (since, limit))
         return [json.loads(r["ev"]) for r in reversed(rows)]
 
     def prune_monitor(self, before: float) -> int:
