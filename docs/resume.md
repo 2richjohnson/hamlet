@@ -889,3 +889,8 @@ Everything on it is **receive only**; linger is on.
     data filter on 1500). Next ideas offered, not agreed: "991A copying far fewer than the SDR" Dashboard note; "one
     strong signal fills the passband" note.
 
+
+68. **RELEASED 0.6.6 2026-12-31** (tag on `a451f84`; PyPI 0.6.6; Windows installer 37723642 B, SHA-256
+    `1d00f8f35ffb19a10f608856561ddd16140e8b5d53e9ea66209c6ca66039b7d5`; w4erj.com news + Download deployed; .68 on
+    0.6.6). Contents: filter width per mode (67) + Dashboard width, Decoded mode-filter fetch + noise frames (65),
+    listen-only CW preset fix.
