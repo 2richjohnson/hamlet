@@ -862,3 +862,13 @@ Everything on it is **receive only**; linger is on.
     control: RX level is the radio's DATA OUT level. Not yet done: HAMLET reading received VarAC beacons from XARA's
     KISS port (normal modem passes them at ~6 % CPU; measured 2026-12-28); `xara --monitor` costs ~1.8 cores on .68.
 
+65. **DONE 2026-12-31 (main `2bcf7e1`, `ec91ba7`; live on .68):** (a) Radios Apply no longer rewrites a listen-only
+    CW decoder to PSK31 (Mode details shows the current rx-only preset; `apply_edit` keeps it). (b) Decoded: the mode
+    filter fetches that mode's history (`/api/monitor?channel=`, `json_extract`), so APRS can't push a quiet mode past
+    5,000 lines. (c) `ax25.decode` refuses addresses with characters outside A-Z 0-9 (blank is allowed: real stations
+    send blank destinations); `Station.junk_frames` counts them. Only 3 such frames in .68's whole history: an earlier
+    "~660 noise frames" estimate was wrong (real BBS beacons with MAIL/MBX/NET105/BPQWX destinations).
+    .68 tidy (backup `~/hamlet-pi-backup-20261231-*` on the Pi): duplicate packet mode `hf` removed, `net105` freq =
+    7.104/10.144/14.105 LSB, `cwsdr` preset back to cw (fldigi-cw on .232 reports CW); HAMLET picked net105 on the
+    991A (14.105 PKTLSB). Finding: on 20 m packet the 991A + vertical copied ~10x the SDR (1,259 vs 109 frames, 30 h).
+
