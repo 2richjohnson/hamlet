@@ -882,3 +882,10 @@ Everything on it is **receive only**; linger is on.
     filter width on Go (JS8 2400 Hz), tighter "radio moved" check for JS8/PSK (+-200 Hz), per-mode TX level,
     "no power out" verdict instead of "too hot".
 
+67. **BUILT 2026-12-31 (main `0dacb2b`, live on .68): filter width per mode, set by Go.** `Channel.width` (200-4000,
+    0 = default), `onair.filter_width` = width or `WIDTH_DEFAULT` (js8: 2000) or `rig.PASSBAND[mode]`; `Rig.tune(...,
+    width=)` sends `M <mode> <width>`; Mode details "Filter width (Hz)" for SSB-side modes. Hour-long check before it
+    (preamp off, 2000 Hz): 991A 28 JS8 decodes vs SDR 34; FT4 still +13-20 dB at the 2.3-2.8 kHz edge (991A centres the
+    data filter on 1500). Next ideas offered, not agreed: "991A copying far fewer than the SDR" Dashboard note; "one
+    strong signal fills the passband" note.
+
