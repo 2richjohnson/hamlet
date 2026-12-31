@@ -98,6 +98,10 @@ class Guard:
             return "attended"
         return "unattended"
 
+    def idle_lapsed(self) -> bool:
+        """No click or keypress at the console for the whole idle time (or the sysop said 'I'm leaving')."""
+        return not self._activity or self.now() - self._activity > self.idle_s
+
     def lapse_in(self) -> float:
         """Seconds until attendance lapses (0 if unattended)."""
         if self.state() != "attended":

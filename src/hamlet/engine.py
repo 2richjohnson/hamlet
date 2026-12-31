@@ -118,8 +118,10 @@ class Engine:
         if up in links and not rest:
             s.page = links[up][0]
             return Reply(self.render(s.page, tier))
-        if tier == "menu" and raw:
-            return Reply("Eh? Choose a number, or ? for help.\n\n" + self.render(s.page, tier))
+        if tier == "menu" and raw:  # one short line: at 300 baud the whole menu again costs ~40 s (KB9PVH, 2026-12-31)
+            nums = sorted(k for k in links if k.isdigit())
+            pick = (f"{nums[0]}-{nums[-1]} to read, " if len(nums) > 1 else f"{nums[0]} to read, " if nums else "")
+            return Reply(f"Eh? {pick}MSG <text> leaves {self.call} a message, CHAT pages {self.call}, ? menu, B bye.")
         return Reply(self.render(s.page, tier))
 
     # ------------------------------------------------------------------

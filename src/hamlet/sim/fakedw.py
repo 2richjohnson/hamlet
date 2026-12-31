@@ -187,7 +187,7 @@ class FakeDirewolf:
             return False
         self.screens[remote.upper()] += f"*** CONNECTED to {to.upper()}\n"
         # like real Direwolf 1.7 (server.c): the other end started it -> "To Station"
-        self._send(w, AgwFrame("C", port, remote, to, f"*** CONNECTED To Station {remote.upper()}\r".encode()))
+        self._send(w, AgwFrame("C", port, remote, to, f"*** CONNECTED To Station {remote.upper()}\r\0".encode()))  # NUL-ended, like Direwolf
         await w.drain()
         return True
 

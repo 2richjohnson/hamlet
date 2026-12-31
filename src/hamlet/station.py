@@ -65,6 +65,8 @@ class PktSession:
     channel: str
     mode: str = "menu"  # menu | chat
     buf: bytes = b""
+    last_reply: str = ""  # don't stack the same reply on a slow link
+    last_reply_ts: float = 0.0
     since: float = field(default_factory=time.time)
 
 
@@ -1598,7 +1600,7 @@ class Station:
         elif f.kind == "C":
             ours = connect_is_ours(f.data, (f.port, remote) in self._pending_out)
             log.info("AGW connected port %s %s<->%s (%s): %s", f.port, own, remote, "our call" if ours else "called in",
-                     _txt(f.data).strip())
+                     _txt(f.data).strip(" \r\n\0"))
             if not ours and (f.port, remote) in self._pending_out:  # they called in while we were calling them
                 self._pending_out.discard((f.port, remote))
                 self._attempts.pop((f.port, remote), None)
@@ -1631,7 +1633,7 @@ class Station:
                 for ln in lines:
                     self._on_line(remote, s, _txt(ln).strip())
         elif f.kind == "d":
-            log.info("AGW disconnected port %s %s<->%s: %s", f.port, own, remote, _txt(f.data).strip())
+            log.info("AGW disconnected port %s %s<->%s: %s", f.port, own, remote, _txt(f.data).strip(" \r\n\0"))
             if (f.port, remote) in self._pending_out and remote not in self.terms:
                 n = self._attempts.pop((f.port, remote), 0)
                 why = (f"*** No answer from {remote}" + (f" after {n} attempts" if n else "")
@@ -1655,13 +1657,21 @@ class Station:
                 self.bus.publish("chat", call=remote, text="(left chat)", dir="sys")
             elif line:
                 self.bus.publish("chat", call=remote, text=line, dir="in")
+                if self.guard.state() != "attended":
+                    self.bus.publish("attend_warn", text=f"{remote} is chatting with you. Click to stay attended.",
+                                     lapse_in=0)
             return
         if not line:
             return
         ch = self.cfg.channel(s.channel) if s.channel in {c.key for c in self.cfg.channels} else None
         r = self.engine.handle(remote, line, tier="menu", channel=s.channel)
         if r.text:
-            self._say(s.port, s.own, remote, r.text)
+            now = time.time()
+            if r.text == s.last_reply and now - s.last_reply_ts < 60 and not r.bye:
+                pass  # the same answer is (probably) still on its way at 300 baud: don't pile another on
+            else:
+                s.last_reply, s.last_reply_ts = r.text, now
+                self._say(s.port, s.own, remote, r.text)
         if ch:
             self._events(r, remote, ch)
         if r.bye:
@@ -1713,7 +1723,15 @@ class Station:
 
     async def chat_say(self, call: str, text: str) -> None:
         s = self.sessions[call.upper()]
-        self._say(s.port, s.own, call.upper(), f"{self.cfg.call}> {text}" if s.mode != "chat" else text, kind="sysop")
+        if s.mode != "chat":  # typing to a connected visitor resumes the chat (e.g. after 'stepped away')
+            s.mode = "chat"
+            self.pages.pop(call.upper(), None)
+            who = self.cfg.sysop or self.cfg.call
+            text_out = f"*** {who} is back. Go ahead. (/EXIT ends chat)\n{text}"
+            self.bus.publish("chat", call=call.upper(), text="(chat resumed)", dir="sys")
+        else:
+            text_out = text
+        self._say(s.port, s.own, call.upper(), text_out, kind="sysop")
         self.bus.publish("chat", call=call.upper(), text=text, dir="out")
 
     async def term_connect(self, port: int, call: str, via: list[str] | None = None, bw: int | None = None) -> None:
@@ -2148,8 +2166,9 @@ class Station:
                 self._attended, self._warned = attended, False
                 st = "attended" if attended else "unattended"
                 self.bus.publish("attend", state=st, text=f"station {st}")
-            if not attended:
-                self._stepped_away()  # idempotent: live chats need an operator
+            if not attended and self.guard.idle_lapsed():
+                self._stepped_away()  # idempotent: a live chat ends when the operator has been idle the full time,
+                # not when the console tab is merely hidden (heartbeats stop; the 90 s rule still governs auto TX)
             await asyncio.sleep(1)
 
     def _stepped_away(self) -> None:
